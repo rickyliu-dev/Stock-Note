@@ -1,0 +1,224 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 2,
+    "identityHash": "8bc04182dd8622c69db1717e1f0626eb",
+    "entities": [
+      {
+        "tableName": "hedge_symbol_config",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`accountId` INTEGER NOT NULL, `symbol` TEXT NOT NULL, `includeInExposure` INTEGER NOT NULL DEFAULT 0, `weightTimes100` INTEGER NOT NULL DEFAULT 100, PRIMARY KEY(`accountId`, `symbol`))",
+        "fields": [
+          {
+            "fieldPath": "accountId",
+            "columnName": "accountId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "symbol",
+            "columnName": "symbol",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "includeInExposure",
+            "columnName": "includeInExposure",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "weightTimes100",
+            "columnName": "weightTimes100",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "100"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "accountId",
+            "symbol"
+          ]
+        },
+        "indices": [],
+        "foreignKeys": []
+      },
+      {
+        "tableName": "futures_contract_spec",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`code` TEXT NOT NULL, `displayName` TEXT NOT NULL, `multiplier` INTEGER NOT NULL, `originalMarginPerLot` INTEGER NOT NULL, `proxySymbol` TEXT, PRIMARY KEY(`code`))",
+        "fields": [
+          {
+            "fieldPath": "code",
+            "columnName": "code",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "displayName",
+            "columnName": "displayName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "multiplier",
+            "columnName": "multiplier",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "originalMarginPerLot",
+            "columnName": "originalMarginPerLot",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "proxySymbol",
+            "columnName": "proxySymbol",
+            "affinity": "TEXT",
+            "notNull": false
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "code"
+          ]
+        },
+        "indices": [],
+        "foreignKeys": []
+      },
+      {
+        "tableName": "futures_manual_price",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`contractCode` TEXT NOT NULL, `contractMonth` TEXT NOT NULL, `priceTimes100` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`contractCode`, `contractMonth`))",
+        "fields": [
+          {
+            "fieldPath": "contractCode",
+            "columnName": "contractCode",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "contractMonth",
+            "columnName": "contractMonth",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "priceTimes100",
+            "columnName": "priceTimes100",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedAt",
+            "columnName": "updatedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "contractCode",
+            "contractMonth"
+          ]
+        },
+        "indices": [],
+        "foreignKeys": []
+      },
+      {
+        "tableName": "futures_position",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `contractCode` TEXT NOT NULL, `contractMonth` TEXT NOT NULL, `side` TEXT NOT NULL, `lots` INTEGER NOT NULL, `openDate` TEXT NOT NULL, `openPriceTimes100` INTEGER NOT NULL, `openFeeAndTax` INTEGER NOT NULL, `closeDate` TEXT, `closePriceTimes100` INTEGER, `closeFeeAndTax` INTEGER, `note` TEXT NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "contractCode",
+            "columnName": "contractCode",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "contractMonth",
+            "columnName": "contractMonth",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "side",
+            "columnName": "side",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lots",
+            "columnName": "lots",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "openDate",
+            "columnName": "openDate",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "openPriceTimes100",
+            "columnName": "openPriceTimes100",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "openFeeAndTax",
+            "columnName": "openFeeAndTax",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "closeDate",
+            "columnName": "closeDate",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "closePriceTimes100",
+            "columnName": "closePriceTimes100",
+            "affinity": "INTEGER",
+            "notNull": false
+          },
+          {
+            "fieldPath": "closeFeeAndTax",
+            "columnName": "closeFeeAndTax",
+            "affinity": "INTEGER",
+            "notNull": false
+          },
+          {
+            "fieldPath": "note",
+            "columnName": "note",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [],
+        "foreignKeys": []
+      }
+    ],
+    "views": [],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '8bc04182dd8622c69db1717e1f0626eb')"
+    ]
+  }
+}

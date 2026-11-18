@@ -1,0 +1,19 @@
+package com.example.stock.feature.hedge.overview
+
+import com.example.stock.core.domain.hedge.model.HedgeOverview
+import kotlinx.datetime.Instant
+
+/**
+ * 週檢視頁的狀態。
+ *
+ * @param overview 週檢視的資料；null 代表還在讀取
+ * @param isRefreshingQuotes 正在更新報價
+ * @param lastQuotesRefreshedAt 這次開啟 App 之後最後一次更新報價的時間；null 代表還沒更新過
+ * @param failedQuoteSymbols 上次更新時抓不到報價的代號（仍用舊報價或平均成本）
+ */
+data class HedgeOverviewUiState(
+    val overview: HedgeOverview? = null,
+    val isRefreshingQuotes: Boolean = false,
+    val lastQuotesRefreshedAt: Instant? = null,
+    val failedQuoteSymbols: List<String> = emptyList()
+)

@@ -1,0 +1,73 @@
+package com.example.stock.di
+
+import com.example.stock.core.data.hedge.CoreSpotHoldingsSource
+import com.example.stock.core.data.hedge.CoreSpotQuoteRefresher
+import com.example.stock.core.domain.hedge.repository.SpotQuoteRefresher
+import com.example.stock.core.data.hedge.FuturesContractSpecRepositoryImpl
+import com.example.stock.core.data.hedge.FuturesManualPriceRepositoryImpl
+import com.example.stock.core.data.hedge.FuturesPositionRepositoryImpl
+import com.example.stock.core.data.hedge.HedgeAccountDeletionHook
+import com.example.stock.core.data.hedge.HedgeRulesRepositoryImpl
+import com.example.stock.core.data.hedge.HedgeSnapshotRepositoryImpl
+import com.example.stock.core.data.hedge.MarginRecordRepositoryImpl
+import com.example.stock.core.data.hedge.RebalanceRecordRepositoryImpl
+import com.example.stock.core.data.hedge.SystemHedgeClock
+import com.example.stock.core.domain.AccountDeletionHook
+import com.example.stock.core.domain.hedge.repository.FuturesContractSpecRepository
+import com.example.stock.core.domain.hedge.repository.FuturesManualPriceRepository
+import com.example.stock.core.domain.hedge.repository.FuturesPositionRepository
+import com.example.stock.core.domain.hedge.repository.HedgeClock
+import com.example.stock.core.domain.hedge.repository.HedgeRulesRepository
+import com.example.stock.core.domain.hedge.repository.HedgeSnapshotRepository
+import com.example.stock.core.domain.hedge.repository.MarginRecordRepository
+import com.example.stock.core.domain.hedge.repository.RebalanceRecordRepository
+import com.example.stock.core.domain.hedge.repository.SpotHoldingsSource
+import dagger.Binds
+import dagger.Module
+import dagger.hilt.InstallIn
+import dagger.hilt.components.SingletonComponent
+import dagger.multibindings.IntoSet
+
+/**
+ * 避險功能（只有 personal 有）：把 domain 的 Repository 介面綁到 data 層的實作。
+ * 資料庫與 DAO 在 HedgeDatabaseModule。
+ */
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class HedgeRepositoryModule {
+
+    @Binds
+    abstract fun bindSpotHoldingsSource(impl: CoreSpotHoldingsSource): SpotHoldingsSource
+
+    @Binds
+    abstract fun bindFuturesContractSpecRepository(impl: FuturesContractSpecRepositoryImpl): FuturesContractSpecRepository
+
+    @Binds
+    abstract fun bindFuturesManualPriceRepository(impl: FuturesManualPriceRepositoryImpl): FuturesManualPriceRepository
+
+    @Binds
+    abstract fun bindFuturesPositionRepository(impl: FuturesPositionRepositoryImpl): FuturesPositionRepository
+
+    @Binds
+    abstract fun bindHedgeRulesRepository(impl: HedgeRulesRepositoryImpl): HedgeRulesRepository
+
+    @Binds
+    abstract fun bindMarginRecordRepository(impl: MarginRecordRepositoryImpl): MarginRecordRepository
+
+    @Binds
+    abstract fun bindRebalanceRecordRepository(impl: RebalanceRecordRepositoryImpl): RebalanceRecordRepository
+
+    @Binds
+    abstract fun bindHedgeSnapshotRepository(impl: HedgeSnapshotRepositoryImpl): HedgeSnapshotRepository
+
+    @Binds
+    abstract fun bindHedgeClock(impl: SystemHedgeClock): HedgeClock
+
+    @Binds
+    abstract fun bindSpotQuoteRefresher(impl: CoreSpotQuoteRefresher): SpotQuoteRefresher
+
+    // 加進核心宣告的 Set<AccountDeletionHook>（見 src/main 的 AccountDeletionHookModule）
+    @Binds
+    @IntoSet
+    abstract fun bindHedgeAccountDeletionHook(impl: HedgeAccountDeletionHook): AccountDeletionHook
+}

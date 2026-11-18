@@ -1,0 +1,32 @@
+package com.example.stock.core.domain.hedge.calc
+
+import com.example.stock.core.domain.hedge.model.FuturesPriceSource
+import com.example.stock.core.domain.hedge.model.ResolvedFuturesPrice
+import java.math.BigDecimal
+import java.math.RoundingMode
+
+/**
+ * 期貨現價的取用順序（避險功能架構 5.3）：手動現價 → proxy 現貨報價 → 進場價。
+ */
+object FuturesPriceResolver {
+
+    /**
+     * @param manualPriceTimes100 該「契約＋月份」的手動現價（×100），沒有輸入時為 null
+     * @param proxyPrice proxySymbol 的現貨報價（例如 0050 的 103.00），沒有報價時為 null
+     * @param openPriceTimes100 進場價（×100）
+     */
+    fun resolve(
+        manualPriceTimes100: Long?,
+        proxyPrice: BigDecimal?,
+        openPriceTimes100: Long
+    ): ResolvedFuturesPrice {
+        if (manualPriceTimes100 != null && manualPriceTimes100 > 0) {
+            return ResolvedFuturesPrice(manualPriceTimes100, FuturesPriceSource.MANUAL)
+        }
+        if (proxyPrice != null && proxyPrice.signum() > 0) {
+            val times100 = proxyPrice.movePointRight(2).setScale(0, RoundingMode.HALF_UP).toLong()
+            return ResolvedFuturesPrice(times100, FuturesPriceSource.PROXY)
+        }
+        return ResolvedFuturesPrice(openPriceTimes100, FuturesPriceSource.OPEN_PRICE)
+    }
+}

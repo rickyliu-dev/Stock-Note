@@ -1,0 +1,22 @@
+package com.example.stock.core.domain.hedge.repository
+
+import com.example.stock.core.domain.hedge.model.SpotAccount
+import com.example.stock.core.domain.hedge.model.SpotHolding
+import java.math.BigDecimal
+import kotlinx.coroutines.flow.Flow
+
+/**
+ * 向核心取現貨資料的介面。避險這邊一律經過它，不直接碰核心的 Repository，
+ * 測試時可以替換成假資料。實作在 core/data/hedge，包住核心既有的 UseCase／Repository。
+ */
+interface SpotHoldingsSource {
+
+    /** 核心的所有帳戶 */
+    fun observeAccounts(): Flow<List<SpotAccount>>
+
+    /** 所有帳戶目前的持股（股數 > 0），不含現金 */
+    fun observeHoldings(): Flow<List<SpotHolding>>
+
+    /** 現貨報價（代號 → 現價），只有核心已經抓過報價的代號；SRF 用 0050 概估時讀這裡 */
+    fun observeQuotePrices(): Flow<Map<String, BigDecimal>>
+}

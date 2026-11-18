@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.stock.core.data.model.Account
 import com.example.stock.core.data.repository.SettingsRepository
 import com.example.stock.core.data.repository.TransactionRepository
+import com.example.stock.core.domain.DeleteAccountUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -16,7 +17,8 @@ import javax.inject.Inject
 @HiltViewModel
 class AccountManagementViewModel @Inject constructor(
     private val transactionRepository: TransactionRepository,
-    private val settingsRepository: SettingsRepository
+    private val settingsRepository: SettingsRepository,
+    private val deleteAccountUseCase: DeleteAccountUseCase
 ) : ViewModel() {
 
     val accounts: StateFlow<List<Account>> = transactionRepository.allAccounts
@@ -54,8 +56,9 @@ class AccountManagementViewModel @Inject constructor(
 
     fun deleteAccount(account: Account) {
         viewModelScope.launch {
-            transactionRepository.deleteAccount(account)
-            
+            // 經由 UseCase 刪除：核心刪除成功後會通知各 flavor 清掉自己資料庫裡這個帳戶的資料
+            deleteAccountUseCase(account.id)
+
             // 如果刪除的是當前選取的帳戶，則切換到剩餘的第一個帳戶
             val currentId = settingsRepository.currentAccountIdFlow.first()
             if (account.id == currentId) {

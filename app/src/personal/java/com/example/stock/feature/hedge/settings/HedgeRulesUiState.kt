@@ -1,0 +1,15 @@
+package com.example.stock.feature.hedge.settings
+
+import com.example.stock.core.domain.hedge.model.FuturesContractSpec
+import com.example.stock.core.domain.hedge.model.HedgeRules
+
+/**
+ * 規則參數頁的狀態。
+ *
+ * @param rules 資料庫裡目前的規則；null 代表還在讀取
+ * @param specs 契約清單（選預設契約用）
+ */
+data class HedgeRulesUiState(
+    val rules: HedgeRules? = null,
+    val specs: List<FuturesContractSpec> = emptyList()
+)

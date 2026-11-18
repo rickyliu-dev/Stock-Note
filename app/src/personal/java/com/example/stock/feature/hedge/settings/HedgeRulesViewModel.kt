@@ -1,0 +1,54 @@
+package com.example.stock.feature.hedge.settings
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.stock.core.domain.hedge.model.HedgeRules
+import com.example.stock.core.domain.hedge.repository.FuturesContractSpecRepository
+import com.example.stock.core.domain.hedge.repository.HedgeRulesRepository
+import com.example.stock.core.domain.hedge.usecase.UpdateHedgeRulesUseCase
+import com.example.stock.feature.hedge.common.HedgeInputParser
+import com.example.stock.feature.hedge.common.launchHedgeInput
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+@HiltViewModel
+class HedgeRulesViewModel @Inject constructor(
+    private val rulesRepository: HedgeRulesRepository,
+    specRepository: FuturesContractSpecRepository,
+    private val updateHedgeRules: UpdateHedgeRulesUseCase
+) : ViewModel() {
+
+    val uiState: StateFlow<HedgeRulesUiState> = combine(
+        rulesRepository.observe(),
+        specRepository.observeAll()
+    ) { rules, specs ->
+        HedgeRulesUiState(rules = rules, specs = specs)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), HedgeRulesUiState())
+
+    /** 儲存規則。百分比文字在這裡轉成 bp，大小關係由 UseCase 驗證 */
+    fun save(form: HedgeRulesForm, onResult: (String?) -> Unit) {
+        launchHedgeInput(onResult) {
+            updateHedgeRules(
+                HedgeRules(
+                    lowerBandBp = HedgeInputParser.percentToBp(form.lowerBandText, "區間下限"),
+                    upperBandBp = HedgeInputParser.percentToBp(form.upperBandText, "區間上限"),
+                    targetBp = HedgeInputParser.percentToBp(form.targetText, "目標"),
+                    rebalanceTriggerBp = HedgeInputParser.percentToBp(form.rebalanceTriggerText, "觸發幅度"),
+                    maintenanceFloorPct = HedgeInputParser.wholeNumber(form.maintenanceFloorText, "維持率下限"),
+                    maintenanceBasePct = HedgeInputParser.wholeNumber(form.maintenanceBaseText, "維持率基準"),
+                    defaultContractCode = form.defaultContractCode
+                )
+            )
+        }
+    }
+
+    /** 恢復預設：刪掉資料庫裡的那一列，之後讀到的就是預設值 */
+    fun resetToDefault() {
+        viewModelScope.launch { rulesRepository.reset() }
+    }
+}

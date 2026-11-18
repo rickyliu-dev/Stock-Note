@@ -5,7 +5,7 @@
 | 資料庫 | 手機上的檔名 | 存在於 | 目前版本 |
 |---|---|---|---|
 | `StockDatabase`（核心） | `stock_database` | basic、personal | 27 |
-| `HedgeDatabase`（避險，`src/personal`） | `hedge_database` | 只有 personal | 1 |
+| `HedgeDatabase`（避險，`src/personal`） | `hedge_database` | 只有 personal | 3 |
 
 下面的規範兩個資料庫都適用。
 
@@ -41,10 +41,19 @@
 - 程式碼：`app/src/personal/java/com/example/stock/core/data/hedge/HedgeDatabase.kt`，
   schema：`app/schemas/com.example.stock.core.data.hedge.HedgeDatabase/`。
 - 從第一版就照本規範走：不使用 destructive migration、改 Entity 要升版並提供遷移。
-- 與 `StockDatabase` 之間無法建外鍵：`accountId` 對應核心 `accounts.id`，帳戶刪除時不會自動清除這裡的資料。
+- 與 `StockDatabase` 之間無法建外鍵：`accountId` 對應核心 `accounts.id`，資料庫不會自動清除。
+  改由核心的 `DeleteAccountUseCase` 在帳戶刪除成功後呼叫 `AccountDeletionHook`，personal 的 `HedgeAccountDeletionHook` 刪掉該帳戶的 `hedge_symbol_config`（只加 DAO 方法，版本號不變）。
+  hook 失敗只記 log、不擋核心刪除；留下的孤兒設定不會顯示也不會計入避險基礎。
 - 雲端備份為 `hedge_ledger.personal.db`／`hedge_ledger.personal.debug.db`；還原時雲端缺少此檔不算失敗（舊備份沒有它）。
 
 ### 版本紀錄：HedgeDatabase
 | DB 版本 | 說明 |
 |---|---|
 | 1 | 建立 hedge_symbol_config（避險標的設定），主鍵 (accountId, symbol)；includeInExposure 預設 false、weightTimes100 預設 100 |
+| 2 | 新增三張表（AutoMigration）：futures_contract_spec（契約設定，主鍵 code）、futures_manual_price（手動現價，主鍵 (contractCode, contractMonth)）、futures_position（期貨部位，id 自動產生）。不建外鍵；日期存 ISO 字串、價格存 ×100 的整數 |
+| 3 | 新增四張表（AutoMigration）：hedge_rules（規則參數，固定一列 id = 1，欄位都有預設值）、margin_record（維持率紀錄）、rebalance_record（再平衡紀錄，ratioBeforeBp 可為 null）、hedge_snapshot（週快照，主鍵 date，maintenancePct 可為 null） |
+
+- 表與表之間不建外鍵（用代碼對應）：刪除契約設定前由 `DeleteFuturesContractSpecUseCase` 檢查有沒有部位在用。
+- `futures_contract_spec` 的四筆預設契約不是在遷移時寫入，而是 `FuturesContractSpecRepositoryImpl` 開始觀察前「表是空的才寫入」，
+  所以從 v1 升級與全新安裝走同一條路。
+- `hedge_rules` 沒有資料列時 Repository 回傳 `HedgeRules` 的預設值，第一次修改才寫入；「恢復預設」是刪掉那一列。

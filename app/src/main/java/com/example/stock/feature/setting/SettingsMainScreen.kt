@@ -52,6 +52,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.toClipEntry
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.stock.BuildConfig
@@ -467,6 +468,23 @@ fun SettingsMainScreen(
                         Text("🛠️ (開發者專用) 產生一組新序號")
                     }
                 }
+            }
+
+            // 版本資訊：讓使用者知道裝的是哪一版；debug 另外顯示 applicationId 以分辨變體
+            item {
+                val versionText = buildString {
+                    append("版本 ${BuildConfig.VERSION_NAME}（${BuildConfig.VERSION_CODE}）")
+                    if (BuildConfig.DEBUG) append("\n${BuildConfig.APPLICATION_ID}")
+                }
+                Text(
+                    text = versionText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 16.dp)
+                )
             }
         }
     }

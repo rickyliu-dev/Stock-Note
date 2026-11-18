@@ -4,8 +4,15 @@ import android.content.Context
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import com.example.stock.BuildConfig
+import com.example.stock.core.data.hedge.FuturesContractSpecDao
+import com.example.stock.core.data.hedge.FuturesManualPriceDao
+import com.example.stock.core.data.hedge.FuturesPositionDao
 import com.example.stock.core.data.hedge.HedgeDatabase
+import com.example.stock.core.data.hedge.HedgeRulesDao
+import com.example.stock.core.data.hedge.HedgeSnapshotDao
 import com.example.stock.core.data.hedge.HedgeSymbolConfigDao
+import com.example.stock.core.data.hedge.MarginRecordDao
+import com.example.stock.core.data.hedge.RebalanceRecordDao
 import com.example.stock.core.data.hedge.HedgeSymbolConfigRepositoryImpl
 import com.example.stock.core.domain.hedge.HedgeSymbolConfigRepository
 import com.example.stock.core.util.BackupTarget
@@ -39,6 +46,34 @@ object HedgeDatabaseModule {
     @Provides
     fun provideHedgeSymbolConfigDao(database: HedgeDatabase): HedgeSymbolConfigDao =
         database.hedgeSymbolConfigDao()
+
+    @Provides
+    fun provideFuturesContractSpecDao(database: HedgeDatabase): FuturesContractSpecDao =
+        database.futuresContractSpecDao()
+
+    @Provides
+    fun provideFuturesManualPriceDao(database: HedgeDatabase): FuturesManualPriceDao =
+        database.futuresManualPriceDao()
+
+    @Provides
+    fun provideFuturesPositionDao(database: HedgeDatabase): FuturesPositionDao =
+        database.futuresPositionDao()
+
+    @Provides
+    fun provideHedgeRulesDao(database: HedgeDatabase): HedgeRulesDao =
+        database.hedgeRulesDao()
+
+    @Provides
+    fun provideMarginRecordDao(database: HedgeDatabase): MarginRecordDao =
+        database.marginRecordDao()
+
+    @Provides
+    fun provideRebalanceRecordDao(database: HedgeDatabase): RebalanceRecordDao =
+        database.rebalanceRecordDao()
+
+    @Provides
+    fun provideHedgeSnapshotDao(database: HedgeDatabase): HedgeSnapshotDao =
+        database.hedgeSnapshotDao()
 
     @Provides
     fun provideHedgeSymbolConfigRepository(

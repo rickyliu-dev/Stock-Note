@@ -15,6 +15,9 @@ class HedgeSymbolConfigRepositoryImpl @Inject constructor(
     override fun getConfigsByAccount(accountId: Long): Flow<List<HedgeSymbolConfig>> =
         dao.getConfigsByAccount(accountId).map { list -> list.map { it.toDomain() } }
 
+    override fun getAllConfigs(): Flow<List<HedgeSymbolConfig>> =
+        dao.getAllConfigs().map { list -> list.map { it.toDomain() } }
+
     override suspend fun upsertConfig(config: HedgeSymbolConfig) {
         dao.upsert(config.toEntity())
     }

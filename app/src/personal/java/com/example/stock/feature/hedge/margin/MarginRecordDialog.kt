@@ -1,0 +1,94 @@
+package com.example.stock.feature.hedge.margin
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.example.stock.feature.hedge.common.HedgeDateField
+import com.example.stock.feature.hedge.common.HedgeHint
+import com.example.stock.feature.hedge.common.HedgeNumberField
+import kotlinx.datetime.LocalDate
+
+/**
+ * 輸入一筆維持率紀錄（權益數、原始保證金合計）。週檢視頁與維持率紀錄頁共用。
+ *
+ * @param defaultOriginalMarginTotal 預設帶入的原始保證金合計（Σ 口數 × 每口原始保證金），可改；null 代表不帶入
+ * @param showMarginSetupHint 有部位但每口原始保證金還是 0：提示先去契約設定
+ */
+@Composable
+fun MarginRecordDialog(
+    today: LocalDate,
+    defaultOriginalMarginTotal: Long?,
+    showMarginSetupHint: Boolean,
+    onDismiss: () -> Unit,
+    onConfirm: (
+        date: LocalDate,
+        equityText: String,
+        originalMarginText: String,
+        note: String,
+        onResult: (String?) -> Unit
+    ) -> Unit
+) {
+    var date by remember { mutableStateOf(today) }
+    var equityText by remember { mutableStateOf("") }
+    var marginText by remember { mutableStateOf(defaultOriginalMarginTotal?.toString().orEmpty()) }
+    var note by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("輸入維持率") },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                HedgeDateField(label = "日期", date = date, onDateChange = { date = it })
+                HedgeNumberField(
+                    value = equityText,
+                    onValueChange = { equityText = it; error = null },
+                    label = "權益數（元）",
+                    supportingText = "期貨商 App 上的權益數"
+                )
+                HedgeNumberField(
+                    value = marginText,
+                    onValueChange = { marginText = it; error = null },
+                    label = "原始保證金合計（元）",
+                    supportingText = if (defaultOriginalMarginTotal != null) {
+                        "已帶入：口數 × 每口原始保證金，可以改"
+                    } else {
+                        null
+                    }
+                )
+                if (showMarginSetupHint) {
+                    HedgeHint("契約設定的每口原始保證金還是 0，所以沒有帶入預設值。可以先到「契約設定」輸入。")
+                }
+                OutlinedTextField(
+                    value = note,
+                    onValueChange = { note = it },
+                    label = { Text("備註") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                error?.let { HedgeHint(it, isError = true) }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(date, equityText, marginText, note) { error = it } }) { Text("儲存") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("取消") }
+        }
+    )
+}

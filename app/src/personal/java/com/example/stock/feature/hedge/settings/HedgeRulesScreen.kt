@@ -1,0 +1,177 @@
+package com.example.stock.feature.hedge.settings
+
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.stock.core.domain.hedge.model.HedgeRules
+import com.example.stock.core.ui.theme.SettingHeader
+import com.example.stock.feature.hedge.common.HedgeConfirmDialog
+import com.example.stock.feature.hedge.common.HedgeFormat
+import com.example.stock.feature.hedge.common.HedgeHint
+import com.example.stock.feature.hedge.common.HedgeNumberField
+import com.example.stock.feature.hedge.common.HedgeScaffold
+import kotlinx.coroutines.launch
+
+/**
+ * 規則參數頁（避險功能架構 5.5、8.4）：編輯區間、目標、觸發幅度、維持率門檻，
+ * 旁邊顯示預設值，可以恢復預設。
+ */
+@Composable
+fun HedgeRulesScreen(
+    onBack: () -> Unit,
+    viewModel: HedgeRulesViewModel = hiltViewModel()
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    var showResetConfirm by remember { mutableStateOf(false) }
+
+    HedgeScaffold(title = "規則參數", onBack = onBack, snackbarHostState = snackbarHostState) { padding ->
+        val rules = uiState.rules
+        if (rules == null) {
+            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
+            return@HedgeScaffold
+        }
+
+        // 資料庫裡的規則變了（例如恢復預設）就重新帶入輸入欄位
+        var form by remember(rules) { mutableStateOf(HedgeRulesForm.from(rules)) }
+        var error by remember(rules) { mutableStateOf<String?>(null) }
+        val defaults = HedgeRules.DEFAULT
+
+        fun update(newForm: HedgeRulesForm) {
+            form = newForm
+            error = null
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .padding(16.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            SettingHeader("避險比例")
+            HedgeNumberField(
+                value = form.lowerBandText,
+                onValueChange = { update(form.copy(lowerBandText = it)) },
+                label = "區間下限（%）",
+                decimal = true,
+                supportingText = "低於就加空。預設 ${HedgeFormat.bp(defaults.lowerBandBp)}"
+            )
+            HedgeNumberField(
+                value = form.targetText,
+                onValueChange = { update(form.copy(targetText = it)) },
+                label = "目標（%）",
+                decimal = true,
+                supportingText = "調整時拉回這裡附近。預設 ${HedgeFormat.bp(defaults.targetBp)}"
+            )
+            HedgeNumberField(
+                value = form.upperBandText,
+                onValueChange = { update(form.copy(upperBandText = it)) },
+                label = "區間上限（%）",
+                decimal = true,
+                supportingText = "高於就減空。預設 ${HedgeFormat.bp(defaults.upperBandBp)}"
+            )
+
+            SettingHeader("檢查點")
+            HedgeNumberField(
+                value = form.rebalanceTriggerText,
+                onValueChange = { update(form.copy(rebalanceTriggerText = it)) },
+                label = "市值變動觸發幅度（%）",
+                decimal = true,
+                supportingText = "加權市值較上次再平衡變動達到這個幅度算檢查點。預設 ${HedgeFormat.bp(defaults.rebalanceTriggerBp)}"
+            )
+
+            SettingHeader("維持率")
+            HedgeNumberField(
+                value = form.maintenanceFloorText,
+                onValueChange = { update(form.copy(maintenanceFloorText = it)) },
+                label = "下限（%）",
+                supportingText = "低於必補。預設 ${defaults.maintenanceFloorPct}%"
+            )
+            HedgeNumberField(
+                value = form.maintenanceBaseText,
+                onValueChange = { update(form.copy(maintenanceBaseText = it)) },
+                label = "基準（%）",
+                supportingText = "超過的部分才算可出金。預設 ${defaults.maintenanceBasePct}%"
+            )
+
+            SettingHeader("建議口數的預設契約")
+            HedgeHint("沒有任何空單時，建議口數用這個契約算。預設 ${defaults.defaultContractCode}")
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                uiState.specs.forEach { spec ->
+                    FilterChip(
+                        selected = form.defaultContractCode == spec.code,
+                        onClick = { update(form.copy(defaultContractCode = spec.code)) },
+                        label = { Text("${spec.code} ${spec.displayName}") }
+                    )
+                }
+            }
+
+            error?.let { HedgeHint(it, isError = true) }
+
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                OutlinedButton(onClick = { showResetConfirm = true }, modifier = Modifier.weight(1f)) {
+                    Text("恢復預設")
+                }
+                Button(
+                    onClick = {
+                        viewModel.save(form) { result ->
+                            error = result
+                            if (result == null) scope.launch { snackbarHostState.showSnackbar("已儲存") }
+                        }
+                    },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("儲存")
+                }
+            }
+        }
+    }
+
+    if (showResetConfirm) {
+        HedgeConfirmDialog(
+            title = "恢復預設？",
+            message = "區間、目標、觸發幅度與維持率門檻都會改回預設值。",
+            confirmText = "恢復預設",
+            onConfirm = {
+                viewModel.resetToDefault()
+                showResetConfirm = false
+            },
+            onDismiss = { showResetConfirm = false }
+        )
+    }
+}

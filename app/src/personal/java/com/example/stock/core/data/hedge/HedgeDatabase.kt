@@ -1,5 +1,6 @@
 package com.example.stock.core.data.hedge
 
+import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.RoomDatabase
 
@@ -10,12 +11,32 @@ import androidx.room.RoomDatabase
  * 遷移規則與核心相同：不使用 destructive migration，版本紀錄見 docs/database-migrations.md。
  */
 @Database(
-    entities = [HedgeSymbolConfigEntity::class],
-    version = 1,
-    exportSchema = true
+    entities = [
+        HedgeSymbolConfigEntity::class,
+        FuturesContractSpecEntity::class,
+        FuturesManualPriceEntity::class,
+        FuturesPositionEntity::class,
+        HedgeRulesEntity::class,
+        MarginRecordEntity::class,
+        RebalanceRecordEntity::class,
+        HedgeSnapshotEntity::class
+    ],
+    version = 3,
+    exportSchema = true,
+    autoMigrations = [
+        AutoMigration(from = 1, to = 2),
+        AutoMigration(from = 2, to = 3)
+    ]
 )
 abstract class HedgeDatabase : RoomDatabase() {
     abstract fun hedgeSymbolConfigDao(): HedgeSymbolConfigDao
+    abstract fun futuresContractSpecDao(): FuturesContractSpecDao
+    abstract fun futuresManualPriceDao(): FuturesManualPriceDao
+    abstract fun futuresPositionDao(): FuturesPositionDao
+    abstract fun hedgeRulesDao(): HedgeRulesDao
+    abstract fun marginRecordDao(): MarginRecordDao
+    abstract fun rebalanceRecordDao(): RebalanceRecordDao
+    abstract fun hedgeSnapshotDao(): HedgeSnapshotDao
 
     companion object {
         const val DATABASE_NAME = "hedge_database"
