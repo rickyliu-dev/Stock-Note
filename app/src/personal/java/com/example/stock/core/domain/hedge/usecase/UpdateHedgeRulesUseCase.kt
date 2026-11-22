@@ -21,6 +21,17 @@ class UpdateHedgeRulesUseCase @Inject constructor(
             throw HedgeInputException("維持率下限要小於基準")
         }
         if (rules.defaultContractCode.isBlank()) throw HedgeInputException("請選擇預設契約")
-        rulesRepository.save(rules)
+        if (rules.reserveRatioBp !in 0L..10_000L) throw HedgeInputException("備用金保留水位要在 0% 到 100% 之間")
+        if (rules.sellCapBp !in 1L..10_000L) throw HedgeInputException("賣出上限要大於 0%，最多 100%")
+        if (rules.sellSymbol.isBlank()) throw HedgeInputException("請輸入可賣出補資金的標的代號")
+        if (rules.optionThreeMaxBp !in 1L..10_000L) throw HedgeInputException("選擇 3 開放門檻要大於 0%，最多 100%")
+        if (rules.defaultBuySymbol.isBlank()) throw HedgeInputException("請輸入選擇 2 預設的買進標的代號")
+        if (rules.reserveMultipleTimes100 <= 0L) throw HedgeInputException("T 倍數要大於 0")
+        rulesRepository.save(
+            rules.copy(
+                sellSymbol = rules.sellSymbol.trim().uppercase(),
+                defaultBuySymbol = rules.defaultBuySymbol.trim().uppercase()
+            )
+        )
     }
 }

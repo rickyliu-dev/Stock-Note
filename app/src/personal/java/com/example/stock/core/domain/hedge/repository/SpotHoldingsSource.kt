@@ -17,6 +17,12 @@ interface SpotHoldingsSource {
     /** 所有帳戶目前的持股（股數 > 0），不含現金 */
     fun observeHoldings(): Flow<List<SpotHolding>>
 
+    /**
+     * 各帳戶的現金餘額（帳戶 id → 帳戶幣別的金額），只有開現金管理的帳戶；算法與核心首頁相同（卡 29）。
+     * 沒有任何交易的帳戶就是初始餘額。
+     */
+    fun observeCashBalances(): Flow<Map<Long, BigDecimal>>
+
     /** 現貨報價（代號 → 現價），只有核心已經抓過報價的代號；SRF 用 0050 概估時讀這裡 */
     fun observeQuotePrices(): Flow<Map<String, BigDecimal>>
 }

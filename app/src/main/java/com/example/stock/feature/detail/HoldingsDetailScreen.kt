@@ -6,7 +6,6 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -47,7 +46,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.stock.feature.detail.component.MainProfitCard
-import com.example.stock.feature.detail.component.SummaryItemCard
+import com.example.stock.feature.detail.component.DashboardGrid
 import com.example.stock.feature.detail.component.TransactionItemCard
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
@@ -65,6 +64,7 @@ fun HoldingsDetailScreen(
     val transactions by viewModel.relatedTransactions.collectAsState()
     val displayItems by viewModel.dashboardDisplayItems.collectAsState()
     val cumulativeProfitData by viewModel.cumulativeProfit.collectAsState()
+    val isCumulative by viewModel.isCumulativeFlow.collectAsState()
     val allAccounts by viewModel.allAccounts.collectAsState()
     val currentAccountId by viewModel.currentAccountId.collectAsState()
     val compactTransactionCard by viewModel.compactTransactionCard.collectAsState()
@@ -140,29 +140,14 @@ fun HoldingsDetailScreen(
                 MainProfitCard(
                     value = cumulativeProfitData.amountText,
                     valueColor = cumulativeProfitData.color,
-                    percentage = cumulativeProfitData.percentageText
+                    percentage = cumulativeProfitData.percentageText,
+                    isCumulative = isCumulative
                 )
             }
 
             // 各項資料
             item {
-                if (displayItems.isNotEmpty()) {
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        maxItemsInEachRow = 3,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        displayItems.forEach { (item, valueText, valueColor) ->
-                            SummaryItemCard(
-                                title = item.title,
-                                value = valueText,
-                                valueColor = valueColor,
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                    }
-                }
+                DashboardGrid(metrics = displayItems)
             }
 
             // 提示文字

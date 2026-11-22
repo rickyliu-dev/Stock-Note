@@ -26,13 +26,20 @@ class FuturesContractSpecsViewModel @Inject constructor(
         .map { FuturesContractSpecsUiState(isLoading = false, specs = it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), FuturesContractSpecsUiState())
 
-    /** 修改乘數與每口原始保證金 */
-    fun save(spec: FuturesContractSpec, multiplierText: String, marginText: String, onResult: (String?) -> Unit) {
+    /** 修改乘數、每口原始保證金與期交所代碼（空白代表不自動抓） */
+    fun save(
+        spec: FuturesContractSpec,
+        multiplierText: String,
+        marginText: String,
+        quoteCodeText: String,
+        onResult: (String?) -> Unit
+    ) {
         launchHedgeInput(onResult) {
             updateFuturesContractSpec(
                 spec.copy(
                     multiplier = HedgeInputParser.wholeNumber(multiplierText, "契約乘數"),
-                    originalMarginPerLot = HedgeInputParser.wholeNumber(marginText, "每口原始保證金", emptyAs = 0L)
+                    originalMarginPerLot = HedgeInputParser.wholeNumber(marginText, "每口原始保證金", emptyAs = 0L),
+                    quoteCode = quoteCodeText
                 )
             )
         }

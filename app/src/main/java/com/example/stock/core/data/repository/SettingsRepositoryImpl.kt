@@ -11,6 +11,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.example.stock.core.data.MarketConstants
 import com.example.stock.core.data.model.AutoBackupInterval
 import com.example.stock.core.data.model.CostBasisMethod
+import com.example.stock.core.data.model.DashboardLayout
 import com.example.stock.core.data.model.DashboardSettingItem
 import com.example.stock.core.data.model.GoogleDriveAccount
 import com.example.stock.core.data.model.HomeSort
@@ -37,6 +38,7 @@ class SettingsRepositoryImpl @Inject constructor(
         val SHOW_PRE_DEDUCT_COST = booleanPreferencesKey("show_pre_deduct_cost")
         val DASHBOARD_SETTINGS = stringPreferencesKey("dashboard_settings_json")
         val INCLUDE_DIVIDENDS = booleanPreferencesKey("include_dividends")
+        val CUMULATIVE_PROFIT_MODE = booleanPreferencesKey("cumulative_profit_mode")
         val COST_BASIS_METHOD = stringPreferencesKey("cost_basis_method")
         val CURRENT_ACCOUNT_ID = longPreferencesKey("current_account_id")
         val LAST_UPDATE_TIMESTAMP = longPreferencesKey("last_update_timestamp")
@@ -89,15 +91,16 @@ class SettingsRepositoryImpl @Inject constructor(
         }
     }
 
-    override val dashboardSettingsFlow: Flow<List<DashboardSettingItem>?> = dataStore.data.map { prefs ->
+    override val dashboardSettingsFlow: Flow<List<DashboardSettingItem>> = dataStore.data.map { prefs ->
         val json = prefs[DASHBOARD_SETTINGS]
-        if (json != null) {
+        val saved = if (json != null) {
             try {
                 Json.decodeFromString<List<DashboardSettingItem>>(json)
             } catch (e: Exception) {
-                null // 解析失敗就回傳 null，讓 ViewModel 用預設值
+                null // 解析失敗就用預設版面
             }
         } else null
+        DashboardLayout.normalize(saved)
     }
 
     // 🟢 寫入：將 List 轉為 JSON 字串存入
@@ -117,6 +120,17 @@ class SettingsRepositoryImpl @Inject constructor(
     override suspend fun setIncludeDividends(include: Boolean) {
         dataStore.edit { preferences ->
             preferences[INCLUDE_DIVIDENDS] = include
+        }
+    }
+
+    // 損益顯示模式 (預設為累積損益)
+    override val cumulativeProfitModeFlow: Flow<Boolean> = dataStore.data.map { preferences ->
+        preferences[CUMULATIVE_PROFIT_MODE] ?: true
+    }
+
+    override suspend fun setCumulativeProfitMode(cumulative: Boolean) {
+        dataStore.edit { preferences ->
+            preferences[CUMULATIVE_PROFIT_MODE] = cumulative
         }
     }
 

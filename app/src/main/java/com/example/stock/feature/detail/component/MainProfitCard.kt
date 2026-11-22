@@ -33,6 +33,7 @@ fun MainProfitCard(
     value: String,
     valueColor: Color,
     percentage: String,
+    isCumulative: Boolean,
     modifier: Modifier = Modifier
 ) {
     val isCash = percentage == "帳戶餘額"
@@ -56,7 +57,11 @@ fun MainProfitCard(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
-                text = if (isCash) "帳戶餘額" else "累積損益",
+                text = when {
+                    isCash -> "帳戶餘額"
+                    isCumulative -> "累積損益"
+                    else -> "庫存損益"
+                },
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = Color.Gray

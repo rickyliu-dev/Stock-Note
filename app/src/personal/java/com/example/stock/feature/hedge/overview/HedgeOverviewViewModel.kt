@@ -2,12 +2,14 @@ package com.example.stock.feature.hedge.overview
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.stock.core.domain.hedge.model.FuturesQuoteRefreshResult
 import com.example.stock.core.domain.hedge.model.QuoteRefreshResult
 import com.example.stock.core.domain.hedge.model.RebalanceReason
 import com.example.stock.core.domain.hedge.repository.SpotQuoteRefresher
 import com.example.stock.core.domain.hedge.usecase.AddMarginRecordUseCase
 import com.example.stock.core.domain.hedge.usecase.ObserveHedgeOverviewUseCase
 import com.example.stock.core.domain.hedge.usecase.RecordRebalanceUseCase
+import com.example.stock.core.domain.hedge.usecase.RefreshFuturesQuotesUseCase
 import com.example.stock.core.domain.hedge.usecase.RefreshHedgeQuotesUseCase
 import com.example.stock.core.domain.hedge.usecase.SaveHedgeSnapshotUseCase
 import com.example.stock.feature.hedge.common.HedgeInputParser
@@ -29,23 +31,27 @@ class HedgeOverviewViewModel @Inject constructor(
     private val recordRebalanceUseCase: RecordRebalanceUseCase,
     private val saveHedgeSnapshot: SaveHedgeSnapshotUseCase,
     private val refreshHedgeQuotes: RefreshHedgeQuotesUseCase,
+    private val refreshFuturesQuotes: RefreshFuturesQuotesUseCase,
     quoteRefresher: SpotQuoteRefresher
 ) : ViewModel() {
 
     private val isRefreshingQuotes = MutableStateFlow(false)
     private val failedQuoteSymbols = MutableStateFlow<List<String>>(emptyList())
+    private val futuresQuoteError = MutableStateFlow<String?>(null)
 
     val uiState: StateFlow<HedgeOverviewUiState> = combine(
         observeHedgeOverview(),
         isRefreshingQuotes,
         quoteRefresher.lastRefreshedAt,
-        failedQuoteSymbols
-    ) { overview, refreshing, refreshedAt, failed ->
+        failedQuoteSymbols,
+        futuresQuoteError
+    ) { overview, refreshing, refreshedAt, failed, futuresError ->
         HedgeOverviewUiState(
             overview = overview,
             isRefreshingQuotes = refreshing,
             lastQuotesRefreshedAt = refreshedAt,
-            failedQuoteSymbols = failed
+            failedQuoteSymbols = failed,
+            futuresQuoteError = futuresError
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), HedgeOverviewUiState())
 
@@ -53,14 +59,17 @@ class HedgeOverviewViewModel @Inject constructor(
      * 更新所有帳戶持股與 0050 的報價（雜項 9）。報價寫回核心快取後，週檢視的數字會自動重算。
      * 完成後用 onDone 回報結果，讓畫面顯示成功幾檔、哪些抓不到。
      */
-    fun refreshQuotes(onDone: (QuoteRefreshResult) -> Unit) {
+    fun refreshQuotes(onDone: (spot: QuoteRefreshResult, futures: FuturesQuoteRefreshResult) -> Unit) {
         if (isRefreshingQuotes.value) return
         isRefreshingQuotes.value = true
         viewModelScope.launch {
             try {
-                val result = refreshHedgeQuotes()
-                failedQuoteSymbols.value = result.failedSymbols
-                onDone(result)
+                val spot = refreshHedgeQuotes()
+                // 卡 3-6：一起從期交所抓有未平倉部位的期貨價格（不抓選擇權）
+                val futures = refreshFuturesQuotes()
+                failedQuoteSymbols.value = spot.failedSymbols + futures.failed
+                futuresQuoteError.value = futures.error
+                onDone(spot, futures)
             } finally {
                 isRefreshingQuotes.value = false
             }

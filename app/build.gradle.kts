@@ -154,7 +154,6 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.process)
-    implementation(libs.androidx.material3)
     testImplementation(libs.junit.junit)
 
     // --- Compose BOM & UI ---

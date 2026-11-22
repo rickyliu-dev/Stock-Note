@@ -5,7 +5,7 @@
 | 資料庫 | 手機上的檔名 | 存在於 | 目前版本 |
 |---|---|---|---|
 | `StockDatabase`（核心） | `stock_database` | basic、personal | 27 |
-| `HedgeDatabase`（避險，`src/personal`） | `hedge_database` | 只有 personal | 3 |
+| `HedgeDatabase`（避險，`src/personal`） | `hedge_database` | 只有 personal | 7 |
 
 下面的規範兩個資料庫都適用。
 
@@ -42,7 +42,7 @@
   schema：`app/schemas/com.example.stock.core.data.hedge.HedgeDatabase/`。
 - 從第一版就照本規範走：不使用 destructive migration、改 Entity 要升版並提供遷移。
 - 與 `StockDatabase` 之間無法建外鍵：`accountId` 對應核心 `accounts.id`，資料庫不會自動清除。
-  改由核心的 `DeleteAccountUseCase` 在帳戶刪除成功後呼叫 `AccountDeletionHook`，personal 的 `HedgeAccountDeletionHook` 刪掉該帳戶的 `hedge_symbol_config`（只加 DAO 方法，版本號不變）。
+  改由核心的 `DeleteAccountUseCase` 在帳戶刪除成功後呼叫 `AccountDeletionHook`，personal 的 `HedgeAccountDeletionHook` 刪掉該帳戶的 `hedge_symbol_config`（只加 DAO 方法，版本號不變），v7 起也刪 `hedge_cash_account_config`。
   hook 失敗只記 log、不擋核心刪除；留下的孤兒設定不會顯示也不會計入避險基礎。
 - 雲端備份為 `hedge_ledger.personal.db`／`hedge_ledger.personal.debug.db`；還原時雲端缺少此檔不算失敗（舊備份沒有它）。
 
@@ -52,6 +52,10 @@
 | 1 | 建立 hedge_symbol_config（避險標的設定），主鍵 (accountId, symbol)；includeInExposure 預設 false、weightTimes100 預設 100 |
 | 2 | 新增三張表（AutoMigration）：futures_contract_spec（契約設定，主鍵 code）、futures_manual_price（手動現價，主鍵 (contractCode, contractMonth)）、futures_position（期貨部位，id 自動產生）。不建外鍵；日期存 ISO 字串、價格存 ×100 的整數 |
 | 3 | 新增四張表（AutoMigration）：hedge_rules（規則參數，固定一列 id = 1，欄位都有預設值）、margin_record（維持率紀錄）、rebalance_record（再平衡紀錄，ratioBeforeBp 可為 null）、hedge_snapshot（週快照，主鍵 date，maintenancePct 可為 null） |
+| 4 | 輔助 A（AutoMigration）：hedge_rules 加 reserveRatioBp（預設 1000）、sellCapBp（預設 2000）、sellSymbol（預設 '00685L'），既有那一列自動帶入預設值；新增 hedge_cash_balance（活存與空單取利未買餘額，固定一列 id = 1，只存最新值） |
+| 5 | 輔助 B（AutoMigration）：hedge_rules 加 optionThreeMaxBp（選擇 3 開放門檻，預設 500）、defaultBuySymbol（選擇 2 預設買進標的，預設 '0050'），既有那一列自動帶入預設值 |
+| 6 | 卡 3-6（AutoMigration ＋ `HedgeMigration5To6`）：futures_contract_spec 加 quoteCode（期交所契約代碼，可為 null）；新增 futures_quote（自動抓的期貨價格，主鍵 (contractCode, contractMonth)）。升級後 onPostMigrate 替 SRF、TMF、MTX、TX 補上 quoteCode = code；全新安裝由 `FuturesContractSpecDao.insertDefaultsIfEmpty` 用同一句 SQL 補 |
+| 7 | 卡 29（AutoMigration）：hedge_rules 加 reserveMultipleTimes100（備用金池 T 倍數 ×100，預設 450），既有那一列自動帶入預設值；新增 hedge_cash_account_config（參與避險的現金帳戶，主鍵 accountId，includeInPool 預設 false）。`reserveRatioBp` 與 `hedge_cash_balance` 停用但保留（之後確定不需要再手寫遷移刪除） |
 
 - 表與表之間不建外鍵（用代碼對應）：刪除契約設定前由 `DeleteFuturesContractSpecUseCase` 檢查有沒有部位在用。
 - `futures_contract_spec` 的四筆預設契約不是在遷移時寫入，而是 `FuturesContractSpecRepositoryImpl` 開始觀察前「表是空的才寫入」，

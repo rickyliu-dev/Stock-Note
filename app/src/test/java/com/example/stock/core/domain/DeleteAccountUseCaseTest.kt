@@ -5,6 +5,7 @@ import io.mockk.coVerify
 import io.mockk.coVerifyOrder
 import io.mockk.mockk
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -74,6 +75,7 @@ class DeleteAccountUseCaseTest {
         coVerify(exactly = 1) { remover.removeAccount(7L) }
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun `呼叫端在刪除途中被取消 hook 仍然全部執行完`() = runTest {
         val slow = mockk<AccountDeletionHook>()

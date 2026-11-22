@@ -346,6 +346,11 @@ private fun priceSourceText(
             else -> "手動（$days 天前輸入）"
         }
     }
+    FuturesPriceSource.AUTO -> {
+        val date = valuation.price?.quoteDate?.let { "${it.monthNumber}/${it.dayOfMonth}" }.orEmpty()
+        val kind = if (valuation.price?.isSettlement == false) "最後成交價" else "結算價"
+        "期交所 $date $kind"
+    }
     FuturesPriceSource.PROXY -> "${valuation.spec?.proxySymbol.orEmpty()} 概估"
     FuturesPriceSource.OPEN_PRICE -> "無現價（暫時用進場價，未實現損益為 0）"
     null -> "找不到契約設定"

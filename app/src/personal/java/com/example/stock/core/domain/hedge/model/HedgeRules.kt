@@ -12,6 +12,12 @@ package com.example.stock.core.domain.hedge.model
  * @param maintenanceFloorPct 維持率低於這個百分比必補
  * @param maintenanceBasePct 維持率基準（300 = 3 倍原始保證金）
  * @param defaultContractCode 沒有任何空單時，建議口數用哪個契約算
+ * @param reserveRatioBp 備用金保留水位：淨空單名目 × 這個比例（輔助 A；卡 29 起停用，保留欄位）
+ * @param sellCapBp 賣出補資金的上限：[sellSymbol] 持股市值 × 這個比例（輔助 A）
+ * @param sellSymbol 資金不夠時可以賣出來補加空資金的標的（輔助 A）
+ * @param optionThreeMaxBp 選擇 3（平倉鎖利）開放門檻：每口名目 ÷ 避險基礎 ≤ 這個比例才開放（輔助 B）
+ * @param defaultBuySymbol 選擇 2（出金買現貨）預設帶入的買進標的（輔助 B）
+ * @param reserveMultipleTimes100 備用金池目標值 T = 原始保證金合計 × 倍數，存 ×100（450 = 4.5 倍；卡 29）
  */
 data class HedgeRules(
     val lowerBandBp: Long = 2500L,
@@ -20,7 +26,13 @@ data class HedgeRules(
     val rebalanceTriggerBp: Long = 1000L,
     val maintenanceFloorPct: Long = 200L,
     val maintenanceBasePct: Long = 300L,
-    val defaultContractCode: String = "SRF"
+    val defaultContractCode: String = "SRF",
+    val reserveRatioBp: Long = 1000L,
+    val sellCapBp: Long = 2000L,
+    val sellSymbol: String = "00685L",
+    val optionThreeMaxBp: Long = 500L,
+    val defaultBuySymbol: String = "0050",
+    val reserveMultipleTimes100: Long = 450L
 ) {
     companion object {
         val DEFAULT = HedgeRules()

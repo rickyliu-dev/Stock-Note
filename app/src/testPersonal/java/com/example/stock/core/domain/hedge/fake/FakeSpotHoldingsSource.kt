@@ -12,8 +12,10 @@ class FakeSpotHoldingsSource : SpotHoldingsSource {
     val accounts = MutableStateFlow<List<SpotAccount>>(emptyList())
     val holdings = MutableStateFlow<List<SpotHolding>>(emptyList())
     val quotePrices = MutableStateFlow<Map<String, BigDecimal>>(emptyMap())
+    val cashBalances = MutableStateFlow<Map<Long, BigDecimal>>(emptyMap())
 
     override fun observeAccounts(): Flow<List<SpotAccount>> = accounts
     override fun observeHoldings(): Flow<List<SpotHolding>> = holdings
     override fun observeQuotePrices(): Flow<Map<String, BigDecimal>> = quotePrices
+    override fun observeCashBalances(): Flow<Map<Long, BigDecimal>> = cashBalances
 }

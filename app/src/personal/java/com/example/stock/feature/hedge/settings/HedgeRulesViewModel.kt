@@ -2,7 +2,6 @@ package com.example.stock.feature.hedge.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.stock.core.domain.hedge.model.HedgeRules
 import com.example.stock.core.domain.hedge.repository.FuturesContractSpecRepository
 import com.example.stock.core.domain.hedge.repository.HedgeRulesRepository
 import com.example.stock.core.domain.hedge.usecase.UpdateHedgeRulesUseCase
@@ -12,6 +11,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -30,18 +30,26 @@ class HedgeRulesViewModel @Inject constructor(
         HedgeRulesUiState(rules = rules, specs = specs)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), HedgeRulesUiState())
 
-    /** 儲存規則。百分比文字在這裡轉成 bp，大小關係由 UseCase 驗證 */
+    /**
+     * 儲存規則。百分比文字在這裡轉成 bp，大小關係由 UseCase 驗證。
+     * 從目前的規則 copy，畫面上沒有的欄位（例如卡 29 起停用的 reserveRatioBp）保持原值。
+     */
     fun save(form: HedgeRulesForm, onResult: (String?) -> Unit) {
         launchHedgeInput(onResult) {
             updateHedgeRules(
-                HedgeRules(
+                rulesRepository.observe().first().copy(
                     lowerBandBp = HedgeInputParser.percentToBp(form.lowerBandText, "區間下限"),
                     upperBandBp = HedgeInputParser.percentToBp(form.upperBandText, "區間上限"),
                     targetBp = HedgeInputParser.percentToBp(form.targetText, "目標"),
                     rebalanceTriggerBp = HedgeInputParser.percentToBp(form.rebalanceTriggerText, "觸發幅度"),
                     maintenanceFloorPct = HedgeInputParser.wholeNumber(form.maintenanceFloorText, "維持率下限"),
                     maintenanceBasePct = HedgeInputParser.wholeNumber(form.maintenanceBaseText, "維持率基準"),
-                    defaultContractCode = form.defaultContractCode
+                    defaultContractCode = form.defaultContractCode,
+                    reserveMultipleTimes100 = HedgeInputParser.priceTimes100(form.reserveMultipleText, "T 倍數"),
+                    sellCapBp = HedgeInputParser.percentToBp(form.sellCapText, "賣出上限"),
+                    sellSymbol = form.sellSymbol,
+                    optionThreeMaxBp = HedgeInputParser.percentToBp(form.optionThreeMaxText, "選擇 3 開放門檻"),
+                    defaultBuySymbol = form.defaultBuySymbol
                 )
             )
         }

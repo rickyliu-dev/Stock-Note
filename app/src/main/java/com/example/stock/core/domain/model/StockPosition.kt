@@ -28,4 +28,22 @@ data class StockPosition(
     val realizedProfit: Double = 0.0, // 已實現損益
     val dailyProfit: Double = 0.0, // 今日損益
     val totalProfit: Double = 0.0 // 總損益 (含息與否由 UseCase 決定)
-)
+) {
+    /**
+     * 淨投入：買進總額 − 賣出總額，代表還壓在這檔股票上的本金
+     * 賣出拿回的錢超過買進 (本金已全部收回) 時為 0，多拿回的部分反映在已實現損益
+     */
+    val netInvestment: Double
+        get() = (totalBuyAmount - totalSellAmount).coerceAtLeast(0.0)
+
+    /**
+     * 累積模式的損益兩平價：股價回到這個價位時，累積損益約為 0
+     * ＝（買進總額 − 賣出總額 − [含息時扣股息]）÷ 持有股數，最低 0
+     * 未扣除未來賣出的手續費與稅，所以是概估值；沒有持股時為 0
+     */
+    fun cumulativeBreakEvenPrice(includeDividends: Boolean): Double {
+        if (shares <= 0.0001) return 0.0
+        val dividends = if (includeDividends) dividendAmount else 0.0
+        return ((totalBuyAmount - totalSellAmount - dividends) / shares).coerceAtLeast(0.0)
+    }
+}

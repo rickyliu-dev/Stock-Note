@@ -21,6 +21,8 @@ import com.example.stock.core.util.DriveAuthResult
 import com.example.stock.core.util.GoogleDriveManager
 import com.example.stock.core.util.LocalBackupManager
 import com.example.stock.core.util.RestoreResult
+import com.example.stock.feature.detail.DashboardMetricsBuilder
+import com.example.stock.feature.detail.component.DashboardMetric
 import com.example.stock.navigation.SettingsEntry
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
@@ -28,7 +30,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -43,7 +47,6 @@ class SettingsViewModel @Inject constructor(
     private val localBackupManager: LocalBackupManager,
     private val autoBackupScheduler: AutoBackupScheduler,
     private val importExcelUseCase: com.example.stock.core.domain.ImportExcelUseCase,
-    private val importCsvUseCase: com.example.stock.core.domain.ImportCsvUseCase,
     settingsEntries: Set<@JvmSuppressWildcards SettingsEntry>
 ) : ViewModel() {
     private var saveJob: Job? = null
@@ -59,6 +62,21 @@ class SettingsViewModel @Inject constructor(
 
     private val _dashboardSettings = MutableStateFlow<List<DashboardSettingItem>>(emptyList())
     val dashboardSettings = _dashboardSettings.asStateFlow()
+
+    // 自訂儀表板版面的預覽：示範數字，套用目前的版面、累積／庫存模式與含息設定
+    val dashboardPreview: StateFlow<List<DashboardMetric>> = combine(
+        _dashboardSettings,
+        repository.includeDividendsFlow,
+        repository.cumulativeProfitModeFlow
+    ) { layout, includeDiv, isCum ->
+        DashboardMetricsBuilder.build(
+            layout = layout,
+            position = DashboardPreviewSample.position,
+            includeDividends = includeDiv,
+            isCumulative = isCum,
+            holdingDays = DashboardPreviewSample.HOLDING_DAYS
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val lastUpdateTimestampFlow = repository.lastUpdateTimestampFlow
 
@@ -86,23 +104,9 @@ class SettingsViewModel @Inject constructor(
         }
 
         viewModelScope.launch {
-            repository.dashboardSettingsFlow.collect { savedList ->
-                if (savedList != null) {
-                    _dashboardSettings.value = savedList
-                } else {
-                    // 如果是第一次使用，給予預設值
-                    _dashboardSettings.value = listOf(
-                        DashboardSettingItem(DashboardIds.AVG_COST, "平均成本"),
-                        DashboardSettingItem(DashboardIds.AVG_BUY, "平均買價"),
-                        DashboardSettingItem(DashboardIds.SHARES, "持有股數"),
-                        DashboardSettingItem(DashboardIds.MARKET_VAL, "總市值"),
-                        DashboardSettingItem(DashboardIds.TOTAL_COST, "總成本"),
-                        DashboardSettingItem(DashboardIds.DIVIDEND, "股息收入"),
-                        DashboardSettingItem(DashboardIds.DAILY_PROFIT, "今日損益"),
-                        DashboardSettingItem(DashboardIds.UNREALIZED, "未實現損益"),
-                        DashboardSettingItem(DashboardIds.REALIZED, "已實現損益")
-                    )
-                }
+            // 第一次使用時 Repository 會給預設版面，舊版面也已補齊新項目
+            repository.dashboardSettingsFlow.collect { layout ->
+                _dashboardSettings.value = layout
             }
         }
     }
@@ -296,27 +300,6 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun importStandardCsv(context: android.content.Context, uri: Uri, onResult: (Boolean, String) -> Unit) {
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
-                val importedItems = context.contentResolver.openInputStream(uri)?.let { importCsvUseCase.execute(it) } ?: emptyList()
-                if (importedItems.isNotEmpty()) {
-                    transactionRepository.upsertTransactions(importedItems)
-                    withContext(Dispatchers.Main) {
-                        onResult(true, "成功匯入 ${importedItems.size} 筆 CSV 資料")
-                    }
-                } else {
-                    withContext(Dispatchers.Main) {
-                        onResult(false, "找不到有效的 CSV 資料內容")
-                    }
-                }
-            } catch (e: Exception) {
-                withContext(Dispatchers.Main) {
-                    onResult(false, "CSV 匯入出錯：${e.localizedMessage}")
-                }
-            }
-        }
-    }
 
     // --- 新增：CSV 匯入暫存狀態 ---
     var csvHeader by mutableStateOf<List<String>?>(null)

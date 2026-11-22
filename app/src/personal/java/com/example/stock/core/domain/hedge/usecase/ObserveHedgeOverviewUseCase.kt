@@ -4,8 +4,10 @@ import com.example.stock.core.domain.hedge.HedgeSymbolConfigRepository
 import com.example.stock.core.domain.hedge.calc.CheckpointEvaluator
 import com.example.stock.core.domain.hedge.calc.FuturesValuationCalculator
 import com.example.stock.core.domain.hedge.calc.HedgeBaseCalculator
+import com.example.stock.core.domain.hedge.calc.HedgeCashAccountCalculator
 import com.example.stock.core.domain.hedge.calc.HedgeRatioEvaluator
 import com.example.stock.core.domain.hedge.calc.MaintenanceEvaluator
+import com.example.stock.core.domain.hedge.calc.ReservePoolCalculator
 import com.example.stock.core.domain.hedge.calc.ShortNotionalCalculator
 import com.example.stock.core.domain.hedge.calc.TargetLotsCalculator
 import com.example.stock.core.domain.hedge.model.CheckpointStatus
@@ -15,14 +17,18 @@ import com.example.stock.core.domain.hedge.model.FuturesPositionValuation
 import com.example.stock.core.domain.hedge.model.FuturesPriceSource
 import com.example.stock.core.domain.hedge.model.FuturesSide
 import com.example.stock.core.domain.hedge.model.HedgeBandStatus
+import com.example.stock.core.domain.hedge.model.HedgeCashAccountRow
 import com.example.stock.core.domain.hedge.model.HedgeOverview
 import com.example.stock.core.domain.hedge.model.HedgeRules
 import com.example.stock.core.domain.hedge.model.MarginRecord
 import com.example.stock.core.domain.hedge.model.RebalanceRecord
+import com.example.stock.core.domain.hedge.model.SpotHolding
 import com.example.stock.core.domain.hedge.model.TargetLots
 import com.example.stock.core.domain.hedge.repository.FuturesContractSpecRepository
 import com.example.stock.core.domain.hedge.repository.FuturesManualPriceRepository
 import com.example.stock.core.domain.hedge.repository.FuturesPositionRepository
+import com.example.stock.core.domain.hedge.repository.FuturesQuoteRepository
+import com.example.stock.core.domain.hedge.repository.HedgeCashAccountConfigRepository
 import com.example.stock.core.domain.hedge.repository.HedgeClock
 import com.example.stock.core.domain.hedge.repository.HedgeRulesRepository
 import com.example.stock.core.domain.hedge.repository.MarginRecordRepository
@@ -48,47 +54,61 @@ class ObserveHedgeOverviewUseCase @Inject constructor(
     private val rulesRepository: HedgeRulesRepository,
     private val marginRecordRepository: MarginRecordRepository,
     private val rebalanceRecordRepository: RebalanceRecordRepository,
-    private val clock: HedgeClock
+    private val futuresQuoteRepository: FuturesQuoteRepository,
+    private val clock: HedgeClock,
+    private val cashAccountConfigRepository: HedgeCashAccountConfigRepository
 ) {
 
     operator fun invoke(): Flow<HedgeOverview> {
         // combine 一次最多帶 5 個有型別的 Flow，所以分成三組再合併
-        val baseValueFlow = combine(
+        val spotFlow = combine(
             spotHoldingsSource.observeHoldings(),
             configRepository.getAllConfigs()
         ) { holdings, configs ->
-            HedgeBaseCalculator.calculate(holdings, configs)
+            SpotInputs(baseValue = HedgeBaseCalculator.calculate(holdings, configs), holdings = holdings)
         }
 
         val futuresFlow = combine(
             positionRepository.observeAll(),
             specRepository.observeAll(),
             manualPriceRepository.observeAll(),
-            spotHoldingsSource.observeQuotePrices()
-        ) { positions, specs, manualPrices, quotePrices ->
+            spotHoldingsSource.observeQuotePrices(),
+            futuresQuoteRepository.observeAll()
+        ) { positions, specs, manualPrices, quotePrices, autoQuotes ->
             FuturesInputs(
                 openValuations = FuturesValuationCalculator.valuate(
-                    positions.filter { it.isOpen }, specs, manualPrices, quotePrices
+                    positions.filter { it.isOpen }, specs, manualPrices, quotePrices, autoQuotes
                 ),
                 specs = specs,
                 quotePrices = quotePrices
             )
         }
 
+        // 卡 29：參與避險的現金帳戶
+        val cashAccountsFlow = combine(
+            spotHoldingsSource.observeAccounts(),
+            spotHoldingsSource.observeCashBalances(),
+            cashAccountConfigRepository.observeAll()
+        ) { accounts, balances, configs ->
+            HedgeCashAccountCalculator.rows(accounts, balances, configs)
+        }
+
         val recordsFlow = combine(
             rulesRepository.observe(),
             marginRecordRepository.observeAll(),
-            rebalanceRecordRepository.observeAll()
-        ) { rules, marginRecords, rebalanceRecords ->
-            RecordInputs(rules, marginRecords.firstOrNull(), rebalanceRecords.firstOrNull())
+            rebalanceRecordRepository.observeAll(),
+            cashAccountsFlow
+        ) { rules, marginRecords, rebalanceRecords, cashAccounts ->
+            RecordInputs(rules, marginRecords.firstOrNull(), rebalanceRecords.firstOrNull(), cashAccounts)
         }
 
-        return combine(baseValueFlow, futuresFlow, recordsFlow) { baseValue, futures, records ->
-            build(baseValue, futures, records)
+        return combine(spotFlow, futuresFlow, recordsFlow) { spot, futures, records ->
+            build(spot, futures, records)
         }
     }
 
-    private fun build(baseValue: Long, futures: FuturesInputs, records: RecordInputs): HedgeOverview {
+    private fun build(spot: SpotInputs, futures: FuturesInputs, records: RecordInputs): HedgeOverview {
+        val baseValue = spot.baseValue
         val rules = records.rules
         val today = clock.today()
 
@@ -124,6 +144,31 @@ class ObserveHedgeOverviewUseCase @Inject constructor(
         )
 
         val latestMargin = records.latestMargin
+        val maintenance = latestMargin?.let {
+            MaintenanceEvaluator.evaluate(it.equity, it.originalMarginTotal, rules)
+        }
+        val reference = if (hasMultipleContracts) null else referenceLot(computable, futures, rules)
+        val targetLots = targetLots(
+            baseValue = baseValue,
+            netShortLots = netShortLots,
+            status = ratio.status,
+            reached = checkpoint.status is CheckpointStatus.Reached,
+            reference = reference,
+            rules = rules
+        )
+
+        // 卡 29：備用金池一直都算；建議要加空時多算加空資金
+        val addLots = if (targetLots != null && targetLots.lotsDiff > 0L && reference != null) targetLots.lotsDiff else 0L
+        val reservePool = ReservePoolCalculator.calculate(
+            cashTotal = HedgeCashAccountCalculator.cashTotal(records.cashAccounts),
+            latestMargin = latestMargin,
+            netShortNotional = notional.net,
+            holdings = spot.holdings,
+            rules = rules,
+            hasCashAccount = records.cashAccounts.any { it.included },
+            suggestedAddLots = addLots,
+            marginPerLot = reference?.spec?.originalMarginPerLot ?: 0L
+        )
 
         return HedgeOverview(
             today = today,
@@ -137,22 +182,13 @@ class ObserveHedgeOverviewUseCase @Inject constructor(
             hasPositionWithoutPrice = computable.any { it.price?.source == FuturesPriceSource.OPEN_PRICE },
             hasMultipleContracts = hasMultipleContracts,
             latestMargin = latestMargin,
-            maintenance = latestMargin?.let {
-                MaintenanceEvaluator.evaluate(it.equity, it.originalMarginTotal, rules)
-            },
+            maintenance = maintenance,
             defaultOriginalMarginTotal = defaultOriginalMarginTotal(computable),
             latestRebalance = records.latestRebalance,
             checkpoint = checkpoint,
-            targetLots = targetLots(
-                baseValue = baseValue,
-                netShortLots = netShortLots,
-                status = ratio.status,
-                reached = checkpoint.status is CheckpointStatus.Reached,
-                hasMultipleContracts = hasMultipleContracts,
-                computable = computable,
-                futures = futures,
-                rules = rules
-            )
+            targetLots = targetLots,
+            reservePool = reservePool,
+            notionalPerLot = reference?.notionalPerLot
         )
     }
 
@@ -177,30 +213,27 @@ class ObserveHedgeOverviewUseCase @Inject constructor(
         netShortLots: Long,
         status: HedgeBandStatus,
         reached: Boolean,
-        hasMultipleContracts: Boolean,
-        computable: List<FuturesPositionValuation>,
-        futures: FuturesInputs,
+        reference: ReferenceLot?,
         rules: HedgeRules
     ): TargetLots? {
         val outOfBand = status == HedgeBandStatus.BELOW ||
             status == HedgeBandStatus.ABOVE ||
             status == HedgeBandStatus.NO_SHORT
-        if (!reached || !outOfBand || hasMultipleContracts) return null
-
-        val notionalPerLot = notionalPerLot(computable, futures, rules) ?: return null
-        return TargetLotsCalculator.calculate(baseValue, notionalPerLot, netShortLots, rules.targetBp)
+        if (!reached || !outOfBand || reference == null) return null
+        return TargetLotsCalculator.calculate(baseValue, reference.notionalPerLot, netShortLots, rules.targetBp)
     }
 
     /**
      * 每口名目 = 現價 × 契約乘數。
      * 有空單：用月份最遠的那筆空單的現價（之後要加減的通常是它）。
      * 完全沒有部位：用 defaultContractCode 的契約，現價只能靠 proxy 現貨報價，沒有就不給建議。
+     * 同時回傳契約設定，資金試算要用它的每口原始保證金。
      */
-    private fun notionalPerLot(
+    private fun referenceLot(
         computable: List<FuturesPositionValuation>,
         futures: FuturesInputs,
         rules: HedgeRules
-    ): BigDecimal? {
+    ): ReferenceLot? {
         val referenceShort = computable
             .filter { it.position.side == FuturesSide.SHORT }
             .maxWithOrNull(
@@ -210,15 +243,26 @@ class ObserveHedgeOverviewUseCase @Inject constructor(
         if (referenceShort != null) {
             val spec = referenceShort.spec ?: return null
             val price = referenceShort.price ?: return null
-            return ShortNotionalCalculator.notional(price.priceTimes100, spec.multiplier, 1L)
+            return ReferenceLot(spec, ShortNotionalCalculator.notional(price.priceTimes100, spec.multiplier, 1L))
         }
         if (computable.isNotEmpty()) return null // 只有多單：不給建議
 
         val defaultSpec = futures.specs.firstOrNull { it.code == rules.defaultContractCode } ?: return null
         val proxyPrice = defaultSpec.proxySymbol?.let { futures.quotePrices[it] } ?: return null
         if (proxyPrice.signum() <= 0) return null
-        return proxyPrice.multiply(BigDecimal(defaultSpec.multiplier))
+        return ReferenceLot(defaultSpec, proxyPrice.multiply(BigDecimal(defaultSpec.multiplier)))
     }
+
+    /** 建議口數與資金試算用的「那一口」：哪個契約、每口名目多少 */
+    private data class ReferenceLot(
+        val spec: FuturesContractSpec,
+        val notionalPerLot: BigDecimal
+    )
+
+    private data class SpotInputs(
+        val baseValue: Long,
+        val holdings: List<SpotHolding>
+    )
 
     private data class FuturesInputs(
         val openValuations: List<FuturesPositionValuation>,
@@ -229,6 +273,7 @@ class ObserveHedgeOverviewUseCase @Inject constructor(
     private data class RecordInputs(
         val rules: HedgeRules,
         val latestMargin: MarginRecord?,
-        val latestRebalance: RebalanceRecord?
+        val latestRebalance: RebalanceRecord?,
+        val cashAccounts: List<HedgeCashAccountRow>
     )
 }

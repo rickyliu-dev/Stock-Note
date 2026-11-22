@@ -9,11 +9,13 @@ import kotlinx.datetime.Instant
  * @param overview 週檢視的資料；null 代表還在讀取
  * @param isRefreshingQuotes 正在更新報價
  * @param lastQuotesRefreshedAt 這次開啟 App 之後最後一次更新報價的時間；null 代表還沒更新過
- * @param failedQuoteSymbols 上次更新時抓不到報價的代號（仍用舊報價或平均成本）
+ * @param failedQuoteSymbols 上次更新時抓不到報價的代號（仍用舊報價或平均成本），期貨以「契約 月份」表示
+ * @param futuresQuoteError 期交所資料整個抓不到時的原因（卡 3-6）
  */
 data class HedgeOverviewUiState(
     val overview: HedgeOverview? = null,
     val isRefreshingQuotes: Boolean = false,
     val lastQuotesRefreshedAt: Instant? = null,
-    val failedQuoteSymbols: List<String> = emptyList()
+    val failedQuoteSymbols: List<String> = emptyList(),
+    val futuresQuoteError: String? = null
 )

@@ -28,6 +28,9 @@ import javax.inject.Singleton
  *
  * 持股的計算要跑過所有帳戶的整份交易紀錄，所以用 shareIn 讓週檢視頁、標的頁、記錄再平衡等同時訂閱的地方
  * 共用同一份結果，不要每個訂閱者各算一次。
+ *
+ * 卡 29：現金餘額也從同一份計算取（[GetStockInventoryUseCase.Result.cashBalance]，和核心首頁相同），
+ * 每個帳戶只算一次，同時給持股與現金用。
  */
 @Singleton
 class CoreSpotHoldingsSource @Inject constructor(
@@ -38,20 +41,34 @@ class CoreSpotHoldingsSource @Inject constructor(
 
     private val accounts: Flow<List<SpotAccount>> =
         transactionRepository.allAccounts
-            .map { accounts -> accounts.map { SpotAccount(id = it.id, name = it.name, currency = it.currency) } }
+            .map { accounts ->
+                accounts.map {
+                    SpotAccount(id = it.id, name = it.name, currency = it.currency, cashManagementEnabled = it.isCashManagementEnabled)
+                }
+            }
             .shareIn(appScope, SharingStarted.WhileSubscribed(SHARE_TIMEOUT_MS), replay = 1)
 
-    private val holdings: Flow<List<SpotHolding>> = combine(
+    /** 每個帳戶跑一次核心的計算，持股與現金共用 */
+    private val perAccount: Flow<PerAccount> = combine(
         transactionRepository.transactionsDesc,
         transactionRepository.stockPricesFlow,
         transactionRepository.allAccounts
     ) { transactions, quotes, accounts ->
-        val currencyByAccount = accounts.associate { it.id to it.currency }
-        transactions
-            .groupBy { it.accountId }
-            .flatMap { (accountId, accountTransactions) ->
+        PerAccount(
+            accounts = accounts.map { AccountInfo(it.id, it.currency, it.initialBalance, it.isCashManagementEnabled) },
+            results = transactions.groupBy { it.accountId }
+                .mapValues { (_, accountTransactions) -> getStockInventoryUseCase(accountTransactions, quotes) }
+        )
+    }
+        .flowOn(Dispatchers.Default)
+        .shareIn(appScope, SharingStarted.WhileSubscribed(SHARE_TIMEOUT_MS), replay = 1)
+
+    private val holdings: Flow<List<SpotHolding>> = perAccount.map { data ->
+        val currencyByAccount = data.accounts.associate { it.id to it.currency }
+        data.results
+            .flatMap { (accountId, result) ->
                 // 現金交易（入金、出金、調整）不會產生持股項目，所以這裡不會出現現金
-                getStockInventoryUseCase(accountTransactions, quotes).positions.values
+                result.positions.values
                     .mapNotNull { position ->
                         // 核心用 Double；valueOf 走十進位字串，不會把 117.6 變成 117.59999…
                         // 分割、減資後的股數可能留下極小的浮點殘值，先四捨五入再判斷是否還有持股
@@ -68,12 +85,22 @@ class CoreSpotHoldingsSource @Inject constructor(
                     }
             }
     }
-        .flowOn(Dispatchers.Default)
-        .shareIn(appScope, SharingStarted.WhileSubscribed(SHARE_TIMEOUT_MS), replay = 1)
+
+    /** 沒有交易的帳戶不在 results 裡，現金就是初始餘額，所以從帳戶清單出發 */
+    private val cashBalances: Flow<Map<Long, BigDecimal>> = perAccount.map { data ->
+        data.accounts
+            .filter { it.cashManagementEnabled }
+            .associate { account ->
+                val balance = data.results[account.id]?.cashBalance(account.initialBalance) ?: account.initialBalance
+                account.id to BigDecimal.valueOf(balance)
+            }
+    }
 
     override fun observeAccounts(): Flow<List<SpotAccount>> = accounts
 
     override fun observeHoldings(): Flow<List<SpotHolding>> = holdings
+
+    override fun observeCashBalances(): Flow<Map<Long, BigDecimal>> = cashBalances
 
     override fun observeQuotePrices(): Flow<Map<String, BigDecimal>> =
         transactionRepository.stockPricesFlow.map { quotes ->
@@ -81,6 +108,18 @@ class CoreSpotHoldingsSource @Inject constructor(
                 .filterValues { it.currentPrice > 0.0 }
                 .mapValues { (_, quote) -> BigDecimal.valueOf(quote.currentPrice) }
         }
+
+    private class AccountInfo(
+        val id: Long,
+        val currency: String,
+        val initialBalance: Double,
+        val cashManagementEnabled: Boolean
+    )
+
+    private class PerAccount(
+        val accounts: List<AccountInfo>,
+        val results: Map<Long, GetStockInventoryUseCase.Result>
+    )
 
     private companion object {
         /** 最後一個訂閱者離開後保留幾秒，切換避險頁之間不用重算 */

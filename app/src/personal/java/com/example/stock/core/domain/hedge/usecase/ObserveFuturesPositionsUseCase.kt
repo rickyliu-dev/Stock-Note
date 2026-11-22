@@ -5,6 +5,7 @@ import com.example.stock.core.domain.hedge.model.FuturesPositionValuation
 import com.example.stock.core.domain.hedge.repository.FuturesContractSpecRepository
 import com.example.stock.core.domain.hedge.repository.FuturesManualPriceRepository
 import com.example.stock.core.domain.hedge.repository.FuturesPositionRepository
+import com.example.stock.core.domain.hedge.repository.FuturesQuoteRepository
 import com.example.stock.core.domain.hedge.repository.SpotHoldingsSource
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
@@ -15,15 +16,17 @@ class ObserveFuturesPositionsUseCase @Inject constructor(
     private val positionRepository: FuturesPositionRepository,
     private val specRepository: FuturesContractSpecRepository,
     private val manualPriceRepository: FuturesManualPriceRepository,
-    private val spotHoldingsSource: SpotHoldingsSource
+    private val spotHoldingsSource: SpotHoldingsSource,
+    private val futuresQuoteRepository: FuturesQuoteRepository
 ) {
 
     operator fun invoke(): Flow<List<FuturesPositionValuation>> = combine(
         positionRepository.observeAll(),
         specRepository.observeAll(),
         manualPriceRepository.observeAll(),
-        spotHoldingsSource.observeQuotePrices()
-    ) { positions, specs, manualPrices, quotePrices ->
-        FuturesValuationCalculator.valuate(positions, specs, manualPrices, quotePrices)
+        spotHoldingsSource.observeQuotePrices(),
+        futuresQuoteRepository.observeAll()
+    ) { positions, specs, manualPrices, quotePrices, autoQuotes ->
+        FuturesValuationCalculator.valuate(positions, specs, manualPrices, quotePrices, autoQuotes)
     }
 }

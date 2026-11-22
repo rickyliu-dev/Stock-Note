@@ -7,26 +7,28 @@ import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.stock.core.data.enumClass.DashboardIds
 import com.example.stock.core.data.model.Account
 import com.example.stock.core.data.model.TransactionItem
 import com.example.stock.core.data.repository.SettingsRepository
 import com.example.stock.core.data.repository.TransactionRepository
 import com.example.stock.core.domain.GetStockInventoryUseCase
+import com.example.stock.core.domain.HoldingDaysCalculator
 import com.example.stock.core.domain.model.StockPosition
 import com.example.stock.core.ui.component.toCurrencyString
 import com.example.stock.core.ui.theme.LossColor
 import com.example.stock.core.ui.theme.ProfitColor
-import com.example.stock.feature.detail.component.FormattedValue
+import com.example.stock.feature.detail.component.DashboardMetric
 import com.example.stock.feature.detail.component.ProfitDisplay
 import com.example.stock.feature.detail.component.StockSummary
-import com.example.stock.core.data.model.DashboardSettingItem
 import com.example.stock.navigation.AllScreens
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
+import kotlinx.datetime.Clock
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.todayIn
 import javax.inject.Inject
 
 /**
@@ -48,15 +50,9 @@ class DetailViewModel @Inject constructor(
     val compactTransactionCard: StateFlow<Boolean> = settingsRepository.compactTransactionCardFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
-    private val _isCumulative = MutableStateFlow(true)
-    val isCumulativeFlow = _isCumulative.asStateFlow()
-    var isCumulative by mutableStateOf(true)
-        private set
-
-    fun toggleProfitMode() {
-        isCumulative = !isCumulative
-        _isCumulative.value = isCumulative
-    }
+    // 累積／庫存損益模式跟隨首頁的切換 (存在設定裡)
+    val isCumulativeFlow: StateFlow<Boolean> = settingsRepository.cumulativeProfitModeFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
 
     var isSelectionMode by mutableStateOf(false)
         private set
@@ -135,7 +131,7 @@ class DetailViewModel @Inject constructor(
     val cumulativeProfit: StateFlow<ProfitDisplay> = combine(
         positionState,
         settingsRepository.includeDividendsFlow,
-        _isCumulative
+        isCumulativeFlow
     ) { pos, includeDiv, isCum ->
         if (pos == null) return@combine ProfitDisplay("0", "0.00%", Color.Black, 0.0)
         
@@ -175,75 +171,25 @@ class DetailViewModel @Inject constructor(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ProfitDisplay("0", "0.00%", Color.Black, 0.0))
 
-    // 資訊看板內容
-    private val defaultSettings = listOf(
-        DashboardSettingItem(DashboardIds.AVG_COST, "平均成本"),
-        DashboardSettingItem(DashboardIds.AVG_BUY, "平均買價"),
-        DashboardSettingItem(DashboardIds.SHARES, "持有股數"),
-        DashboardSettingItem(DashboardIds.MARKET_VAL, "總市值"),
-        DashboardSettingItem(DashboardIds.TOTAL_COST, "總成本"),
-        DashboardSettingItem(DashboardIds.DIVIDEND, "股息收入"),
-        DashboardSettingItem(DashboardIds.DAILY_PROFIT, "今日損益"),
-        DashboardSettingItem(DashboardIds.UNREALIZED, "未實現損益"),
-        DashboardSettingItem(DashboardIds.REALIZED, "已實現損益")
-    )
-
-    val dashboardDisplayItems = combine(
-        positionState,
-        settingsRepository.dashboardSettingsFlow.map { it ?: defaultSettings },
-        settingsRepository.includeDividendsFlow,
-        _isCumulative
-    ) { pos, layout, includeDiv, isCum ->
-        if (symbol == "CASH" || pos == null) return@combine emptyList()
-        
-        layout.filter { it.isVisible }.map { item ->
-            // 動態調整標題以符合當前模式
-            val displayItem = when (item.id) {
-                DashboardIds.UNREALIZED -> item.copy(title = if (isCum) "總損益" else "未實現損益")
-                DashboardIds.TOTAL_COST -> item.copy(title = if (isCum) "累積投入" else "庫存成本")
-                else -> item
-            }
-
-            val result = calculateValue(displayItem, pos, includeDiv, isCum)
-            val color = if (item.id in setOf(DashboardIds.DAILY_PROFIT, DashboardIds.UNREALIZED, DashboardIds.REALIZED)) {
-                when {
-                    result.rawValue > 0.01 -> ProfitColor
-                    result.rawValue < -0.01 -> LossColor
-                    else -> Color.Black
-                }
-            } else Color.Black
-
-            Triple(displayItem, result.text, color)
-        }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-    private fun calculateValue(item: DashboardSettingItem, p: StockPosition, includeDiv: Boolean, isCum: Boolean): FormattedValue {
-        val (value, needsPlusSign) = when (item.id) {
-            DashboardIds.AVG_COST -> p.avgCost to false
-            DashboardIds.AVG_BUY -> p.avgBuyPrice to false
-            DashboardIds.SHARES -> p.shares to false
-            DashboardIds.MARKET_VAL -> p.marketValue to false
-            DashboardIds.TOTAL_COST -> {
-                // 若為累積模式，顯示歷史總投入金額；若為庫存模式，顯示當前持股的剩餘成本
-                val v = if (isCum) p.totalBuyAmount else p.totalCost
-                v to false
-            }
-            DashboardIds.DIVIDEND -> p.dividendAmount to false
-            DashboardIds.DAILY_PROFIT -> p.dailyProfit to true
-            DashboardIds.UNREALIZED -> {
-                // 這裡的「損益」項目會根據模式切換：
-                // 累積模式 = (預估淨市值 + 已實現 + [股息]) - 總投入
-                // 庫存模式 = 預估淨市值 - 剩餘持股成本
-                val base = p.unrealizedProfit + (if (isCum) p.realizedProfit else 0.0)
-                val v = if (includeDiv) base + p.dividendAmount else base
-                v to true
-            }
-            DashboardIds.REALIZED -> p.realizedProfit to true
-            else -> 0.0 to false
-        }
-        val formatted = if (value > 0.01 && needsPlusSign) "+${value.toCurrencyString(0)}" else value.toCurrencyString(0)
-        return FormattedValue(formatted, value)
+    // 持有天數：從這一輪持有的開始日算到今天
+    private val holdingDays: Flow<Int> = relatedTransactions.map { transactions ->
+        HoldingDaysCalculator.holdingDays(
+            transactions,
+            Clock.System.todayIn(TimeZone.currentSystemDefault())
+        )
     }
+
+    // 資訊看板內容 (版面由 SettingsRepository 提供，已補齊新項目；與設定頁預覽共用同一套轉換)
+    val dashboardDisplayItems: StateFlow<List<DashboardMetric>> = combine(
+        positionState,
+        settingsRepository.dashboardSettingsFlow,
+        settingsRepository.includeDividendsFlow,
+        isCumulativeFlow,
+        holdingDays
+    ) { pos, layout, includeDiv, isCum, days ->
+        if (symbol == "CASH" || pos == null) return@combine emptyList()
+        DashboardMetricsBuilder.build(layout, pos, includeDiv, isCum, days)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val stockName = relatedTransactions.map { 
         if (symbol == "CASH") "現金帳戶"

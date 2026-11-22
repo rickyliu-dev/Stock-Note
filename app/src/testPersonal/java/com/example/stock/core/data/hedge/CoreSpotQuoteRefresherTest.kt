@@ -9,6 +9,7 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -52,6 +53,7 @@ class CoreSpotQuoteRefresherTest {
         }
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun `更新途中被取消時已抓到的報價仍寫回快取`() = runTest {
         coEvery { stockRepository.fetchStockDetail("0050") } returns StockDetail(103.0, 1.0, 0.98)

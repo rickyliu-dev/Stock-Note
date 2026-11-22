@@ -32,7 +32,13 @@ private fun HedgeRulesEntity.toDomain() = HedgeRules(
     rebalanceTriggerBp = rebalanceTriggerBp,
     maintenanceFloorPct = maintenanceFloorPct,
     maintenanceBasePct = maintenanceBasePct,
-    defaultContractCode = defaultContractCode
+    defaultContractCode = defaultContractCode,
+    reserveRatioBp = reserveRatioBp,
+    sellCapBp = sellCapBp,
+    sellSymbol = sellSymbol,
+    optionThreeMaxBp = optionThreeMaxBp,
+    defaultBuySymbol = defaultBuySymbol,
+    reserveMultipleTimes100 = reserveMultipleTimes100
 )
 
 private fun HedgeRules.toEntity() = HedgeRulesEntity(
@@ -43,5 +49,11 @@ private fun HedgeRules.toEntity() = HedgeRulesEntity(
     rebalanceTriggerBp = rebalanceTriggerBp,
     maintenanceFloorPct = maintenanceFloorPct,
     maintenanceBasePct = maintenanceBasePct,
-    defaultContractCode = defaultContractCode
+    defaultContractCode = defaultContractCode,
+    reserveRatioBp = reserveRatioBp,
+    sellCapBp = sellCapBp,
+    sellSymbol = sellSymbol,
+    optionThreeMaxBp = optionThreeMaxBp,
+    defaultBuySymbol = defaultBuySymbol,
+    reserveMultipleTimes100 = reserveMultipleTimes100
 )

@@ -1,0 +1,5 @@
+```csv
+type,symbol,name,price,shares,date,fee,tax,note,dividend,total,participatingShares
+BUY,0050,元大台灣50,100,1000,2026-03-05,0,,,,,
+SELL,0050,元大台灣50,110,1000,2026-03-05,0,0,,,,
+```

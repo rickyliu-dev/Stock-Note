@@ -98,17 +98,28 @@ fun HedgeOverviewScreen(
             QuoteSection(
                 uiState = uiState,
                 onRefresh = {
-                    viewModel.refreshQuotes { result ->
-                        val message = when {
-                            result.requestedSymbols.isEmpty() -> "沒有需要更新的代號"
-                            result.failedSymbols.isEmpty() -> "已更新 ${result.succeededCount} 檔報價"
-                            else -> "已更新 ${result.succeededCount} 檔，${result.failedSymbols.size} 檔抓不到"
+                    viewModel.refreshQuotes { spot, futures ->
+                        val spotText = when {
+                            spot.requestedSymbols.isEmpty() -> "沒有需要更新的現貨"
+                            spot.failedSymbols.isEmpty() -> "現貨 ${spot.succeededCount} 檔"
+                            else -> "現貨 ${spot.succeededCount} 檔（${spot.failedSymbols.size} 檔抓不到）"
                         }
-                        scope.launch { snackbarHostState.showSnackbar(message) }
+                        val futuresText = when {
+                            futures.skippedAsFresh -> "、期貨價格 1 小時內已更新過"
+                            futures.updated.isEmpty() && futures.failed.isEmpty() -> ""
+                            futures.failed.isEmpty() -> "、期貨 ${futures.updated.size} 筆"
+                            else -> "、期貨 ${futures.updated.size} 筆（${futures.failed.size} 筆抓不到）"
+                        }
+                        val clearedText = if (futures.clearedManual.isEmpty()) "" else
+                            "。${futures.clearedManual.joinToString("、")} 的手動現價較舊，已改用期交所價格"
+                        scope.launch { snackbarHostState.showSnackbar("已更新$spotText$futuresText$clearedText") }
                     }
                 }
             )
             RatioSection(overview = overview)
+            overview.reservePool?.let { pool ->
+                ReservePoolSection(pool = pool, rules = overview.rules, onOpenCashAccounts = { onNavigate(HedgeRoutes.CASH_ACCOUNTS) })
+            }
 
             HedgeSectionCard(title = "動作") {
                 HedgeHint("調整口數請先到「期貨部位」修改，再回來記錄再平衡。")
@@ -136,6 +147,10 @@ fun HedgeOverviewScreen(
                     NavigationItem("期貨部位", "空單、多單、平倉與手動現價") { onNavigate(HedgeRoutes.FUTURES) }
                     HorizontalDivider()
                     NavigationItem("維持率紀錄", "權益數與原始保證金的歷史") { onNavigate(HedgeRoutes.MARGIN) }
+                    HorizontalDivider()
+                    NavigationItem("現金帳戶", "勾選參與避險備用金池的現金帳戶") { onNavigate(HedgeRoutes.CASH_ACCOUNTS) }
+                    HorizontalDivider()
+                    NavigationItem("下跌獲利試算", "選擇 2 買現貨／選擇 3 平倉鎖利") { onNavigate(HedgeRoutes.SIMULATION) }
                     HorizontalDivider()
                     NavigationItem("紀錄", "再平衡紀錄與週快照") { onNavigate(HedgeRoutes.HISTORY) }
                     HorizontalDivider()
@@ -277,6 +292,7 @@ private fun QuoteSection(uiState: HedgeOverviewUiState, onRefresh: () -> Unit) {
                 "${time.date} ${time.hour.toString().padStart(2, '0')}:${time.minute.toString().padStart(2, '0')}"
             )
         }
+        uiState.futuresQuoteError?.let { HedgeHint(it, isError = true) }
         if (uiState.failedQuoteSymbols.isNotEmpty()) {
             HedgeHint(
                 "抓不到報價：${uiState.failedQuoteSymbols.joinToString("、")}。這些代號仍用舊報價（沒報價過的用平均成本）。",
@@ -292,9 +308,10 @@ private fun QuoteSection(uiState: HedgeOverviewUiState, onRefresh: () -> Unit) {
                 CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                 Text("  更新中…")
             } else {
-                Text("更新所有帳戶的報價")
+                Text("更新所有帳戶的報價與期貨價格")
             }
         }
+        HedgeHint("期貨價格為收盤後的日行情（一般交易時段結算價）。資料來源：臺灣期貨交易所")
     }
 }
 

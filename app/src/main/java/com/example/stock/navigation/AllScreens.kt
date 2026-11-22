@@ -14,6 +14,9 @@ sealed class AllScreens(val route: String) {
     object CloudBackup : AllScreens("cloud_backup")
     object Report : AllScreens("report")
 
+    /** 從其他 App 轉入的預覽匯入（卡 2a） */
+    object ImportPreview : AllScreens("import_preview")
+
     // ==========================================
     // 設定專區的子畫面
     // ===

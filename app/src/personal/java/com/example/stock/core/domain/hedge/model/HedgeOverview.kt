@@ -1,5 +1,6 @@
 package com.example.stock.core.domain.hedge.model
 
+import java.math.BigDecimal
 import kotlinx.datetime.LocalDate
 
 /**
@@ -17,6 +18,8 @@ import kotlinx.datetime.LocalDate
  * @param defaultOriginalMarginTotal 新增維持率紀錄時預設帶入的原始保證金合計（Σ 口數 × 每口原始保證金）；
  *        沒有部位或有契約的每口原始保證金還是 0 時為 null（不帶入）
  * @param targetLots 建議口數；只有「到檢查點、比例在區間外、只有一種契約、有現價」才有值
+ * @param reservePool 備用金池（卡 29，架構 6.9）；取代輔助 A 的資金試算與手動活存
+ * @param notionalPerLot 每口名目（建議口數用的那一口，架構 6.4）；多種契約並存或沒有現價時為 null
  */
 data class HedgeOverview(
     val today: LocalDate,
@@ -34,5 +37,7 @@ data class HedgeOverview(
     val defaultOriginalMarginTotal: Long?,
     val latestRebalance: RebalanceRecord?,
     val checkpoint: Checkpoint,
-    val targetLots: TargetLots?
+    val targetLots: TargetLots?,
+    val reservePool: ReservePool? = null,
+    val notionalPerLot: BigDecimal? = null
 )

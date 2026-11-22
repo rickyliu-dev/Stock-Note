@@ -126,15 +126,16 @@ class StockViewModel @Inject constructor(
     val lastUpdateTimestamp = MutableStateFlow(0L)
     val toastMessage = MutableSharedFlow<String>()
 
-    // Compose State for simple UI toggles
-    private val _isCumulative = MutableStateFlow(true)
-    val isCumulativeFlow = _isCumulative.asStateFlow()
+    // 累積／庫存損益模式存在設定裡：詳情頁跟著同一個設定，重開 App 也會保留
+    val isCumulativeFlow: StateFlow<Boolean> = settingsRepository.cumulativeProfitModeFlow
+        .stateIn(viewModelScope, SharingStarted.Eagerly, true)
     var isCumulative by mutableStateOf(true)
         private set
-    
+
     fun toggleProfitMode() {
-        isCumulative = !isCumulative
-        _isCumulative.value = isCumulative
+        viewModelScope.launch {
+            settingsRepository.setCumulativeProfitMode(!isCumulativeFlow.value)
+        }
     }
 
     var isSelectionMode by mutableStateOf(false)
@@ -144,6 +145,7 @@ class StockViewModel @Inject constructor(
     private val _stockQuotes = MutableStateFlow<Map<String, StockQuote>>(emptyMap())
 
     init {
+        isCumulativeFlow.onEach { isCumulative = it }.launchIn(viewModelScope)
         setupDataStreams()
         loadInitialData()
         startAutoUpdateCycle()
@@ -206,7 +208,7 @@ class StockViewModel @Inject constructor(
             settingsRepository.includeDividendsFlow,
             repository.allAccounts,
             queryAndSortFlow,
-            _isCumulative
+            isCumulativeFlow
         ) { (accId, calcResult), includeDiv, accounts, (rawQuery, sort), isCum ->
             val query = rawQuery.trim()
             val currentAccount = accounts.find { it.id == accId }

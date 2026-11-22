@@ -14,6 +14,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -81,8 +82,8 @@ fun FuturesContractSpecsScreen(
         ContractSpecDialog(
             spec = spec,
             onDismiss = { specToEdit = null },
-            onConfirm = { multiplierText, marginText, onResult ->
-                viewModel.save(spec, multiplierText, marginText) { error ->
+            onConfirm = { multiplierText, marginText, quoteCodeText, onResult ->
+                viewModel.save(spec, multiplierText, marginText, quoteCodeText) { error ->
                     onResult(error)
                     if (error == null) specToEdit = null
                 }
@@ -123,7 +124,8 @@ private fun ContractSpecCard(spec: FuturesContractSpec, onEdit: () -> Unit, onDe
             } else {
                 HedgeLabelValue("每口原始保證金", "尚未輸入", valueColor = MaterialTheme.colorScheme.error)
             }
-            HedgeLabelValue("沒有手動現價時", spec.proxySymbol?.let { "用 $it 報價概估" } ?: "用進場價")
+            HedgeLabelValue("自動抓期交所價格", spec.quoteCode?.let { "代碼 $it" } ?: "不抓")
+            HedgeLabelValue("抓不到時", spec.proxySymbol?.let { "用 $it 報價概估" } ?: "用進場價")
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = onEdit) { Text("編輯") }
                 TextButton(onClick = onDelete) { Text("刪除", color = MaterialTheme.colorScheme.error) }
@@ -136,12 +138,13 @@ private fun ContractSpecCard(spec: FuturesContractSpec, onEdit: () -> Unit, onDe
 private fun ContractSpecDialog(
     spec: FuturesContractSpec,
     onDismiss: () -> Unit,
-    onConfirm: (multiplierText: String, marginText: String, onResult: (String?) -> Unit) -> Unit
+    onConfirm: (multiplierText: String, marginText: String, quoteCodeText: String, onResult: (String?) -> Unit) -> Unit
 ) {
     var multiplierText by remember { mutableStateOf(spec.multiplier.toString()) }
     var marginText by remember {
         mutableStateOf(if (spec.originalMarginPerLot > 0L) spec.originalMarginPerLot.toString() else "")
     }
+    var quoteCodeText by remember { mutableStateOf(spec.quoteCode.orEmpty()) }
     var error by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
@@ -160,11 +163,19 @@ private fun ContractSpecDialog(
                     label = "契約乘數",
                     supportingText = "每 1 元（或 1 點）價格對應的金額。改了會影響所有這個契約的名目與損益"
                 )
+                OutlinedTextField(
+                    value = quoteCodeText,
+                    onValueChange = { quoteCodeText = it; error = null },
+                    label = { Text("期交所代碼") },
+                    supportingText = { Text("期交所日行情裡的契約代碼（例如 TX、SRF）；空白代表不自動抓") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
                 error?.let { HedgeHint(it, isError = true) }
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(multiplierText, marginText) { error = it } }) { Text("儲存") }
+            TextButton(onClick = { onConfirm(multiplierText, marginText, quoteCodeText) { error = it } }) { Text("儲存") }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("取消") }

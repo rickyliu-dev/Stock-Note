@@ -23,6 +23,9 @@ class HedgeTestEnvironment {
     val marginRecords = FakeMarginRecordRepository()
     val rebalanceRecords = FakeRebalanceRecordRepository()
     val snapshots = FakeHedgeSnapshotRepository()
+    val cashBalance = FakeHedgeCashBalanceRepository()
+    val futuresQuotes = FakeFuturesQuoteRepository()
+    val cashAccountConfigs = FakeHedgeCashAccountConfigRepository()
     val clock = FakeHedgeClock()
 
     val observeOverview = ObserveHedgeOverviewUseCase(
@@ -34,7 +37,9 @@ class HedgeTestEnvironment {
         rulesRepository = rules,
         marginRecordRepository = marginRecords,
         rebalanceRecordRepository = rebalanceRecords,
-        clock = clock
+        futuresQuoteRepository = futuresQuotes,
+        clock = clock,
+        cashAccountConfigRepository = cashAccountConfigs
     )
 
     /** 用「帳戶 1 持有 1 股、現價 = baseValue、權重 1、有勾選」組出指定的避險基礎 */

@@ -11,7 +11,7 @@ lifecycle = "2.10.0"
 activityCompose = "1.12.4"
 
 # Compose
-composeBom = "2024.02.00" # 💡 建議統一使用穩定版 BOM，避免衝突
+composeBom = "2025.09.01" # 對應 material3 1.4.0、Compose 1.9.2；material3 版本由 BOM 決定（雜項 7）
 navigationCompose = "2.7.7"
 materialIconsExtended = "1.7.6"
 reorderable = "3.0.0"
@@ -47,7 +47,6 @@ poi = "5.2.5"
 junit = "4.13.2"
 junitExt = "1.3.0"
 espressoCore = "3.7.0"
-material3 = "1.4.0"
 mockk = "1.13.12"
 coroutinesTest = "1.8.1"
 orgJson = "20231013"
@@ -107,7 +106,6 @@ androidx-junit = { group = "androidx.test.ext", name = "junit", version.ref = "j
 androidx-espresso-core = { group = "androidx.test.espresso", name = "espresso-core", version.ref = "espressoCore" }
 androidx-compose-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-test-junit4" }
 androidx-compose-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-test-manifest" }
-androidx-material3 = { group = "androidx.compose.material3", name = "material3", version.ref = "material3" }
 mockk = { group = "io.mockk", name = "mockk", version.ref = "mockk" }
 kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "coroutinesTest" }
 org-json = { group = "org.json", name = "json", version.ref = "orgJson" }

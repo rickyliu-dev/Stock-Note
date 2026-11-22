@@ -1,0 +1,5 @@
+type,symbol,name,price,shares,date,fee,tax,note,dividend,total,participatingShares
+BUY,0050,元大台灣50,150.5,1000,2026-03-05,214,,,,,
+SELL,00685L,群益台灣加權正2,20,500,2026-06-10,14,10,,,,
+DIVIDEND,0050,元大台灣50,1.0,500,2026-07-18,10,,,,490,
+STOCK_DIVIDEND,2330,台積電,,20,2026-08-01,,,,,,

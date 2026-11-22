@@ -5,8 +5,11 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import com.example.stock.BuildConfig
 import com.example.stock.core.data.hedge.FuturesContractSpecDao
+import com.example.stock.core.data.hedge.HedgeCashAccountConfigDao
+import com.example.stock.core.data.hedge.HedgeCashBalanceDao
 import com.example.stock.core.data.hedge.FuturesManualPriceDao
 import com.example.stock.core.data.hedge.FuturesPositionDao
+import com.example.stock.core.data.hedge.FuturesQuoteDao
 import com.example.stock.core.data.hedge.HedgeDatabase
 import com.example.stock.core.data.hedge.HedgeRulesDao
 import com.example.stock.core.data.hedge.HedgeSnapshotDao
@@ -74,6 +77,18 @@ object HedgeDatabaseModule {
     @Provides
     fun provideHedgeSnapshotDao(database: HedgeDatabase): HedgeSnapshotDao =
         database.hedgeSnapshotDao()
+
+    @Provides
+    fun provideHedgeCashBalanceDao(database: HedgeDatabase): HedgeCashBalanceDao =
+        database.hedgeCashBalanceDao()
+
+    @Provides
+    fun provideFuturesQuoteDao(database: HedgeDatabase): FuturesQuoteDao =
+        database.futuresQuoteDao()
+
+    @Provides
+    fun provideHedgeCashAccountConfigDao(database: HedgeDatabase): HedgeCashAccountConfigDao =
+        database.hedgeCashAccountConfigDao()
 
     @Provides
     fun provideHedgeSymbolConfigRepository(

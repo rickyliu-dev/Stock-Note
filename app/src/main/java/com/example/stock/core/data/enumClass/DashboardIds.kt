@@ -20,7 +20,11 @@ enum class DashboardIds(val key: String) {
     /** 已實現損益 */
     REALIZED("realized"),
     /** 累積損益 */
-    CUMULATIVE_PROFIT("cumulative_profit");
+    CUMULATIVE_PROFIT("cumulative_profit"),
+    /** 損益兩平價 */
+    BREAK_EVEN("break_even"),
+    /** 持有天數 */
+    HOLDING_DAYS("holding_days");
 
     // 💡 超實用小工具：從字串反向找回 Enum
     companion object {

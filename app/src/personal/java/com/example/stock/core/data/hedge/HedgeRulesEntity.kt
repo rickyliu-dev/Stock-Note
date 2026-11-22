@@ -27,7 +27,27 @@ data class HedgeRulesEntity(
     @ColumnInfo(defaultValue = "300")
     val maintenanceBasePct: Long = 300L,
     @ColumnInfo(defaultValue = "SRF")
-    val defaultContractCode: String = "SRF"
+    val defaultContractCode: String = "SRF",
+    // v4（輔助 A）：資金試算的參數
+    /** 備用金保留水位（bp）：淨空單名目 × 這個比例。v7 起停用（由 reserveMultipleTimes100 取代），欄位保留 */
+    @ColumnInfo(defaultValue = "1000")
+    val reserveRatioBp: Long = 1000L,
+    /** 賣出補資金的上限（bp）：sellSymbol 持股市值 × 這個比例 */
+    @ColumnInfo(defaultValue = "2000")
+    val sellCapBp: Long = 2000L,
+    /** 可以賣出來補加空資金的標的 */
+    @ColumnInfo(defaultValue = "00685L")
+    val sellSymbol: String = "00685L",
+    // v5（輔助 B）：下跌獲利處理試算的參數
+    /** 選擇 3（平倉鎖利）開放門檻（bp）：每口名目 ÷ 避險基礎 ≤ 這個比例才開放 */
+    @ColumnInfo(defaultValue = "500")
+    val optionThreeMaxBp: Long = 500L,
+    /** 選擇 2（出金買現貨）預設帶入的買進標的 */
+    @ColumnInfo(defaultValue = "0050")
+    val defaultBuySymbol: String = "0050",
+    // v7（卡 29）：備用金池目標值 T = 原始保證金合計 × 這個倍數 ÷ 100（450 = 4.5 倍）；取代 reserveRatioBp（停用但保留）
+    @ColumnInfo(defaultValue = "450")
+    val reserveMultipleTimes100: Long = 450L
 ) {
     companion object {
         const val SINGLE_ROW_ID = 1L

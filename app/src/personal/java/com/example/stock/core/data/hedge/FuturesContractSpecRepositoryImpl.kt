@@ -53,7 +53,8 @@ private fun FuturesContractSpecEntity.toDomain() = FuturesContractSpec(
     displayName = displayName,
     multiplier = multiplier,
     originalMarginPerLot = originalMarginPerLot,
-    proxySymbol = proxySymbol
+    proxySymbol = proxySymbol,
+    quoteCode = quoteCode
 )
 
 private fun FuturesContractSpec.toEntity() = FuturesContractSpecEntity(
@@ -61,5 +62,6 @@ private fun FuturesContractSpec.toEntity() = FuturesContractSpecEntity(
     displayName = displayName,
     multiplier = multiplier,
     originalMarginPerLot = originalMarginPerLot,
-    proxySymbol = proxySymbol
+    proxySymbol = proxySymbol,
+    quoteCode = quoteCode
 )

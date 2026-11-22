@@ -26,9 +26,19 @@ abstract class FuturesContractSpecDao {
     @Query("DELETE FROM futures_contract_spec WHERE code = :code")
     abstract suspend fun delete(code: String)
 
-    /** 表是空的才寫入預設值；「檢查＋寫入」放在同一個 transaction，避免同時呼叫時重複判斷 */
+    /** 替預設的四個契約補上期交所代碼（卡 3-6）；和 HedgeMigration5To6 用同一句 SQL */
+    @Query(HedgeMigration5To6.FILL_DEFAULT_QUOTE_CODES_SQL)
+    abstract suspend fun fillDefaultQuoteCodes()
+
+    /**
+     * 表是空的才寫入預設值，並補上期交所代碼；「檢查＋寫入」放在同一個 transaction，避免同時呼叫時重複判斷。
+     * 只在全新安裝（或契約全刪光後重開 App）時執行，不會蓋掉使用者自己清掉的期交所代碼。
+     */
     @Transaction
     open suspend fun insertDefaultsIfEmpty(defaults: List<FuturesContractSpecEntity>) {
-        if (count() == 0) insertAllIgnore(defaults)
+        if (count() == 0) {
+            insertAllIgnore(defaults)
+            fillDefaultQuoteCodes()
+        }
     }
 }

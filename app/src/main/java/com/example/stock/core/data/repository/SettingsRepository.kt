@@ -25,11 +25,16 @@ interface SettingsRepository {
     val twSettingsFlow: Flow<TwSettings>
     suspend fun saveTwSettings(feeRate: String, discount: String, minFee: String, enabled: Boolean)
 
-    val dashboardSettingsFlow: Flow<List<DashboardSettingItem>?>
+    // 詳情頁看板版面：已補齊新項目、名稱為目前版本 (見 DashboardLayout.normalize)
+    val dashboardSettingsFlow: Flow<List<DashboardSettingItem>>
     suspend fun saveDashboardSettings(settings: List<DashboardSettingItem>)
 
     val includeDividendsFlow: Flow<Boolean>
     suspend fun setIncludeDividends(include: Boolean)
+
+    // 損益顯示模式：true＝累積損益、false＝庫存損益；首頁與詳情頁共用
+    val cumulativeProfitModeFlow: Flow<Boolean>
+    suspend fun setCumulativeProfitMode(cumulative: Boolean)
 
     val costBasisMethodFlow: Flow<CostBasisMethod>
     suspend fun setCostBasisMethod(method: CostBasisMethod)

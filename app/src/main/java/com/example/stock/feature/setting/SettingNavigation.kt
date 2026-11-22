@@ -4,6 +4,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
+import com.example.stock.feature.setting.dataimport.ImportPreviewScreen
 import com.example.stock.feature.setting.twStock.DashboardSortingScreen
 import com.example.stock.feature.setting.twStock.TaiwanStockSettingsScreen
 import com.example.stock.navigation.AllScreens
@@ -50,6 +51,14 @@ fun NavGraphBuilder.settingsGraph(
         composable(route = AllScreens.SettingsTw.Sorting.route) {
             DashboardSortingScreen(
                 onBack = { navController.popBackStack() }
+            )
+        }
+
+        // 從其他 App 轉入（卡 2a）：匯入成功後回到首頁（ViewModel 已切到目標帳戶）
+        composable(route = AllScreens.ImportPreview.route) {
+            ImportPreviewScreen(
+                onBack = { navController.popBackStack() },
+                onImported = { navController.popBackStack(AllScreens.Home.route, inclusive = false) }
             )
         }
 

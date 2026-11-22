@@ -7,13 +7,16 @@ package com.example.stock.core.domain.hedge.model
  * @param multiplier 契約乘數：每 1 元（或 1 點）價格對應的金額
  * @param originalMarginPerLot 每口原始保證金（元），手動更新；0 代表還沒輸入
  * @param proxySymbol 沒有手動現價時，用哪個現貨代號的報價概估；null 代表不概估
+ * @param quoteCode 期交所日行情裡的契約代碼（卡 3-6）；null 代表不自動抓。
+ *        預設四個契約的值由資料庫寫入（HedgeMigration5To6、FuturesContractSpecDao.insertDefaultsIfEmpty），和 code 相同
  */
 data class FuturesContractSpec(
     val code: String,
     val displayName: String,
     val multiplier: Long,
     val originalMarginPerLot: Long = 0L,
-    val proxySymbol: String? = null
+    val proxySymbol: String? = null,
+    val quoteCode: String? = null
 ) {
     companion object {
         /** 表是空的時候寫入的預設契約；每口原始保證金先填 0，由使用者自己輸入 */

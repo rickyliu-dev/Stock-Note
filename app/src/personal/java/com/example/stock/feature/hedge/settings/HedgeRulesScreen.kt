@@ -14,6 +14,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -138,6 +139,47 @@ fun HedgeRulesScreen(
                 }
             }
 
+            SettingHeader("備用金池與加空資金")
+            HedgeNumberField(
+                value = form.reserveMultipleText,
+                onValueChange = { update(form.copy(reserveMultipleText = it)) },
+                label = "T 倍數",
+                decimal = true,
+                supportingText = "目標值 T = 原始保證金合計 × 這個倍數。預設 ${HedgeFormat.weight(defaults.reserveMultipleTimes100)}"
+            )
+            OutlinedTextField(
+                value = form.sellSymbol,
+                onValueChange = { update(form.copy(sellSymbol = it)) },
+                label = { Text("資金不夠時可賣出的標的") },
+                supportingText = { Text("預設 ${defaults.sellSymbol}") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            HedgeNumberField(
+                value = form.sellCapText,
+                onValueChange = { update(form.copy(sellCapText = it)) },
+                label = "賣出上限（%）",
+                decimal = true,
+                supportingText = "最多賣掉這個標的持股市值的幾 %。預設 ${HedgeFormat.bp(defaults.sellCapBp)}"
+            )
+
+            SettingHeader("下跌獲利試算")
+            OutlinedTextField(
+                value = form.defaultBuySymbol,
+                onValueChange = { update(form.copy(defaultBuySymbol = it)) },
+                label = { Text("選擇 2 預設買進的標的") },
+                supportingText = { Text("試算時第一列自動帶入。預設 ${defaults.defaultBuySymbol}") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            HedgeNumberField(
+                value = form.optionThreeMaxText,
+                onValueChange = { update(form.copy(optionThreeMaxText = it)) },
+                label = "選擇 3 開放門檻（%）",
+                decimal = true,
+                supportingText = "每口名目 ÷ 避險基礎不超過這個比例才開放平倉鎖利。預設 ${HedgeFormat.bp(defaults.optionThreeMaxBp)}"
+            )
+
             error?.let { HedgeHint(it, isError = true) }
 
             Row(
@@ -165,7 +207,7 @@ fun HedgeRulesScreen(
     if (showResetConfirm) {
         HedgeConfirmDialog(
             title = "恢復預設？",
-            message = "區間、目標、觸發幅度與維持率門檻都會改回預設值。",
+            message = "區間、目標、觸發幅度、維持率門檻、資金試算與下跌獲利試算的參數都會改回預設值。",
             confirmText = "恢復預設",
             onConfirm = {
                 viewModel.resetToDefault()

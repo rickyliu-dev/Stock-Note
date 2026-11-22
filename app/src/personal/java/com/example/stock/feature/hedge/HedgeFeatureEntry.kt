@@ -7,6 +7,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
+import com.example.stock.feature.hedge.cash.HedgeCashAccountsScreen
 import com.example.stock.feature.hedge.common.HedgeRoutes
 import com.example.stock.feature.hedge.futures.FuturesPositionsScreen
 import com.example.stock.feature.hedge.history.HedgeHistoryScreen
@@ -14,6 +15,7 @@ import com.example.stock.feature.hedge.margin.MarginRecordsScreen
 import com.example.stock.feature.hedge.overview.HedgeOverviewScreen
 import com.example.stock.feature.hedge.settings.FuturesContractSpecsScreen
 import com.example.stock.feature.hedge.settings.HedgeRulesScreen
+import com.example.stock.feature.hedge.simulation.HedgeSimulationScreen
 import com.example.stock.feature.hedge.symbols.HedgeSymbolsScreen
 import com.example.stock.navigation.FeatureEntry
 import javax.inject.Inject
@@ -47,6 +49,8 @@ class HedgeFeatureEntry @Inject constructor() : FeatureEntry {
             composable(route = HedgeRoutes.HISTORY) { HedgeHistoryScreen(onBack = onBack) }
             composable(route = HedgeRoutes.RULES) { HedgeRulesScreen(onBack = onBack) }
             composable(route = HedgeRoutes.CONTRACTS) { FuturesContractSpecsScreen(onBack = onBack) }
+            composable(route = HedgeRoutes.SIMULATION) { HedgeSimulationScreen(onBack = onBack) }
+            composable(route = HedgeRoutes.CASH_ACCOUNTS) { HedgeCashAccountsScreen(onBack = onBack) }
         }
     }
 }

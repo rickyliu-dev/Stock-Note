@@ -4,6 +4,7 @@ import com.example.stock.core.domain.hedge.model.FuturesContractSpec
 import com.example.stock.core.domain.hedge.model.FuturesManualPrice
 import com.example.stock.core.domain.hedge.model.FuturesPosition
 import com.example.stock.core.domain.hedge.model.FuturesPositionValuation
+import com.example.stock.core.domain.hedge.model.FuturesQuote
 import java.math.BigDecimal
 import java.math.RoundingMode
 
@@ -15,15 +16,18 @@ object FuturesValuationCalculator {
 
     /**
      * @param quotePrices 現貨報價（代號 → 現價），給 proxySymbol 概估用
+     * @param autoQuotes 從期交所自動抓到的期貨價格（卡 3-6）
      */
     fun valuate(
         positions: List<FuturesPosition>,
         specs: List<FuturesContractSpec>,
         manualPrices: List<FuturesManualPrice>,
-        quotePrices: Map<String, BigDecimal>
+        quotePrices: Map<String, BigDecimal>,
+        autoQuotes: List<FuturesQuote> = emptyList()
     ): List<FuturesPositionValuation> {
         val specByCode = specs.associateBy { it.code }
         val manualByKey = manualPrices.associateBy { it.contractCode to it.contractMonth }
+        val autoByKey = autoQuotes.associateBy { it.contractCode to it.contractMonth }
 
         return positions.map { position ->
             val spec = specByCode[position.contractCode]
@@ -35,7 +39,8 @@ object FuturesValuationCalculator {
                     val price = FuturesPriceResolver.resolve(
                         manualPriceTimes100 = manualByKey[position.contractCode to position.contractMonth]?.priceTimes100,
                         proxyPrice = spec.proxySymbol?.let { quotePrices[it] },
-                        openPriceTimes100 = position.openPriceTimes100
+                        openPriceTimes100 = position.openPriceTimes100,
+                        autoQuote = autoByKey[position.contractCode to position.contractMonth]
                     )
                     val notional = ShortNotionalCalculator
                         .notional(price.priceTimes100, spec.multiplier, position.lots)
