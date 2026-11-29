@@ -10,6 +10,8 @@ import kotlinx.datetime.LocalDate
  *
  * @param editingId 編輯中的部位 id；null 代表新增
  * @param isClosed 編輯的是已平倉的部位（對話框多顯示出場欄位）
+ * @param openFee 進場手續費。新增時依契約設定自動帶入（卡 31）；編輯既有部位時放的是「手續費＋稅」合計
+ * @param openTax 進場期交稅，只有新增時使用；存的時候和 [openFee] 加總成 openFeeAndTax
  */
 data class FuturesPositionForm(
     val editingId: Long? = null,
@@ -19,13 +21,16 @@ data class FuturesPositionForm(
     val lotsText: String = "",
     val openDate: LocalDate,
     val openPriceText: String = "",
-    val openFeeText: String = "",
+    val openFee: FeeTaxField = FeeTaxField(),
+    val openTax: FeeTaxField = FeeTaxField(),
     val note: String = "",
     val isClosed: Boolean = false,
     val closeDate: LocalDate? = null,
     val closePriceText: String = "",
     val closeFeeText: String = ""
 ) {
+    val isNew: Boolean get() = editingId == null
+
     companion object {
         /** 把既有的部位帶進對話框 */
         fun from(position: FuturesPosition) = FuturesPositionForm(
@@ -36,7 +41,7 @@ data class FuturesPositionForm(
             lotsText = position.lots.toString(),
             openDate = position.openDate,
             openPriceText = HedgeFormat.price(position.openPriceTimes100).replace(",", ""),
-            openFeeText = position.openFeeAndTax.toString(),
+            openFee = FeeTaxField(position.openFeeAndTax.toString(), edited = true),
             note = position.note,
             isClosed = !position.isOpen,
             closeDate = position.closeDate,

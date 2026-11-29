@@ -140,8 +140,9 @@ fun FuturesPositionsScreen(
             position = position,
             today = uiState.today,
             onDismiss = { positionToClose = null },
-            onConfirm = { lotsText, date, priceText, feeText, onResult ->
-                viewModel.closePosition(position.id, lotsText, date, priceText, feeText) { error ->
+            spec = uiState.specs.firstOrNull { it.code == position.contractCode },
+            onConfirm = { lotsText, date, priceText, feeText, taxText, onResult ->
+                viewModel.closePosition(position.id, lotsText, date, priceText, feeText, taxText) { error ->
                     onResult(error)
                     if (error == null) positionToClose = null
                 }

@@ -41,10 +41,19 @@ internal fun FuturesPositionDialog(
     var form by remember { mutableStateOf(initial) }
     var error by remember { mutableStateOf<String?>(null) }
 
+    // 卡 31：新增時依契約設定、口數與進場價自動帶入手續費與期交稅；使用者改過的欄位不再覆蓋
     fun update(newForm: FuturesPositionForm) {
-        form = newForm
+        form = if (newForm.isNew) {
+            val suggestion = FeeTaxSuggestion.of(
+                specs.firstOrNull { it.code == newForm.contractCode }, newForm.lotsText, newForm.openPriceText
+            )
+            newForm.copy(openFee = newForm.openFee.suggest(suggestion.fee), openTax = newForm.openTax.suggest(suggestion.tax))
+        } else {
+            newForm
+        }
         error = null
     }
+    val spec = specs.firstOrNull { it.code == form.contractCode }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -100,12 +109,30 @@ internal fun FuturesPositionDialog(
                     label = "進場價",
                     decimal = true
                 )
-                HedgeNumberField(
-                    value = form.openFeeText,
-                    onValueChange = { update(form.copy(openFeeText = it)) },
-                    label = "進場手續費＋稅（元）",
-                    supportingText = "以對帳單為準，沒填當作 0"
-                )
+                if (form.isNew) {
+                    HedgeNumberField(
+                        value = form.openFee.text,
+                        onValueChange = { update(form.copy(openFee = form.openFee.typed(it))) },
+                        label = "進場手續費（元）",
+                        supportingText = "依契約設定的每口手續費帶入，可以改"
+                    )
+                    HedgeNumberField(
+                        value = form.openTax.text,
+                        onValueChange = { update(form.copy(openTax = form.openTax.typed(it))) },
+                        label = "進場期交稅（元）",
+                        supportingText = "價格 × 乘數 × 口數 × 稅率，四捨五入；和對帳單差 1 元時請改"
+                    )
+                } else {
+                    HedgeNumberField(
+                        value = form.openFee.text,
+                        onValueChange = { update(form.copy(openFee = form.openFee.typed(it))) },
+                        label = "進場手續費＋稅（元）",
+                        supportingText = "以對帳單為準，沒填當作 0"
+                    )
+                    RecalculateButton(FeeTaxSuggestion.of(spec, form.lotsText, form.openPriceText).total) {
+                        update(form.copy(openFee = FeeTaxField(it.toString(), edited = true)))
+                    }
+                }
                 if (form.isClosed) {
                     HedgeDateField(
                         label = "出場日",
@@ -123,6 +150,9 @@ internal fun FuturesPositionDialog(
                         onValueChange = { update(form.copy(closeFeeText = it)) },
                         label = "出場手續費＋稅（元）"
                     )
+                    RecalculateButton(FeeTaxSuggestion.of(spec, form.lotsText, form.closePriceText).total) {
+                        update(form.copy(closeFeeText = it.toString()))
+                    }
                 }
                 OutlinedTextField(
                     value = form.note,
@@ -147,15 +177,31 @@ internal fun FuturesPositionDialog(
 internal fun ClosePositionDialog(
     position: FuturesPosition,
     today: LocalDate,
+    spec: FuturesContractSpec?,
     onDismiss: () -> Unit,
-    onConfirm: (lotsText: String, date: LocalDate, priceText: String, feeText: String, onResult: (String?) -> Unit) -> Unit
+    onConfirm: (
+        lotsText: String,
+        date: LocalDate,
+        priceText: String,
+        feeText: String,
+        taxText: String,
+        onResult: (String?) -> Unit
+    ) -> Unit
 ) {
     var lotsText by remember { mutableStateOf(position.lots.toString()) }
     // 預設今天；但不可以早於進場日
     var date by remember { mutableStateOf(if (today < position.openDate) position.openDate else today) }
     var priceText by remember { mutableStateOf("") }
-    var feeText by remember { mutableStateOf("") }
+    // 卡 31：依契約設定、平倉口數與出場價自動帶入，使用者改過的欄位不再覆蓋
+    var fee by remember { mutableStateOf(FeeTaxField().suggest(FeeTaxSuggestion.of(spec, position.lots.toString(), "").fee)) }
+    var tax by remember { mutableStateOf(FeeTaxField()) }
     var error by remember { mutableStateOf<String?>(null) }
+
+    fun refreshSuggestion(newLots: String, newPrice: String) {
+        val suggestion = FeeTaxSuggestion.of(spec, newLots, newPrice)
+        fee = fee.suggest(suggestion.fee)
+        tax = tax.suggest(suggestion.tax)
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -168,32 +214,45 @@ internal fun ClosePositionDialog(
                 HedgeHint("未平倉 ${position.lots} 口。只平一部分時，這筆會拆成「已平倉」與「剩下」兩列，進場手續費稅依口數比例分攤。")
                 HedgeNumberField(
                     value = lotsText,
-                    onValueChange = { lotsText = it; error = null },
+                    onValueChange = { lotsText = it; error = null; refreshSuggestion(it, priceText) },
                     label = "平倉口數"
                 )
                 HedgeDateField(label = "出場日", date = date, onDateChange = { date = it; error = null })
                 HedgeNumberField(
                     value = priceText,
-                    onValueChange = { priceText = it; error = null },
+                    onValueChange = { priceText = it; error = null; refreshSuggestion(lotsText, it) },
                     label = "出場價",
                     decimal = true
                 )
                 HedgeNumberField(
-                    value = feeText,
-                    onValueChange = { feeText = it; error = null },
-                    label = "出場手續費＋稅（元）",
-                    supportingText = "以對帳單為準，沒填當作 0"
+                    value = fee.text,
+                    onValueChange = { fee = fee.typed(it); error = null },
+                    label = "出場手續費（元）",
+                    supportingText = "依契約設定的每口手續費帶入，可以改"
+                )
+                HedgeNumberField(
+                    value = tax.text,
+                    onValueChange = { tax = tax.typed(it); error = null },
+                    label = "出場期交稅（元）",
+                    supportingText = "價格 × 乘數 × 口數 × 稅率，四捨五入；和對帳單差 1 元時請改"
                 )
                 error?.let { HedgeHint(it, isError = true) }
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(lotsText, date, priceText, feeText) { error = it } }) { Text("平倉") }
+            TextButton(onClick = { onConfirm(lotsText, date, priceText, fee.text, tax.text) { error = it } }) { Text("平倉") }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("取消") }
         }
     )
+}
+
+/** 編輯既有部位時，把「手續費＋稅」改成依契約設定重算的值（卡 31）；算不出來時不顯示 */
+@Composable
+private fun RecalculateButton(total: Long?, onApply: (Long) -> Unit) {
+    if (total == null) return
+    TextButton(onClick = { onApply(total) }) { Text("依設定重算（${HedgeFormat.money(total)}）") }
 }
 
 /** 輸入某個「契約＋月份」的手動現價；同月份的多筆部位共用 */

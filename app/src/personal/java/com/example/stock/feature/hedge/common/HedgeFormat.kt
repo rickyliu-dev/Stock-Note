@@ -48,6 +48,10 @@ object HedgeFormat {
     /** bp → 百分比數字（不含 % 符號，給輸入欄位當預設文字）：2500 → 25 */
     fun bpNumber(bp: Long): String = BigDecimal(bp).movePointLeft(2).stripTrailingZeros().toPlainString()
 
+    /** 稅率：百萬分之幾 → 百分比文字（20 → 0.002），不含 % 符號（卡 31） */
+    fun ppmAsPercent(ppm: Long): String =
+        BigDecimal(ppm).movePointLeft(4).stripTrailingZeros().toPlainString()
+
     /** 權重：90 → 0.9、200 → 2 */
     fun weight(weightTimes100: Long): String =
         BigDecimal(weightTimes100).movePointLeft(2).stripTrailingZeros().toPlainString()

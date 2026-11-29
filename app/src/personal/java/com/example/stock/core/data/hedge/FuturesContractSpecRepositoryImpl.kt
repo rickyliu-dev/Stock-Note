@@ -54,7 +54,11 @@ private fun FuturesContractSpecEntity.toDomain() = FuturesContractSpec(
     multiplier = multiplier,
     originalMarginPerLot = originalMarginPerLot,
     proxySymbol = proxySymbol,
-    quoteCode = quoteCode
+    quoteCode = quoteCode,
+    marginAutoUpdate = marginAutoUpdate,
+    marginDate = marginDate?.let { parseStoredDate(it) },
+    feePerLot = feePerLot,
+    taxRatePpm = taxRatePpm
 )
 
 private fun FuturesContractSpec.toEntity() = FuturesContractSpecEntity(
@@ -63,5 +67,9 @@ private fun FuturesContractSpec.toEntity() = FuturesContractSpecEntity(
     multiplier = multiplier,
     originalMarginPerLot = originalMarginPerLot,
     proxySymbol = proxySymbol,
-    quoteCode = quoteCode
+    quoteCode = quoteCode,
+    marginAutoUpdate = marginAutoUpdate,
+    marginDate = marginDate?.toString(),
+    feePerLot = feePerLot,
+    taxRatePpm = taxRatePpm
 )

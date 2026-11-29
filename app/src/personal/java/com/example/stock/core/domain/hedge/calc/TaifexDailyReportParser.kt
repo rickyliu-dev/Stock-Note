@@ -3,16 +3,11 @@ package com.example.stock.core.domain.hedge.calc
 import com.example.stock.core.domain.hedge.model.TaifexDailyQuote
 import java.math.BigDecimal
 import kotlinx.datetime.LocalDate
-import kotlinx.serialization.SerializationException
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * 解析期交所 OpenAPI `GET /v1/DailyMarketReportFut` 的回應（卡 3-6）。純函式，可用存下來的真實回應做測試。
  *
- * 同一個網址實測會回兩種格式（2026-11-21 早上是 CSV、晚上是 JSON，送什麼 Accept 都一樣，推測是 Cloudflare 快取），兩種都接受：
+ * 同一個網址實測會回兩種格式（讀取交給 [TaifexTableReader]），兩種都接受：
  * - JSON：物件陣列，欄位名是英文（`Date`、`Contract`、`ContractMonth(Week)`、`Last`、`SettlementPrice`、`TradingSession`）。
  * - CSV：UTF-8（含 BOM），標題是中文；依標題名稱找欄位，不靠欄位順序。
  * 兩種格式的值相同，處理規則也相同：
@@ -44,16 +39,15 @@ object TaifexDailyReportParser {
     fun parse(text: String): List<TaifexDailyQuote> {
         val body = text.removePrefix("﻿").trimStart()
         if (body.isEmpty()) return emptyList()
-        val (columns, table) = if (body.startsWith("[")) JSON_COLUMNS to jsonTable(body) else CSV_COLUMNS to csvTable(body)
-        if (table.rows.isEmpty() && table.fields.isEmpty()) return emptyList()
+        val columns = if (body.startsWith("[")) JSON_COLUMNS else CSV_COLUMNS
+        val table = TaifexTableReader.read(body)
+        if (table.isEmpty) return emptyList()
         columns.all.forEach { name ->
             require(name in table.fields) { "期交所回應的格式變了：找不到「$name」欄位" }
         }
         return table.rows.mapNotNull { toQuote(it, columns) }
     }
 
-    /** 欄位名稱（CSV 的標題、JSON 第一個物件的鍵）與每一列的值 */
-    private class Table(val fields: Set<String>, val rows: List<Map<String, String>>)
 
     private fun toQuote(row: Map<String, String>, c: Columns): TaifexDailyQuote? {
         if (row[c.session] != REGULAR_SESSION) return null
@@ -69,32 +63,6 @@ object TaifexDailyReportParser {
             isSettlement = settlement != null,
             tradingDate = date
         )
-    }
-
-    /** CSV：第一列是標題；這份資料的欄位裡沒有逗號，直接切即可。欄位數不足的列略過 */
-    private fun csvTable(body: String): Table {
-        val lines = body.lines().filter { it.isNotBlank() }
-        val header = lines.first().split(',').map { it.trim() }
-        val rows = lines.drop(1).mapNotNull { line ->
-            val cols = line.split(',').map { it.trim() }
-            if (cols.size < header.size) null else header.zip(cols).toMap()
-        }
-        return Table(header.toSet(), rows)
-    }
-
-    /** JSON：物件陣列，值都是字串；不是物件的項目、不是字串的值略過 */
-    private fun jsonTable(body: String): Table {
-        val array = try {
-            Json.parseToJsonElement(body) as? JsonArray
-        } catch (e: SerializationException) {
-            null
-        } ?: throw IllegalArgumentException("期交所回應的格式變了：不是 JSON 陣列")
-        val rows = array.mapNotNull { item ->
-            (item as? JsonObject)?.mapNotNull { (key, value) ->
-                (value as? JsonPrimitive)?.takeIf { it.isString }?.let { key to it.content }
-            }?.toMap()
-        }
-        return Table(rows.firstOrNull()?.keys.orEmpty(), rows)
     }
 
     /** "84.4" → 8440；NULL、-、空白或負數 → null */

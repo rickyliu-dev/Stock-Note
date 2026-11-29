@@ -21,6 +21,18 @@ object HedgeInputParser {
     fun priceTimes100(text: String, label: String): Long =
         Times100Parser.parse(text) ?: throw HedgeInputException("${label}要是數字，最多兩位小數")
 
+    /** 稅率百分比 → 百萬分之幾（卡 31）：輸入 0.002 → 20；最多四位小數 */
+    fun percentToPpm(text: String, label: String): Long {
+        val cleaned = text.trim()
+        val value = cleaned.toBigDecimalOrNull()?.takeIf { it.signum() >= 0 && cleaned.length <= 12 }
+            ?: throw HedgeInputException("${label}要是數字")
+        return try {
+            value.movePointRight(4).longValueExact()
+        } catch (e: ArithmeticException) {
+            throw HedgeInputException("${label}最多四位小數（例如 0.002）")
+        }
+    }
+
     /** 百分比（最多兩位小數）→ bp：輸入 25 → 2500 */
     fun percentToBp(text: String, label: String): Long =
         Times100Parser.parse(text) ?: throw HedgeInputException("${label}要是數字，最多兩位小數")

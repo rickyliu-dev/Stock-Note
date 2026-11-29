@@ -3,6 +3,7 @@ package com.example.stock.di
 import com.example.stock.core.data.hedge.CoreSpotHoldingsSource
 import com.example.stock.core.data.hedge.CoreSpotQuoteRefresher
 import com.example.stock.core.data.hedge.HedgeCashAccountConfigRepositoryImpl
+import com.example.stock.core.data.hedge.TaifexFuturesMarginFetcher
 import com.example.stock.core.domain.hedge.repository.SpotQuoteRefresher
 import com.example.stock.core.data.hedge.FuturesContractSpecRepositoryImpl
 import com.example.stock.core.data.hedge.FuturesManualPriceRepositoryImpl
@@ -13,6 +14,7 @@ import com.example.stock.core.domain.hedge.repository.FuturesQuoteFetcher
 import com.example.stock.core.domain.hedge.repository.FuturesQuoteRepository
 import com.example.stock.core.data.hedge.HedgeCashBalanceRepositoryImpl
 import com.example.stock.core.domain.hedge.repository.HedgeCashAccountConfigRepository
+import com.example.stock.core.domain.hedge.repository.FuturesMarginFetcher
 import com.example.stock.core.domain.hedge.repository.HedgeCashBalanceRepository
 import com.example.stock.core.data.hedge.HedgeAccountDeletionHook
 import com.example.stock.core.data.hedge.HedgeRulesRepositoryImpl
@@ -85,6 +87,9 @@ abstract class HedgeRepositoryModule {
 
     @Binds
     abstract fun bindHedgeCashAccountConfigRepository(impl: HedgeCashAccountConfigRepositoryImpl): HedgeCashAccountConfigRepository
+
+    @Binds
+    abstract fun bindFuturesMarginFetcher(impl: TaifexFuturesMarginFetcher): FuturesMarginFetcher
 
     // 加進核心宣告的 Set<AccountDeletionHook>（見 src/main 的 AccountDeletionHookModule）
     @Binds

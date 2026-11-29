@@ -5,7 +5,7 @@
 | 資料庫 | 手機上的檔名 | 存在於 | 目前版本 |
 |---|---|---|---|
 | `StockDatabase`（核心） | `stock_database` | basic、personal | 27 |
-| `HedgeDatabase`（避險，`src/personal`） | `hedge_database` | 只有 personal | 7 |
+| `HedgeDatabase`（避險，`src/personal`） | `hedge_database` | 只有 personal | 9 |
 
 下面的規範兩個資料庫都適用。
 
@@ -56,6 +56,8 @@
 | 5 | 輔助 B（AutoMigration）：hedge_rules 加 optionThreeMaxBp（選擇 3 開放門檻，預設 500）、defaultBuySymbol（選擇 2 預設買進標的，預設 '0050'），既有那一列自動帶入預設值 |
 | 6 | 卡 3-6（AutoMigration ＋ `HedgeMigration5To6`）：futures_contract_spec 加 quoteCode（期交所契約代碼，可為 null）；新增 futures_quote（自動抓的期貨價格，主鍵 (contractCode, contractMonth)）。升級後 onPostMigrate 替 SRF、TMF、MTX、TX 補上 quoteCode = code；全新安裝由 `FuturesContractSpecDao.insertDefaultsIfEmpty` 用同一句 SQL 補 |
 | 7 | 卡 29（AutoMigration）：hedge_rules 加 reserveMultipleTimes100（備用金池 T 倍數 ×100，預設 450），既有那一列自動帶入預設值；新增 hedge_cash_account_config（參與避險的現金帳戶，主鍵 accountId，includeInPool 預設 false）。`reserveRatioBp` 與 `hedge_cash_balance` 停用但保留（之後確定不需要再手寫遷移刪除） |
+| 8 | 卡 30（AutoMigration）：futures_contract_spec 加 marginAutoUpdate（是否自動更新原始保證金，預設 1）、marginDate（期交所公告日期，ISO，可為 null＝手動） |
+| 9 | 卡 31（AutoMigration）：futures_contract_spec 加 feePerLot（每口手續費，預設 0）、taxRatePpm（期交稅率，百萬分之幾，預設 20 = 十萬分之二）；既有契約自動帶入預設值 |
 
 - 表與表之間不建外鍵（用代碼對應）：刪除契約設定前由 `DeleteFuturesContractSpecUseCase` 檢查有沒有部位在用。
 - `futures_contract_spec` 的四筆預設契約不是在遷移時寫入，而是 `FuturesContractSpecRepositoryImpl` 開始觀察前「表是空的才寫入」，

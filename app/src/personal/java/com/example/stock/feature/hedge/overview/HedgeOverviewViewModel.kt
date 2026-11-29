@@ -2,6 +2,7 @@ package com.example.stock.feature.hedge.overview
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.stock.core.domain.hedge.model.FuturesMarginRefreshResult
 import com.example.stock.core.domain.hedge.model.FuturesQuoteRefreshResult
 import com.example.stock.core.domain.hedge.model.QuoteRefreshResult
 import com.example.stock.core.domain.hedge.model.RebalanceReason
@@ -9,6 +10,7 @@ import com.example.stock.core.domain.hedge.repository.SpotQuoteRefresher
 import com.example.stock.core.domain.hedge.usecase.AddMarginRecordUseCase
 import com.example.stock.core.domain.hedge.usecase.ObserveHedgeOverviewUseCase
 import com.example.stock.core.domain.hedge.usecase.RecordRebalanceUseCase
+import com.example.stock.core.domain.hedge.usecase.RefreshFuturesMarginsUseCase
 import com.example.stock.core.domain.hedge.usecase.RefreshFuturesQuotesUseCase
 import com.example.stock.core.domain.hedge.usecase.RefreshHedgeQuotesUseCase
 import com.example.stock.core.domain.hedge.usecase.SaveHedgeSnapshotUseCase
@@ -32,6 +34,7 @@ class HedgeOverviewViewModel @Inject constructor(
     private val saveHedgeSnapshot: SaveHedgeSnapshotUseCase,
     private val refreshHedgeQuotes: RefreshHedgeQuotesUseCase,
     private val refreshFuturesQuotes: RefreshFuturesQuotesUseCase,
+    private val refreshFuturesMargins: RefreshFuturesMarginsUseCase,
     quoteRefresher: SpotQuoteRefresher
 ) : ViewModel() {
 
@@ -59,7 +62,9 @@ class HedgeOverviewViewModel @Inject constructor(
      * 更新所有帳戶持股與 0050 的報價（雜項 9）。報價寫回核心快取後，週檢視的數字會自動重算。
      * 完成後用 onDone 回報結果，讓畫面顯示成功幾檔、哪些抓不到。
      */
-    fun refreshQuotes(onDone: (spot: QuoteRefreshResult, futures: FuturesQuoteRefreshResult) -> Unit) {
+    fun refreshQuotes(
+        onDone: (spot: QuoteRefreshResult, futures: FuturesQuoteRefreshResult, margins: FuturesMarginRefreshResult) -> Unit
+    ) {
         if (isRefreshingQuotes.value) return
         isRefreshingQuotes.value = true
         viewModelScope.launch {
@@ -67,9 +72,15 @@ class HedgeOverviewViewModel @Inject constructor(
                 val spot = refreshHedgeQuotes()
                 // 卡 3-6：一起從期交所抓有未平倉部位的期貨價格（不抓選擇權）
                 val futures = refreshFuturesQuotes()
+                // 卡 30：一起更新契約設定的原始保證金；期貨價格 1 小時內已抓過時保證金也不抓
+                val margins = refreshFuturesMargins(skip = futures.skippedAsFresh)
                 failedQuoteSymbols.value = spot.failedSymbols + futures.failed
-                futuresQuoteError.value = futures.error
-                onDone(spot, futures)
+                val marginNotFound = if (margins.error == null && margins.failed.isNotEmpty()) {
+                    "期交所保證金表裡找不到：${margins.failed.joinToString("、")}（原始保證金維持原值）"
+                } else null
+                futuresQuoteError.value = listOfNotNull(futures.error, margins.error, marginNotFound)
+                    .joinToString("\n").ifEmpty { null }
+                onDone(spot, futures, margins)
             } finally {
                 isRefreshingQuotes.value = false
             }

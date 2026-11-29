@@ -24,7 +24,7 @@ import androidx.room.RoomDatabase
         FuturesQuoteEntity::class,
         HedgeCashAccountConfigEntity::class
     ],
-    version = 7,
+    version = 9,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -32,7 +32,9 @@ import androidx.room.RoomDatabase
         AutoMigration(from = 3, to = 4),
         AutoMigration(from = 4, to = 5),
         AutoMigration(from = 5, to = 6, spec = HedgeMigration5To6::class),
-        AutoMigration(from = 6, to = 7)
+        AutoMigration(from = 6, to = 7),
+        AutoMigration(from = 7, to = 8),
+        AutoMigration(from = 8, to = 9)
     ]
 )
 abstract class HedgeDatabase : RoomDatabase() {

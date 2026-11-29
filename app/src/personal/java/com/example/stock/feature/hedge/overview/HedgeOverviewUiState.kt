@@ -10,7 +10,7 @@ import kotlinx.datetime.Instant
  * @param isRefreshingQuotes 正在更新報價
  * @param lastQuotesRefreshedAt 這次開啟 App 之後最後一次更新報價的時間；null 代表還沒更新過
  * @param failedQuoteSymbols 上次更新時抓不到報價的代號（仍用舊報價或平均成本），期貨以「契約 月份」表示
- * @param futuresQuoteError 期交所資料整個抓不到時的原因（卡 3-6）
+ * @param futuresQuoteError 期交所資料整個抓不到時的原因（卡 3-6）；卡 30 起也包含保證金表的錯誤，多個原因用換行分開
  */
 data class HedgeOverviewUiState(
     val overview: HedgeOverview? = null,

@@ -67,7 +67,9 @@ class FuturesPositionsViewModel @Inject constructor(
                 lots = HedgeInputParser.wholeNumber(form.lotsText, "口數"),
                 openDate = form.openDate,
                 openPriceTimes100 = HedgeInputParser.priceTimes100(form.openPriceText, "進場價"),
-                openFeeAndTax = HedgeInputParser.wholeNumber(form.openFeeText, "進場手續費稅", emptyAs = 0L),
+                // 卡 31：新增時手續費、期交稅分兩欄輸入，存成合計；編輯既有部位時 openTax 是空的
+                openFeeAndTax = HedgeInputParser.wholeNumber(form.openFee.text, "進場手續費", emptyAs = 0L) +
+                    HedgeInputParser.wholeNumber(form.openTax.text, "進場期交稅", emptyAs = 0L),
                 closeDate = if (form.isClosed) form.closeDate else null,
                 closePriceTimes100 = if (form.isClosed) {
                     HedgeInputParser.priceTimes100(form.closePriceText, "出場價")
@@ -92,6 +94,7 @@ class FuturesPositionsViewModel @Inject constructor(
         closeDate: LocalDate,
         priceText: String,
         feeText: String,
+        taxText: String,
         onResult: (String?) -> Unit
     ) {
         launchHedgeInput(onResult) {
@@ -100,7 +103,8 @@ class FuturesPositionsViewModel @Inject constructor(
                 closeLots = HedgeInputParser.wholeNumber(lotsText, "平倉口數"),
                 closeDate = closeDate,
                 closePriceTimes100 = HedgeInputParser.priceTimes100(priceText, "出場價"),
-                closeFeeAndTax = HedgeInputParser.wholeNumber(feeText, "出場手續費稅", emptyAs = 0L)
+                closeFeeAndTax = HedgeInputParser.wholeNumber(feeText, "出場手續費", emptyAs = 0L) +
+                    HedgeInputParser.wholeNumber(taxText, "出場期交稅", emptyAs = 0L)
             )
         }
     }

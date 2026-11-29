@@ -98,7 +98,7 @@ fun HedgeOverviewScreen(
             QuoteSection(
                 uiState = uiState,
                 onRefresh = {
-                    viewModel.refreshQuotes { spot, futures ->
+                    viewModel.refreshQuotes { spot, futures, margins ->
                         val spotText = when {
                             spot.requestedSymbols.isEmpty() -> "沒有需要更新的現貨"
                             spot.failedSymbols.isEmpty() -> "現貨 ${spot.succeededCount} 檔"
@@ -112,7 +112,12 @@ fun HedgeOverviewScreen(
                         }
                         val clearedText = if (futures.clearedManual.isEmpty()) "" else
                             "。${futures.clearedManual.joinToString("、")} 的手動現價較舊，已改用期交所價格"
-                        scope.launch { snackbarHostState.showSnackbar("已更新$spotText$futuresText$clearedText") }
+                        // 卡 30：原始保證金有變才提示
+                        val marginText = if (margins.changes.isEmpty()) "" else "。" + margins.changes.joinToString("、") {
+                            "${it.contractCode} 原始保證金 ${HedgeFormat.money(it.before)} → ${HedgeFormat.money(it.after)}" +
+                                "（期交所 ${it.date.monthNumber}/${it.date.dayOfMonth} 公告）"
+                        }
+                        scope.launch { snackbarHostState.showSnackbar("已更新$spotText$futuresText$clearedText$marginText") }
                     }
                 }
             )
@@ -311,7 +316,7 @@ private fun QuoteSection(uiState: HedgeOverviewUiState, onRefresh: () -> Unit) {
                 Text("更新所有帳戶的報價與期貨價格")
             }
         }
-        HedgeHint("期貨價格為收盤後的日行情（一般交易時段結算價）。資料來源：臺灣期貨交易所")
+        HedgeHint("期貨價格為收盤後的日行情（一般交易時段結算價）；契約設定的原始保證金也會一起更新。資料來源：臺灣期貨交易所")
     }
 }
 

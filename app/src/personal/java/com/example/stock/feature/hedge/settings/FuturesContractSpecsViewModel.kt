@@ -26,12 +26,15 @@ class FuturesContractSpecsViewModel @Inject constructor(
         .map { FuturesContractSpecsUiState(isLoading = false, specs = it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), FuturesContractSpecsUiState())
 
-    /** 修改乘數、每口原始保證金與期交所代碼（空白代表不自動抓） */
+    /** 修改乘數、每口原始保證金、期交所代碼（空白代表不自動抓）與是否自動更新原始保證金（卡 30） */
     fun save(
         spec: FuturesContractSpec,
         multiplierText: String,
         marginText: String,
         quoteCodeText: String,
+        marginAutoUpdate: Boolean,
+        feeText: String,
+        taxRateText: String,
         onResult: (String?) -> Unit
     ) {
         launchHedgeInput(onResult) {
@@ -39,7 +42,10 @@ class FuturesContractSpecsViewModel @Inject constructor(
                 spec.copy(
                     multiplier = HedgeInputParser.wholeNumber(multiplierText, "契約乘數"),
                     originalMarginPerLot = HedgeInputParser.wholeNumber(marginText, "每口原始保證金", emptyAs = 0L),
-                    quoteCode = quoteCodeText
+                    quoteCode = quoteCodeText,
+                    marginAutoUpdate = marginAutoUpdate,
+                    feePerLot = HedgeInputParser.wholeNumber(feeText, "每口手續費", emptyAs = 0L),
+                    taxRatePpm = HedgeInputParser.percentToPpm(taxRateText, "期交稅率")
                 )
             )
         }
