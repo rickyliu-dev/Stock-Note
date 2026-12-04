@@ -1,6 +1,6 @@
 package com.example.stock.feature.home
 
-import com.example.stock.core.data.model.AssetSnapshot
+import com.example.stock.core.domain.asset.AssetHistoryPoint
 
 sealed class DashboardPage {
     data class ProfitOverview(
@@ -14,6 +14,6 @@ sealed class DashboardPage {
     ) : DashboardPage()
 
     data class AssetLineChart(
-        val historyData: List<AssetSnapshot>
+        val historyData: List<AssetHistoryPoint>
     ) : DashboardPage()
 }

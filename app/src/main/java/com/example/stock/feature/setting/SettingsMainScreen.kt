@@ -35,7 +35,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -74,7 +73,6 @@ fun SettingsMainScreen(
     onBack: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
-    val compactTransactionCard by viewModel.compactTransactionCard.collectAsState()
     val clipboard = LocalClipboard.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -268,8 +266,8 @@ fun SettingsMainScreen(
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                 )
                 ListItem(
-                    headlineContent = { Text("交易紀錄精簡排版") },
-                    supportingContent = { Text("單價、股數與金額排成一排，卡片較矮") },
+                    headlineContent = { Text("顯示設定") },
+                    supportingContent = { Text("最後更新時間、報價標籤、交易紀錄排版") },
                     leadingContent = {
                         Icon(
                             imageVector = Icons.Default.ViewAgenda,
@@ -277,13 +275,7 @@ fun SettingsMainScreen(
                             tint = MaterialTheme.colorScheme.primary
                         )
                     },
-                    trailingContent = {
-                        Switch(
-                            checked = compactTransactionCard,
-                            onCheckedChange = { viewModel.setCompactTransactionCard(it) }
-                        )
-                    },
-                    modifier = Modifier.clickable { viewModel.setCompactTransactionCard(!compactTransactionCard) }
+                    modifier = Modifier.clickable { onNavigate(AllScreens.DisplaySettings.route) }
                 )
             }
 

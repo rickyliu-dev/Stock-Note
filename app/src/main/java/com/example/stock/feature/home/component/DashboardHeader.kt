@@ -24,7 +24,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.example.stock.core.data.model.AssetHistoryRange
-import com.example.stock.core.data.model.AssetSnapshot
+import com.example.stock.core.domain.asset.AssetChartMode
+import com.example.stock.core.domain.asset.AssetHistoryPoint
 import com.example.stock.feature.home.DashboardPage
 
 @Composable
@@ -42,9 +43,11 @@ fun DashboardHeader(
     // Page 2: 圓餅圖資料 (股票代號 -> 市值)
     assetDistribution: Map<String, Double> = emptyMap(),
 
-    // Page 3: 折線圖資料 (每日總資產，由舊到新)
-    assetHistory: List<AssetSnapshot> = emptyList(),
+    // Page 3: 折線圖資料 (每日總資產與投入本金，由舊到新)
+    assetHistory: List<AssetHistoryPoint> = emptyList(),
     selectedTimeRange: AssetHistoryRange = AssetHistoryRange.MONTH,
+    assetChartMode: AssetChartMode = AssetChartMode.TOTAL_ASSETS,
+    onAssetChartModeSelected: (AssetChartMode) -> Unit = {},
     isCashEnabled: Boolean = false,
     onCashClick: () -> Unit = {},
     onTimeRangeSelected: (AssetHistoryRange) -> Unit = {}
@@ -104,7 +107,9 @@ fun DashboardHeader(
                         AssetLineChartPage(
                             historyData = pageItem.historyData,
                             selectedRange = selectedTimeRange,
-                            onRangeSelected = onTimeRangeSelected
+                            onRangeSelected = onTimeRangeSelected,
+                            mode = assetChartMode,
+                            onModeSelected = onAssetChartModeSelected
                         )
                     }
                 }

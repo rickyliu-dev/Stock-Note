@@ -51,6 +51,9 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
+        // 台股盤後資料的後端（卡 A1），兩個 flavor 共用
+        buildConfigField("String", "MARKET_DATA_BASE_URL", "\"https://rickyliu-dev.github.io/tw-market-data/v1/\"")
+
         //noinspection WrongGradleMethod
         ksp {
             arg("room.schemaLocation", "$projectDir/schemas")

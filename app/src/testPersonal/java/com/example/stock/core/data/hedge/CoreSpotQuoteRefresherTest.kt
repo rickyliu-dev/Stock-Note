@@ -5,6 +5,7 @@ import com.example.stock.core.data.model.StockDetail
 import com.example.stock.core.data.repository.StockRepository
 import com.example.stock.core.data.repository.TransactionRepository
 import com.example.stock.core.domain.hedge.fake.FakeHedgeClock
+import com.example.stock.core.domain.quote.RefreshQuotesUseCase
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
@@ -24,7 +25,12 @@ class CoreSpotQuoteRefresherTest {
     private val stockRepository = mockk<StockRepository>()
     private val transactionRepository = mockk<TransactionRepository>(relaxed = true)
     private val clock = FakeHedgeClock()
-    private val refresher = CoreSpotQuoteRefresher(stockRepository, transactionRepository, clock)
+
+    // 卡 A4：這裡測的是逐檔的備援流程，所以批次一律失敗；批次的測試在 CoreSpotQuoteRefresherBatchTest
+    private val batchFails = mockk<RefreshQuotesUseCase> {
+        coEvery { this@mockk.invoke(any(), any()) } throws RuntimeException("批次失敗")
+    }
+    private val refresher = CoreSpotQuoteRefresher(stockRepository, transactionRepository, clock, batchFails)
 
     @Test
     fun `抓到的報價寫回快取 抓不到的代號不寫入 不會被覆蓋成 0`() = runTest {

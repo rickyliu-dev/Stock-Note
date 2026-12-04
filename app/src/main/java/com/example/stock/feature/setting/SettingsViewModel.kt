@@ -86,11 +86,6 @@ class SettingsViewModel @Inject constructor(
         initialValue = AutoBackupInterval.OFF
     )
 
-    val compactTransactionCard = repository.compactTransactionCardFlow.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5000),
-        initialValue = false
-    )
 
 
     init {
@@ -143,11 +138,6 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun setCompactTransactionCard(compact: Boolean) {
-        viewModelScope.launch {
-            repository.setCompactTransactionCard(compact)
-        }
-    }
 
     // 切換顯示/隱藏
     fun toggleDashboardItemVisibility(id: DashboardIds) {

@@ -2,6 +2,7 @@ package com.example.stock.feature.home.component
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,21 +25,29 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.stock.core.data.model.AssetHistoryRange
-import com.example.stock.core.data.model.AssetSnapshot
+import com.example.stock.core.domain.asset.AssetChartCalculator
+import com.example.stock.core.domain.asset.AssetChartMode
+import com.example.stock.core.domain.asset.AssetHistoryPoint
 import com.example.stock.core.ui.component.toCurrencyString
 
 private val LineColor = Color(0xFF2196F3)
 
 @Composable
 fun AssetLineChartPage(
-    historyData: List<AssetSnapshot>,
+    historyData: List<AssetHistoryPoint>,
     selectedRange: AssetHistoryRange,
-    onRangeSelected: (AssetHistoryRange) -> Unit
+    onRangeSelected: (AssetHistoryRange) -> Unit,
+    mode: AssetChartMode = AssetChartMode.TOTAL_ASSETS,
+    onModeSelected: (AssetChartMode) -> Unit = {}
 ) {
+    val values = AssetChartCalculator.values(historyData, mode)
+    val periodChange = AssetChartCalculator.periodChange(historyData, mode)
+
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp)) {
         // 1. 時間範圍選擇器
         Row(
@@ -55,31 +64,47 @@ fun AssetLineChartPage(
             }
         }
 
-        // 2. 期間變化
-        if (historyData.size >= 2) {
-            val first = historyData.first()
-            val last = historyData.last()
-            val change = last.totalAssets - first.totalAssets
-            val percent = if (first.totalAssets > 0) change / first.totalAssets * 100 else 0.0
-            val sign = if (change >= 0) "+" else ""
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+        // 2. 顯示模式（總資產／累積損益）與期間變化
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            AssetChartMode.entries.forEachIndexed { index, item ->
+                if (index > 0) {
+                    Text(" | ", fontSize = 12.sp, color = Color.LightGray)
+                }
                 Text(
-                    "${first.date.substring(5)} ~ ${last.date.substring(5)}",
+                    text = item.label,
                     fontSize = 12.sp,
-                    color = Color.Gray,
-                    modifier = Modifier.weight(1f)
-                )
-                Text(
-                    "$sign${change.toCurrencyString()} ($sign${percent.toCurrencyString(2)}%)",
-                    fontSize = 12.sp,
-                    color = if (change >= 0) Color(0xFFE53935) else Color(0xFF43A047)
+                    fontWeight = if (item == mode) FontWeight.Bold else FontWeight.Normal,
+                    color = if (item == mode) Color(0xFFEF4444) else Color.Gray,
+                    modifier = Modifier.clickable { onModeSelected(item) }
                 )
             }
-        } else {
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.weight(1f))
+            if (periodChange != null) {
+                Text(
+                    "${periodChange.startDate.substring(5)} ~ ${periodChange.endDate.substring(5)}  ",
+                    fontSize = 12.sp,
+                    color = Color.Gray
+                )
+                val percentText = periodChange.percent?.let { " (${it.signed(2)}%)" } ?: ""
+                Text(
+                    "${periodChange.change.signed()}$percentText",
+                    fontSize = 12.sp,
+                    color = profitColor(periodChange.change)
+                )
+            }
+        }
+        // 總資產模式：拆出期間內的投入與損益（舊資料沒有投入本金時不顯示）
+        if (periodChange?.investedChange != null && periodChange.profitChange != null) {
+            Text(
+                "其中投入 ${periodChange.investedChange.signed()}、損益 ${periodChange.profitChange.signed()}",
+                fontSize = 11.sp,
+                color = Color.Gray,
+                textAlign = TextAlign.End,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
 
         // 3. 折線圖
@@ -91,19 +116,29 @@ fun AssetLineChartPage(
                 .background(Color(0xFFF8F8F8), RoundedCornerShape(8.dp)),
             contentAlignment = Alignment.Center
         ) {
-            if (historyData.size < 2) {
+            if (values.size < 2) {
                 Text(
-                    "每天開啟 App 時會記錄一次總資產\n累積兩天以上就會畫出走勢",
+                    text = if (mode == AssetChartMode.CUMULATIVE_PROFIT && historyData.size >= 2) {
+                        "累積損益從這次更新後開始記錄\n累積兩天以上就會畫出走勢"
+                    } else {
+                        "每天開啟 App 時會記錄一次總資產\n累積兩天以上就會畫出走勢"
+                    },
                     color = Color.Gray,
                     fontSize = 13.sp,
                     textAlign = TextAlign.Center
                 )
             } else {
-                AssetLineChart(historyData.map { it.totalAssets })
+                AssetLineChart(values)
             }
         }
     }
 }
+
+private fun Double.signed(decimals: Int = 0): String =
+    (if (this >= 0) "+" else "") + toCurrencyString(decimals)
+
+private fun profitColor(value: Double): Color =
+    if (value >= 0) Color(0xFFE53935) else Color(0xFF43A047)
 
 @Composable
 private fun AssetLineChart(values: List<Double>) {

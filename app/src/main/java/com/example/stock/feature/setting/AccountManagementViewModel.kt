@@ -3,9 +3,18 @@ package com.example.stock.feature.setting
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.stock.core.data.model.Account
+import com.example.stock.core.data.repository.AssetHistoryRepository
 import com.example.stock.core.data.repository.SettingsRepository
 import com.example.stock.core.data.repository.TransactionRepository
 import com.example.stock.core.domain.DeleteAccountUseCase
+import com.example.stock.core.domain.asset.MissingSnapshotDates
+import com.example.stock.core.util.AssetBackfillScheduler
+import com.example.stock.core.util.AssetBackfillState
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.datetime.Clock
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.todayIn
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -18,8 +27,19 @@ import javax.inject.Inject
 class AccountManagementViewModel @Inject constructor(
     private val transactionRepository: TransactionRepository,
     private val settingsRepository: SettingsRepository,
-    private val deleteAccountUseCase: DeleteAccountUseCase
+    private val deleteAccountUseCase: DeleteAccountUseCase,
+    private val assetHistoryRepository: AssetHistoryRepository,
+    private val assetBackfillScheduler: AssetBackfillScheduler,
+    private val clock: Clock
 ) : ViewModel() {
+
+    /** 清除走勢後立即補回的進度（卡 A3） */
+    val backfillState: StateFlow<AssetBackfillState> = assetBackfillScheduler.fullBackfillState
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), AssetBackfillState.Idle)
+
+    /** 清除完成後詢問要不要立即補回；null 代表不問 */
+    private val _backfillPrompt = MutableStateFlow<AssetBackfillPrompt?>(null)
+    val backfillPrompt: StateFlow<AssetBackfillPrompt?> = _backfillPrompt.asStateFlow()
 
     val accounts: StateFlow<List<Account>> = transactionRepository.allAccounts
         .stateIn(
@@ -72,6 +92,42 @@ class AccountManagementViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    /** 清除這個帳戶的全部資產走勢紀錄（雜項 12）；交易紀錄不受影響 */
+    fun clearAssetHistory(account: Account) {
+        viewModelScope.launch {
+            assetHistoryRepository.clear(account.id)
+            _backfillPrompt.value = estimateBackfill(account)
+        }
+    }
+
+    /** 立即用歷史收盤補回（不設上限，WorkManager 執行，離開畫面也會繼續） */
+    fun startBackfill(account: Account) {
+        _backfillPrompt.value = null
+        assetBackfillScheduler.startFullBackfill(account.id)
+    }
+
+    fun dismissBackfillPrompt() {
+        _backfillPrompt.value = null
+    }
+
+    fun cancelBackfill() {
+        assetBackfillScheduler.cancelFullBackfill()
+    }
+
+    /** 沒有交易的帳戶不需要補，回傳 null */
+    private suspend fun estimateBackfill(account: Account): AssetBackfillPrompt? {
+        val first = transactionRepository.transactionsByAccount(account.id).first().minOfOrNull { it.date } ?: return null
+        val today = clock.todayIn(TimeZone.currentSystemDefault())
+        if (first > today) return null
+        val days = (first.year..today.year).flatMap { MissingSnapshotDates.weekdays(it) }.filter { it in first..today }
+        val marketDays = days.count { it >= MissingSnapshotDates.FIRST_MARKET_DATE }
+        return AssetBackfillPrompt(
+            account = account,
+            days = days.size,
+            megabytes = maxOf(1, (marketDays + 9) / 10)
+        )
     }
 
     fun selectAccount(accountId: Long) {

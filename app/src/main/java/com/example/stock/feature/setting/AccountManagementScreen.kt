@@ -10,6 +10,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -18,6 +19,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.stock.core.data.model.Account
+import com.example.stock.core.util.AssetBackfillState
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -30,6 +32,9 @@ fun AccountManagementScreen(
     var showAddDialog by remember { mutableStateOf(false) }
     var accountToEdit by remember { mutableStateOf<Account?>(null) }
     var accountToDelete by remember { mutableStateOf<Account?>(null) }
+    var accountToClearHistory by remember { mutableStateOf<Account?>(null) }
+    val backfillState by viewModel.backfillState.collectAsState()
+    val backfillPrompt by viewModel.backfillPrompt.collectAsState()
 
     Scaffold(
         topBar = {
@@ -49,12 +54,16 @@ fun AccountManagementScreen(
         }
     ) { padding ->
         LazyColumn(modifier = Modifier.padding(padding).fillMaxSize()) {
+            item {
+                AssetBackfillStatus(state = backfillState, onCancel = viewModel::cancelBackfill)
+            }
             items(accounts) { account ->
                 AccountItem(
                     account = account,
                     isSelected = account.id == currentAccountId,
                     onSelect = { viewModel.selectAccount(account.id) },
                     onEdit = { accountToEdit = account },
+                    onClearHistory = { accountToClearHistory = account },
                     onDelete = { 
                         // 先開啟確認對話框
                         accountToDelete = account 
@@ -83,6 +92,59 @@ fun AccountManagementScreen(
             dismissButton = {
                 TextButton(onClick = { accountToDelete = null }) {
                     Text("取消")
+                }
+            }
+        )
+    }
+
+    accountToClearHistory?.let { account ->
+        AlertDialog(
+            onDismissRequest = { accountToClearHistory = null },
+            title = { Text("清除資產走勢紀錄") },
+            text = {
+                Text(
+                    "確定要清除「${account.name}」的全部資產走勢紀錄嗎？無法復原。\n" +
+                        "交易紀錄不受影響；首頁開著時會重新記錄今天，過去的日子之後會用歷史收盤補回。"
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.clearAssetHistory(account)
+                        accountToClearHistory = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) {
+                    Text("確定清除")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { accountToClearHistory = null }) {
+                    Text("取消")
+                }
+            }
+        )
+    }
+
+    backfillPrompt?.let { prompt ->
+        AlertDialog(
+            onDismissRequest = viewModel::dismissBackfillPrompt,
+            title = { Text("立即補回資產走勢？") },
+            text = {
+                Text(
+                    "用歷史收盤補回「${prompt.account.name}」的每日總資產，約 ${prompt.days} 天、約 ${prompt.megabytes} MB，" +
+                        "建議連 Wi-Fi。離開這頁也會繼續，可以隨時取消。\n" +
+                        "不補的話，晚上的定期工作每天會補 60 天。"
+                )
+            },
+            confirmButton = {
+                Button(onClick = { viewModel.startBackfill(prompt.account) }) {
+                    Text("立即補回")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::dismissBackfillPrompt) {
+                    Text("之後再說")
                 }
             }
         )
@@ -121,6 +183,7 @@ fun AccountItem(
     isSelected: Boolean,
     onSelect: () -> Unit,
     onEdit: () -> Unit,
+    onClearHistory: () -> Unit,
     onDelete: () -> Unit
 ) {
     ListItem(
@@ -138,6 +201,9 @@ fun AccountItem(
             Row {
                 IconButton(onClick = onEdit) {
                     Icon(Icons.Default.Edit, contentDescription = "編輯")
+                }
+                IconButton(onClick = onClearHistory) {
+                    Icon(Icons.Default.Timeline, contentDescription = "清除資產走勢紀錄")
                 }
                 if (account.id != 1L) { // 不允許刪除預設帳戶
                     IconButton(onClick = onDelete) {
@@ -207,4 +273,35 @@ fun AccountEditDialog(
             }
         }
     )
+}
+
+/** 清除走勢後立即補回的進度列（卡 A3）；沒有在補時不佔空間 */
+@Composable
+private fun AssetBackfillStatus(state: AssetBackfillState, onCancel: () -> Unit) {
+    val text = when (state) {
+        AssetBackfillState.Idle -> return
+        AssetBackfillState.Waiting -> "資產走勢：等待網路後開始補回…"
+        is AssetBackfillState.Running ->
+            if (state.total == 0) "資產走勢：準備補回…" else "資產走勢補回中 ${state.done} / ${state.total} 天"
+        is AssetBackfillState.Finished -> "資產走勢已補回 ${state.written} 天"
+        AssetBackfillState.Failed -> "資產走勢補回失敗，已補的會保留，晚上會再接著補"
+    }
+    val inProgress = state is AssetBackfillState.Waiting || state is AssetBackfillState.Running
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            if (inProgress) {
+                TextButton(onClick = onCancel) { Text("取消") }
+            }
+        }
+        if (state is AssetBackfillState.Running && state.total > 0) {
+            LinearProgressIndicator(
+                progress = { state.done.toFloat() / state.total },
+                modifier = Modifier.fillMaxWidth()
+            )
+        } else if (inProgress) {
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        }
+    }
+    HorizontalDivider()
 }

@@ -11,19 +11,25 @@ import androidx.lifecycle.viewModelScope
 import com.example.stock.core.data.dataClass.StockQuote
 import com.example.stock.core.data.model.Account
 import com.example.stock.core.data.model.AssetHistoryRange
-import com.example.stock.core.data.model.AssetSnapshot
 import com.example.stock.core.data.repository.AssetHistoryRepository
 import com.example.stock.core.data.model.HomeSort
 import com.example.stock.core.data.model.HomeSortOrder
 import com.example.stock.core.data.model.TransactionItem
 import com.example.stock.core.data.repository.SettingsRepository
 import com.example.stock.core.data.repository.TransactionRepository
-import com.example.stock.core.data.repository.StockRepository
 import com.example.stock.core.domain.GetStockInventoryUseCase
 import com.example.stock.core.domain.TwMarketHours
+import com.example.stock.core.domain.asset.AssetChartMode
+import com.example.stock.core.domain.asset.AssetHistoryPoint
+import com.example.stock.core.domain.quote.QuoteOriginStore
+import com.example.stock.core.domain.quote.QuotePolling
+import com.example.stock.core.domain.quote.RefreshQuotesUseCase
+import com.example.stock.core.domain.quote.TwSymbol
+import com.example.stock.core.domain.quote.TwTradingSession
 import com.example.stock.feature.home.component.PortfolioSummary
 import com.example.stock.feature.home.component.StockDisplayItem
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
@@ -32,7 +38,9 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.datetime.Clock
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import kotlinx.datetime.todayIn
 import java.time.Instant
 import java.time.ZonedDateTime
@@ -42,7 +50,9 @@ import javax.inject.Inject
 class StockViewModel @Inject constructor(
     private val repository: TransactionRepository,
     private val settingsRepository: SettingsRepository,
-    private val stockRepository: StockRepository,
+    private val refreshQuotes: RefreshQuotesUseCase,
+    quoteOriginStore: QuoteOriginStore,
+    private val clock: Clock,
     private val getStockInventoryUseCase: GetStockInventoryUseCase,
     private val importExcelUseCase: com.example.stock.core.domain.ImportExcelUseCase,
     private val assetHistoryRepository: AssetHistoryRepository
@@ -85,6 +95,13 @@ class StockViewModel @Inject constructor(
         
     val includeDividends: StateFlow<Boolean> = settingsRepository.includeDividendsFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
+
+    // 顯示設定（雜項 14）：最後更新時間、報價來源標籤
+    val showLastUpdateTime: StateFlow<Boolean> = settingsRepository.showLastUpdateTimeFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
+
+    val showQuoteLabel: StateFlow<Boolean> = settingsRepository.showQuoteLabelFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
     
     val assetDistribution = MutableStateFlow<Map<String, Double>>(emptyMap())
 
@@ -93,15 +110,25 @@ class StockViewModel @Inject constructor(
     val assetRange: StateFlow<AssetHistoryRange> = _assetRange.asStateFlow()
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    val assetHistory: StateFlow<List<AssetSnapshot>> = combine(
+    val assetHistory: StateFlow<List<AssetHistoryPoint>> = combine(
         settingsRepository.currentAccountIdFlow.flatMapLatest { assetHistoryRepository.snapshots(it) },
         _assetRange
     ) { snapshots, range ->
-        range.filter(snapshots, today())
+        range.filter(snapshots, today()).map {
+            AssetHistoryPoint(date = it.date, totalAssets = it.totalAssets, investedCapital = it.investedCapital)
+        }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     fun selectAssetRange(range: AssetHistoryRange) {
         _assetRange.value = range
+    }
+
+    // 資產走勢圖顯示總資產或累積損益（雜項 12），預設總資產
+    private val _assetChartMode = MutableStateFlow(AssetChartMode.TOTAL_ASSETS)
+    val assetChartMode: StateFlow<AssetChartMode> = _assetChartMode.asStateFlow()
+
+    fun selectAssetChartMode(mode: AssetChartMode) {
+        _assetChartMode.value = mode
     }
     val isUpdating = MutableStateFlow(false)
     
@@ -124,6 +151,11 @@ class StockViewModel @Inject constructor(
 
     val isCashManagementEnabled = MutableStateFlow(false)
     val lastUpdateTimestamp = MutableStateFlow(0L)
+
+    // 上一次完整更新（含美股與備援）；輪詢不算，不然 5 分鐘一次的完整更新永遠不會觸發
+    @Volatile
+    private var lastFullUpdate = 0L
+
     val toastMessage = MutableSharedFlow<String>()
 
     // 累積／庫存損益模式存在設定裡：詳情頁跟著同一個設定，重開 App 也會保留
@@ -144,6 +176,15 @@ class StockViewModel @Inject constructor(
 
     private val _stockQuotes = MutableStateFlow<Map<String, StockQuote>>(emptyMap())
 
+    /** 代號 → 價格旁的來源與時間 */
+    val quoteLabels: StateFlow<Map<String, String>> =
+        combine(_stockQuotes, quoteOriginStore.origins) { quotes, origins ->
+            val today = taipeiNow().date
+            quotes.mapNotNull { (symbol, quote) ->
+                QuoteLabelFormatter.format(quote.currentPrice, origins[symbol], today)?.let { symbol to it }
+            }.toMap()
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+
     init {
         isCumulativeFlow.onEach { isCumulative = it }.launchIn(viewModelScope)
         setupDataStreams()
@@ -156,18 +197,26 @@ class StockViewModel @Inject constructor(
 
     /**
      * 記錄今天的總資產：總覽變動後等 3 秒沒有再變才寫入，避免更新股價時逐檔寫入
-     * 同一天會覆蓋為最後一次的數值；總資產為 0 (空帳戶) 時不記錄
+     * 同一天會覆蓋為最後一次的數值。
+     * 有過股票交易的帳戶即使賣光（總資產 0）也記錄，走勢圖畫 0（2026-12-04 使用者決定）；完全沒交易的空帳戶不記錄
      */
     @OptIn(FlowPreview::class)
     private fun startAssetSnapshotRecorder() {
         _uiState
             .filter { !it.isLoading }
-            .map { it.currentAccountId to it.summary }
+            .map { Triple(it.currentAccountId, it.summary, it.activeTotalCount + it.closedTotalCount > 0) }
             .distinctUntilChanged()
             .debounce(3000)
-            .onEach { (accId, summary) ->
-                if (summary.totalAssets > 0) {
-                    assetHistoryRepository.record(accId, today(), summary.totalAssets, summary.cashBalance)
+            .onEach { (accId, summary, hasStockHistory) ->
+                if (hasStockHistory || summary.totalAssets != 0.0) {
+                    assetHistoryRepository.record(
+                        accountId = accId,
+                        date = today(),
+                        totalAssets = summary.totalAssets,
+                        cashBalance = summary.cashBalance,
+                        // 投入本金＝總資產 − 累積損益（雜項 12），含不含股息跟著首頁「含息」開關
+                        investedCapital = summary.totalAssets - summary.cumulativeProfit
+                    )
                 }
             }
             .launchIn(viewModelScope)
@@ -332,26 +381,50 @@ class StockViewModel @Inject constructor(
                 val symbols = _uiState.value.heldSymbols
                 if (symbols.isEmpty()) return@launch
 
-                val newQuotes = _stockQuotes.value.toMutableMap()
-                symbols.forEach { symbol ->
-                    stockRepository.fetchStockDetail(symbol)?.let {
-                        newQuotes[symbol] = StockQuote(it.currentPrice, it.change, it.changePercent)
-                    }
-                    delay(500)
-                }
-                _stockQuotes.value = newQuotes
-                repository.savePriceCache(newQuotes)
-                lastUpdateTimestamp.value = System.currentTimeMillis()
+                // 抓到的價格由 use case 寫進快取，畫面透過 stockPricesFlow 更新
+                refreshQuotes(symbols)
+                val now = System.currentTimeMillis()
+                lastFullUpdate = now
+                lastUpdateTimestamp.value = now
             } finally {
                 isUpdating.value = false
             }
         }
     }
 
-    private fun loadInitialData() {
-        viewModelScope.launch {
-            _stockQuotes.value = repository.getPriceCache()
+    /**
+     * 盤中輪詢台股報價，由首頁在看得到的時候執行（離開首頁或切到背景就取消）。
+     * 不顯示更新中的轉圈；美股與抓不到的代號由 5 分鐘一次的 updateAllPrices() 處理。
+     */
+    suspend fun pollQuotes() {
+        while (true) {
+            var misDate: LocalDate? = null
+            if (TwTradingSession.isOpen(taipeiNow())) {
+                val symbols = _uiState.value.heldSymbols.filter { TwSymbol.code(it) != null }
+                // 還沒有持股資料，或手動更新正在跑：這一輪跳過，等一般的間隔
+                misDate = if (symbols.isEmpty() || isUpdating.value) taipeiNow().date else pollOnce(symbols)
+            }
+            delay(QuotePolling.nextDelay(taipeiNow(), misDate))
         }
+    }
+
+    private suspend fun pollOnce(symbols: List<String>): LocalDate? = try {
+        val result = refreshQuotes(symbols, useFallback = false)
+        if (result.misDate == taipeiNow().date && result.quotes.isNotEmpty()) {
+            lastUpdateTimestamp.value = System.currentTimeMillis()
+        }
+        result.misDate
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        null
+    }
+
+    private fun taipeiNow(): LocalDateTime = clock.now().toLocalDateTime(TwTradingSession.ZONE)
+
+    private fun loadInitialData() {
+        // 跟著快取走：避險頁更新的報價，首頁也會看到
+        repository.stockPricesFlow.onEach { _stockQuotes.value = it }.launchIn(viewModelScope)
     }
 
     private fun startAutoUpdateCycle() {
@@ -359,7 +432,7 @@ class StockViewModel @Inject constructor(
             // 只在 App 位於前景時執行，切到背景就暫停，回到前景時會立刻檢查一次
             ProcessLifecycleOwner.get().lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 while (true) {
-                    val lastUpdate = lastUpdateTimestamp.value.takeIf { it > 0 }
+                    val lastUpdate = lastFullUpdate.takeIf { it > 0 }
                         ?.let { Instant.ofEpochMilli(it).atZone(TwMarketHours.ZONE) }
                     // 盤中每 5 分鐘更新，收盤後補抓一次收盤價，其他時間不更新
                     if (TwMarketHours.shouldAutoUpdate(ZonedDateTime.now(TwMarketHours.ZONE), lastUpdate)) {

@@ -2,6 +2,7 @@ package com.example.stock
 
 import android.app.Application
 import android.util.Log
+import com.example.stock.core.util.AssetBackfillScheduler
 import com.example.stock.core.util.RestoreRecovery
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
@@ -20,6 +21,7 @@ class StockApplication : Application(), Configuration.Provider {
     @InstallIn(SingletonComponent::class)
     interface WorkerFactoryEntryPoint {
         fun workerFactory(): HiltWorkerFactory
+        fun assetBackfillScheduler(): AssetBackfillScheduler
     }
 
     override fun onCreate() {
@@ -30,6 +32,13 @@ class StockApplication : Application(), Configuration.Provider {
             Log.e("StockApplication", "還原修復失敗，下次啟動再試", e)
         }
         super.onCreate()
+        // 每天 20:30 以後用歷史收盤補齊資產走勢缺少的日子（卡 A3）
+        try {
+            EntryPointAccessors.fromApplication(this, WorkerFactoryEntryPoint::class.java)
+                .assetBackfillScheduler().scheduleDaily()
+        } catch (e: Exception) {
+            Log.e("StockApplication", "排程資產走勢補缺日失敗", e)
+        }
     }
 
     private companion object {

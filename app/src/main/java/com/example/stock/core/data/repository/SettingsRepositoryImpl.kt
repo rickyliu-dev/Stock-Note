@@ -43,6 +43,8 @@ class SettingsRepositoryImpl @Inject constructor(
         val CURRENT_ACCOUNT_ID = longPreferencesKey("current_account_id")
         val LAST_UPDATE_TIMESTAMP = longPreferencesKey("last_update_timestamp")
         val COMPACT_TRANSACTION_CARD = booleanPreferencesKey("compact_transaction_card")
+        val SHOW_LAST_UPDATE_TIME = booleanPreferencesKey("show_last_update_time")
+        val SHOW_QUOTE_LABEL = booleanPreferencesKey("show_quote_label")
         val AUTO_BACKUP_INTERVAL = stringPreferencesKey("auto_backup_interval")
         val HOME_SORT_ORDER = stringPreferencesKey("home_sort_order")
         val HOME_SORT_DESCENDING = booleanPreferencesKey("home_sort_descending")
@@ -158,6 +160,28 @@ class SettingsRepositoryImpl @Inject constructor(
     override suspend fun setCompactTransactionCard(compact: Boolean) {
         dataStore.edit { preferences ->
             preferences[COMPACT_TRANSACTION_CARD] = compact
+        }
+    }
+
+    // 🟢 顯示設定：首頁最後更新時間
+    override val showLastUpdateTimeFlow: Flow<Boolean> = dataStore.data.map { preferences ->
+        preferences[SHOW_LAST_UPDATE_TIME] ?: true
+    }
+
+    override suspend fun setShowLastUpdateTime(show: Boolean) {
+        dataStore.edit { preferences ->
+            preferences[SHOW_LAST_UPDATE_TIME] = show
+        }
+    }
+
+    // 🟢 顯示設定：持股列報價來源標籤
+    override val showQuoteLabelFlow: Flow<Boolean> = dataStore.data.map { preferences ->
+        preferences[SHOW_QUOTE_LABEL] ?: true
+    }
+
+    override suspend fun setShowQuoteLabel(show: Boolean) {
+        dataStore.edit { preferences ->
+            preferences[SHOW_QUOTE_LABEL] = show
         }
     }
 

@@ -32,7 +32,8 @@ fun StockRowItem(
     profitPercent: Double,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
-    subtitle: String? = null
+    subtitle: String? = null,
+    priceLabel: String? = null
 ) {
     // 定義顏色：台股慣例紅漲綠跌
     val profitColor = if (profit >= 0) Color(0xFFE53935) else Color(0xFF43A047)
@@ -101,6 +102,16 @@ fun StockRowItem(
                         lineHeight = 11.sp,
                         maxLines = 1
                     )
+                    if (priceLabel != null) {
+                        Text(
+                            text = priceLabel,
+                            color = Color.Gray,
+                            fontSize = 9.sp,
+                            lineHeight = 11.sp,
+                            textAlign = TextAlign.End,
+                            maxLines = 2
+                        )
+                    }
                 }
             }
 

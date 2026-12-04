@@ -12,6 +12,7 @@ sealed class AllScreens(val route: String) {
     object Settings : AllScreens("settings_main")
     object AccountManagement : AllScreens("account_management")
     object CloudBackup : AllScreens("cloud_backup")
+    object DisplaySettings : AllScreens("display_settings")
     object Report : AllScreens("report")
 
     /** 從其他 App 轉入的預覽匯入（卡 2a） */

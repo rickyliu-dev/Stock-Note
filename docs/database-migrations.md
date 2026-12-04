@@ -1,13 +1,14 @@
 # 資料庫遷移規範
 
-本 App 有兩個 Room 資料庫，版本號各自獨立，schema 都匯出在 `app/schemas/` 並納入版控：
+本 App 有三個 Room 資料庫，版本號各自獨立，schema 都匯出在 `app/schemas/` 並納入版控：
 
 | 資料庫 | 手機上的檔名 | 存在於 | 目前版本 |
 |---|---|---|---|
 | `StockDatabase`（核心） | `stock_database` | basic、personal | 27 |
 | `HedgeDatabase`（避險，`src/personal`） | `hedge_database` | 只有 personal | 9 |
+| `MarketCacheDatabase`（市場資料快取） | `market_cache` | basic、personal | 2 |
 
-下面的規範兩個資料庫都適用。
+下面的規範三個資料庫都適用。
 
 ## 為什麼要有這份規範
 這個 App 記錄的是使用者的交易資料，升級時不能悄悄遺失。
@@ -35,6 +36,7 @@
 | 25 | 基準版本（更舊的版本沒有遷移路徑，不支援直接升級） |
 | 26 | transactions 新增 (accountId, symbol, date) 索引（AutoMigration） |
 | 27 | 新增 asset_snapshots 資產走勢表，主鍵 (accountId, date)，刪除帳戶時一併刪除（AutoMigration） |
+| 28 | asset_snapshots 新增可為 null 的 investedCapital（投入本金＝總資產 − 累積損益；舊資料為 null）（AutoMigration，雜項 12） |
 
 ## HedgeDatabase
 
@@ -63,3 +65,15 @@
 - `futures_contract_spec` 的四筆預設契約不是在遷移時寫入，而是 `FuturesContractSpecRepositoryImpl` 開始觀察前「表是空的才寫入」，
   所以從 v1 升級與全新安裝走同一條路。
 - `hedge_rules` 沒有資料列時 Repository 回傳 `HedgeRules` 的預設值，第一次修改才寫入；「恢復預設」是刪掉那一列。
+
+## MarketCacheDatabase（市場資料快取）
+- 程式碼：`app/src/main/java/com/example/stock/core/data/market/MarketCacheDatabase.kt`，
+  schema：`app/schemas/com.example.stock.core.data.market.MarketCacheDatabase/`。
+- 內容可以從後端（`docs/市場資料後端規格.md`）重建，所以和 `StockDatabase` 分開、不提供 `BackupTarget`（不進雲端備份與本地備份），也在 `backup_rules.xml`、`data_extraction_rules.xml` 排除 Android 系統備份。
+- 雖然可以重建，仍照本規範走：不使用 destructive migration、改 Entity 要升版並提供遷移。
+
+### 版本紀錄：MarketCacheDatabase
+| DB 版本 | 說明 |
+|---|---|
+| 1 | 卡 A2：建立 daily_close（每日收盤），主鍵 (date, symbol)；日期存 ISO 字串、價格存 ×100 的整數；closeTimes100 為 null 代表這天查過但沒有收盤 |
+| 2 | 卡 A4（AutoMigration）：新增 last_trades（每個代號最後一次的成交價），主鍵 symbol；source 存 LastTradeSource 的名稱。這張表不能從後端重建，但遺失只會退回快取或昨收 |

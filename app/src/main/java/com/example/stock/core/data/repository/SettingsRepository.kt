@@ -43,6 +43,14 @@ interface SettingsRepository {
     val compactTransactionCardFlow: Flow<Boolean>
     suspend fun setCompactTransactionCard(compact: Boolean)
 
+    // 首頁是否顯示「最後更新」時間（顯示設定，預設顯示）
+    val showLastUpdateTimeFlow: Flow<Boolean>
+    suspend fun setShowLastUpdateTime(show: Boolean)
+
+    // 首頁持股列是否顯示報價來源標籤（盤中／收盤等，顯示設定，預設顯示）
+    val showQuoteLabelFlow: Flow<Boolean>
+    suspend fun setShowQuoteLabel(show: Boolean)
+
     // 自動備份到 Google Drive 的頻率
     val autoBackupIntervalFlow: Flow<AutoBackupInterval>
     suspend fun setAutoBackupInterval(interval: AutoBackupInterval)

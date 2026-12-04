@@ -5,6 +5,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
 import com.example.stock.feature.setting.dataimport.ImportPreviewScreen
+import com.example.stock.feature.setting.display.DisplaySettingsScreen
 import com.example.stock.feature.setting.twStock.DashboardSortingScreen
 import com.example.stock.feature.setting.twStock.TaiwanStockSettingsScreen
 import com.example.stock.navigation.AllScreens
@@ -30,6 +31,13 @@ fun NavGraphBuilder.settingsGraph(
         // 雲端備份
         composable(route = AllScreens.CloudBackup.route) {
             CloudBackupScreen(
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        // 顯示設定（雜項 14）
+        composable(route = AllScreens.DisplaySettings.route) {
+            DisplaySettingsScreen(
                 onBack = { navController.popBackStack() }
             )
         }

@@ -14,10 +14,11 @@ import com.example.stock.core.data.model.TransactionDao
 
 @Database(
     entities = [Transaction::class, StockPriceEntity::class, Account::class, AssetSnapshot::class],
-    version = 27,
+    version = 28,
     autoMigrations = [
         AutoMigration(from = 25, to = 26), // 新增 transactions (accountId, symbol, date) 索引
-        AutoMigration(from = 26, to = 27)  // 新增 asset_snapshots 資產走勢表
+        AutoMigration(from = 26, to = 27), // 新增 asset_snapshots 資產走勢表
+        AutoMigration(from = 27, to = 28)  // asset_snapshots 新增 investedCapital（雜項 12）
     ]
 )
 @TypeConverters(Converters::class)

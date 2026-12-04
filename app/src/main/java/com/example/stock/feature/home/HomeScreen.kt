@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -66,7 +67,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -110,7 +114,17 @@ fun HomeScreen(
     val activeTotalCount by viewModel.activeTotalCount.collectAsStateWithLifecycle()
     val closedTotalCount by viewModel.closedTotalCount.collectAsStateWithLifecycle()
     val homeSort by viewModel.homeSort.collectAsStateWithLifecycle()
+    val quoteLabels by viewModel.quoteLabels.collectAsStateWithLifecycle()
+    val showQuoteLabel by viewModel.showQuoteLabel.collectAsStateWithLifecycle()
+    val assetChartMode by viewModel.assetChartMode.collectAsStateWithLifecycle()
+    val showLastUpdateTime by viewModel.showLastUpdateTime.collectAsStateWithLifecycle()
     var showSortMenu by remember { mutableStateOf(false) }
+
+    // 這裡的 lifecycle 是首頁這個導覽目的地的：離開首頁或切到背景就停止輪詢
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner, viewModel) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) { viewModel.pollQuotes() }
+    }
 
     // 多選模式
     val isSelectionMode = viewModel.isSelectionMode
@@ -331,7 +345,9 @@ fun HomeScreen(
         }
     ) { innerPadding ->
         LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(innerPadding).background(Color(0xFFF5F5F5))
+            modifier = Modifier.fillMaxSize().padding(innerPadding).background(Color(0xFFF5F5F5)),
+            // 底部留白，讓最後一筆紀錄不被右下角的「＋」按鈕擋住（與 personal 的期貨部位、維持率紀錄頁一致）
+            contentPadding = PaddingValues(bottom = 88.dp)
         ) {
             item {
                 DashboardHeader(
@@ -350,6 +366,8 @@ fun HomeScreen(
                     selectedTimeRange = assetRange,
                     isCashEnabled = isCashEnabled,
                     onCashClick = { onNavigateToDetail("CASH") },
+                    assetChartMode = assetChartMode,
+                    onAssetChartModeSelected = { mode -> viewModel.selectAssetChartMode(mode) },
                     onTimeRangeSelected = { range -> viewModel.selectAssetRange(range) }
                 )
             }
@@ -450,7 +468,7 @@ fun HomeScreen(
                             }
                         }
                         Spacer(modifier = Modifier.weight(1f))
-                        if (lastUpdateTimestamp > 0) {
+                        if (showLastUpdateTime && lastUpdateTimestamp > 0) {
                             Text(
                                 text = lastUpdateText,
                                 style = MaterialTheme.typography.bodySmall,
@@ -557,6 +575,9 @@ fun HomeScreen(
                             profit = item.profit,
                             profitPercent = item.profitPercent,
                             subtitle = item.subtitle,
+                            // 已出清的持股價格不再更新，不標示
+                            // 顯示設定可關閉報價來源標籤
+                            priceLabel = quoteLabels[item.symbol]?.takeIf { showQuoteLabel && item.shares > 0.0 },
                             onClick = {
                                 if (isSelectionMode) {
                                     viewModel.toggleSelection(item.symbol)
