@@ -2,17 +2,21 @@ package com.example.stock.feature.hedge.overview
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.stock.core.domain.hedge.HedgeSymbolConfig
 import com.example.stock.core.domain.hedge.model.FuturesMarginRefreshResult
 import com.example.stock.core.domain.hedge.model.FuturesQuoteRefreshResult
 import com.example.stock.core.domain.hedge.model.QuoteRefreshResult
 import com.example.stock.core.domain.hedge.model.RebalanceReason
+import com.example.stock.core.domain.hedge.model.SuffixedSymbolConflict
 import com.example.stock.core.domain.hedge.repository.SpotQuoteRefresher
 import com.example.stock.core.domain.hedge.usecase.AddMarginRecordUseCase
 import com.example.stock.core.domain.hedge.usecase.ObserveHedgeOverviewUseCase
+import com.example.stock.core.domain.hedge.usecase.ObserveSuffixedSymbolConflictsUseCase
 import com.example.stock.core.domain.hedge.usecase.RecordRebalanceUseCase
 import com.example.stock.core.domain.hedge.usecase.RefreshFuturesMarginsUseCase
 import com.example.stock.core.domain.hedge.usecase.RefreshFuturesQuotesUseCase
 import com.example.stock.core.domain.hedge.usecase.RefreshHedgeQuotesUseCase
+import com.example.stock.core.domain.hedge.usecase.ResolveSuffixedSymbolConflictUseCase
 import com.example.stock.core.domain.hedge.usecase.SaveHedgeSnapshotUseCase
 import com.example.stock.feature.hedge.common.HedgeInputParser
 import com.example.stock.feature.hedge.common.launchHedgeInput
@@ -35,12 +39,17 @@ class HedgeOverviewViewModel @Inject constructor(
     private val refreshHedgeQuotes: RefreshHedgeQuotesUseCase,
     private val refreshFuturesQuotes: RefreshFuturesQuotesUseCase,
     private val refreshFuturesMargins: RefreshFuturesMarginsUseCase,
-    quoteRefresher: SpotQuoteRefresher
+    quoteRefresher: SpotQuoteRefresher,
+    observeSymbolConflicts: ObserveSuffixedSymbolConflictsUseCase,
+    private val resolveSymbolConflict: ResolveSuffixedSymbolConflictUseCase
 ) : ViewModel() {
 
     private val isRefreshingQuotes = MutableStateFlow(false)
     private val failedQuoteSymbols = MutableStateFlow<List<String>>(emptyList())
     private val futuresQuoteError = MutableStateFlow<String?>(null)
+
+    /** 按過「稍後再說」的衝突（帳戶 to 代號）；只記在這個 ViewModel，下次進週檢視頁會再問 */
+    private val postponedConflicts = MutableStateFlow<Set<Pair<Long, String>>>(emptySet())
 
     val uiState: StateFlow<HedgeOverviewUiState> = combine(
         observeHedgeOverview(),
@@ -55,6 +64,11 @@ class HedgeOverviewViewModel @Inject constructor(
             lastQuotesRefreshedAt = refreshedAt,
             failedQuoteSymbols = failed,
             futuresQuoteError = futuresError
+        )
+    }.combine(combine(observeSymbolConflicts(), postponedConflicts, ::Pair)) { state, (conflicts, postponed) ->
+        state.copy(
+            symbolConflicts = conflicts,
+            conflictToAsk = conflicts.firstOrNull { (it.accountId to it.code) !in postponed }
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), HedgeOverviewUiState())
 
@@ -113,6 +127,24 @@ class HedgeOverviewViewModel @Inject constructor(
                 lotsBefore = HedgeInputParser.wholeNumber(lotsBeforeText, "調整前口數"),
                 note = note
             )
+        }
+    }
+
+    /** 代號衝突按「稍後再說」：這次不再問這一筆，換問下一筆 */
+    fun postponeConflict(conflict: SuffixedSymbolConflict) {
+        postponedConflicts.value += conflict.accountId to conflict.code
+    }
+
+    /** 比例區的「現在確認」：把按過「稍後再說」的重新拿出來問 */
+    fun askConflictsAgain() {
+        postponedConflicts.value = emptySet()
+    }
+
+    /** 代號衝突選好保留哪一筆（雜項 19）；寫入後衝突清單會自動更新、問下一筆 */
+    fun resolveConflict(conflict: SuffixedSymbolConflict, keep: HedgeSymbolConfig, onDone: () -> Unit) {
+        viewModelScope.launch {
+            resolveSymbolConflict(conflict, keep)
+            onDone()
         }
     }
 

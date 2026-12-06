@@ -1,0 +1,31 @@
+package com.example.stock.feature.swing.settlement
+
+import com.example.stock.core.domain.swing.model.SwingAllocation
+import com.example.stock.core.domain.swing.model.SwingQuarter
+import com.example.stock.core.domain.swing.model.SwingSettlementResult
+import kotlinx.datetime.LocalDate
+
+/**
+ * 結算頁的狀態（卡 41）。
+ * @param isFirst 第一季（B、E 可以手動輸入；其他季由上一季帶入，不能改）
+ * @param endValuesDate 季末現金與市值取自哪一天的快照（新結算才有）；null 且 endValuesMissing 時要手動填
+ * @param result、allocation 依目前欄位即時計算；欄位不是數字時為 null，原因在 formError
+ */
+data class SwingSettlementUiState(
+    val quarter: SwingQuarter,
+    val mode: SwingSettlementMode,
+    val isLoading: Boolean = true,
+    val loadError: String? = null,
+    val form: SwingSettlementForm = SwingSettlementForm(),
+    val isFirst: Boolean = false,
+    val profitShareBp: Long = 0L,
+    val cashCapBp: Long = 0L,
+    val endValuesDate: LocalDate? = null,
+    val endValuesMissing: Boolean = false,
+    val result: SwingSettlementResult? = null,
+    val allocation: SwingAllocation? = null,
+    val formError: String? = null,
+    val saveError: String? = null,
+    val isSaving: Boolean = false,
+    val saved: Boolean = false
+)

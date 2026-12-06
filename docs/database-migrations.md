@@ -37,7 +37,7 @@
 | 26 | transactions 新增 (accountId, symbol, date) 索引（AutoMigration） |
 | 27 | 新增 asset_snapshots 資產走勢表，主鍵 (accountId, date)，刪除帳戶時一併刪除（AutoMigration） |
 | 28 | asset_snapshots 新增可為 null 的 investedCapital（投入本金＝總資產 − 累積損益；舊資料為 null）（AutoMigration，雜項 12） |
-| 29 | 只改資料（手寫 `StockMigration28To29`，雜項 13）：transactions.symbol 的台股代號去掉 `.TW`／`.TWO`；stock_prices 兩種寫法都有時刪掉帶後綴的、其餘改名。schema 不變 |
+| 29 | 只改資料（手寫 `StockMigration28To29`，雜項 13）：transactions.symbol 的台股代號去掉 `.TW`／`.TWO`；stock_prices 兩種寫法都有時刪掉帶後綴的、其餘改名。schema 不變。雜項 19 修正：同一檔 `.TW` 與 `.TWO` 都有、沒有純代號時改用 `UPDATE OR IGNORE` 只留一筆、再刪掉剩下帶後綴的（原本撞主鍵當機，還原舊備份會遇到）|
 
 ## HedgeDatabase
 
@@ -61,7 +61,7 @@
 | 7 | 卡 29（AutoMigration）：hedge_rules 加 reserveMultipleTimes100（備用金池 T 倍數 ×100，預設 450），既有那一列自動帶入預設值；新增 hedge_cash_account_config（參與避險的現金帳戶，主鍵 accountId，includeInPool 預設 false）。`reserveRatioBp` 與 `hedge_cash_balance` 停用但保留（之後確定不需要再手寫遷移刪除） |
 | 8 | 卡 30（AutoMigration）：futures_contract_spec 加 marginAutoUpdate（是否自動更新原始保證金，預設 1）、marginDate（期交所公告日期，ISO，可為 null＝手動） |
 | 9 | 卡 31（AutoMigration）：futures_contract_spec 加 feePerLot（每口手續費，預設 0）、taxRatePpm（期交稅率，百萬分之幾，預設 20 = 十萬分之二）；既有契約自動帶入預設值 |
-| 10 | 只改資料（手寫 `HedgeMigration9To10`，雜項 13）：hedge_symbol_config 台股代號去後綴（同帳戶兩種寫法都有時保留純代號那筆）；hedge_rules 的 sellSymbol、defaultBuySymbol 與 futures_contract_spec 的 proxySymbol 一併轉換。schema 不變 |
+| 10 | 只改資料（手寫 `HedgeMigration9To10`，雜項 13）：hedge_symbol_config 台股代號去後綴（同帳戶兩種寫法都有時保留純代號那筆）；hedge_rules 的 sellSymbol、defaultBuySymbol 與 futures_contract_spec 的 proxySymbol 一併轉換。schema 不變。雜項 19 修正：① 子查詢外層欄位沒寫表名，原本會把「有任何純代號的帳戶」裡所有帶後綴設定刪掉，已改寫表名；② 同帳戶 `.TW` 與 `.TWO` 都有、沒有純代號時兩筆都不轉，由避險週檢視頁詢問保留哪一筆 |
 | 11 | 卡 41（AutoMigration）：新增波段帳戶季結算的五張表（Entity 在 `core/data/swing`）：swing_config（設定，固定一列 id = 1，swingAccountId 可為 null，profitShareBp 預設 5000、cashCapBp 預設 8000）、swing_allocation_bucket（提領分配項目，id 自動產生）、swing_settlement（每季結算凍結值，主鍵 (year, quarter)，含當時的兩個比例；0050 價格 ×100 可為 null）、swing_settlement_allocation（每季分配明細，主鍵 (year, quarter, sortOrder)）、swing_withdrawal_mark（核心出金標記成分紅提領，主鍵 transactionId，索引 (year, quarter)）。不建外鍵 |
 
 - 表與表之間不建外鍵（用代碼對應）：刪除契約設定前由 `DeleteFuturesContractSpecUseCase` 檢查有沒有部位在用。

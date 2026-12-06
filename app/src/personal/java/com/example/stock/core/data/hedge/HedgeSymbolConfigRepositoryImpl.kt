@@ -25,6 +25,10 @@ class HedgeSymbolConfigRepositoryImpl @Inject constructor(
     override suspend fun deleteConfig(accountId: Long, symbol: String) {
         dao.delete(accountId, symbol)
     }
+
+    override suspend fun replaceConfigs(removeSymbols: List<String>, config: HedgeSymbolConfig) {
+        dao.replace(config.accountId, removeSymbols, config.toEntity())
+    }
 }
 
 private fun HedgeSymbolConfigEntity.toDomain() = HedgeSymbolConfig(

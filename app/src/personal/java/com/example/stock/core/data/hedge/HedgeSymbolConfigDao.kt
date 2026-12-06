@@ -2,6 +2,7 @@ package com.example.stock.core.data.hedge
 
 import androidx.room.Dao
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
@@ -24,4 +25,14 @@ interface HedgeSymbolConfigDao {
 
     @Query("DELETE FROM hedge_symbol_config WHERE accountId = :accountId AND symbol = :symbol")
     suspend fun delete(accountId: Long, symbol: String)
+
+    @Query("DELETE FROM hedge_symbol_config WHERE accountId = :accountId AND symbol IN (:symbols)")
+    suspend fun deleteSymbols(accountId: Long, symbols: List<String>)
+
+    /** 刪掉同帳戶的 removeSymbols 再寫入 config，同一個交易完成（雜項 19：代號衝突選好保留哪一筆後） */
+    @Transaction
+    suspend fun replace(accountId: Long, removeSymbols: List<String>, config: HedgeSymbolConfigEntity) {
+        deleteSymbols(accountId, removeSymbols)
+        upsert(config)
+    }
 }

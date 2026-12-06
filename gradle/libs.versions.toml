@@ -50,6 +50,7 @@ espressoCore = "3.7.0"
 mockk = "1.13.12"
 coroutinesTest = "1.8.1"
 orgJson = "20231013"
+sqliteJdbc = "3.41.2.2"
 junitVersion = "4.12"
 
 [libraries]
@@ -109,6 +110,7 @@ androidx-compose-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-
 mockk = { group = "io.mockk", name = "mockk", version.ref = "mockk" }
 kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "coroutinesTest" }
 org-json = { group = "org.json", name = "json", version.ref = "orgJson" }
+sqlite-jdbc = { group = "org.xerial", name = "sqlite-jdbc", version.ref = "sqliteJdbc" }
 junit-junit = { group = "junit", name = "junit", version.ref = "junitVersion" }
 
 [plugins]

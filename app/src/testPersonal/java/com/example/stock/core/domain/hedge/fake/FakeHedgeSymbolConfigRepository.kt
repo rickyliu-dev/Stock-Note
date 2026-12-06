@@ -22,4 +22,9 @@ class FakeHedgeSymbolConfigRepository : HedgeSymbolConfigRepository {
     override suspend fun deleteConfig(accountId: Long, symbol: String) {
         configs.value = configs.value.filterNot { it.accountId == accountId && it.symbol == symbol }
     }
+
+    override suspend fun replaceConfigs(removeSymbols: List<String>, config: HedgeSymbolConfig) {
+        configs.value = configs.value.filterNot { it.accountId == config.accountId && it.symbol in removeSymbols }
+        upsertConfig(config)
+    }
 }

@@ -23,6 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -121,7 +122,11 @@ fun HedgeOverviewScreen(
                     }
                 }
             )
-            RatioSection(overview = overview)
+            RatioSection(
+                overview = overview,
+                symbolConflictCount = uiState.symbolConflicts.size,
+                onAskConflicts = viewModel::askConflictsAgain
+            )
             overview.reservePool?.let { pool ->
                 ReservePoolSection(pool = pool, rules = overview.rules, onOpenCashAccounts = { onNavigate(HedgeRoutes.CASH_ACCOUNTS) })
             }
@@ -178,6 +183,19 @@ fun HedgeOverviewScreen(
                 viewModel.addMargin(date, equityText, marginText, note) { error ->
                     onResult(error)
                     if (error == null) showMarginDialog = false
+                }
+            }
+        )
+    }
+
+    // 雜項 19：同一檔有多筆帶後綴的舊設定時，問要保留哪一筆（一次問一筆）
+    uiState.conflictToAsk?.let { conflict ->
+        SymbolConflictDialog(
+            conflict = conflict,
+            onLater = { viewModel.postponeConflict(conflict) },
+            onKeep = { keep ->
+                viewModel.resolveConflict(conflict, keep) {
+                    scope.launch { snackbarHostState.showSnackbar("已保留 ${keep.symbol} 的設定，存成 ${conflict.code}") }
                 }
             }
         )
@@ -322,10 +340,15 @@ private fun QuoteSection(uiState: HedgeOverviewUiState, onRefresh: () -> Unit) {
 
 /** 3. 避險比例：避險基礎、淨空單名目、比例、區間狀態，以及（到檢查點時）建議口數 */
 @Composable
-private fun RatioSection(overview: HedgeOverview) {
+private fun RatioSection(overview: HedgeOverview, symbolConflictCount: Int, onAskConflicts: () -> Unit) {
     val rules = overview.rules
     val ratio = overview.ratio
     HedgeSectionCard(title = "避險比例") {
+        if (symbolConflictCount > 0) {
+            // 雜項 19：還原舊備份留下的 .TW／.TWO 兩筆設定，選好之前那檔不計入避險基礎
+            HedgeHint("有 $symbolConflictCount 檔舊的避險設定待確認，確認前不計入避險基礎，比例可能偏高。", isError = true)
+            TextButton(onClick = onAskConflicts) { Text("現在確認") }
+        }
         HedgeLabelValue("避險基礎", HedgeFormat.money(overview.baseValue))
         HedgeLabelValue(
             "淨空單名目",

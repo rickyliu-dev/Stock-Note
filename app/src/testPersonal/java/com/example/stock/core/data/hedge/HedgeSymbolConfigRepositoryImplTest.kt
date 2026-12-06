@@ -79,4 +79,20 @@ class HedgeSymbolConfigRepositoryImplTest {
 
         coVerify(exactly = 1) { dao.delete(2L, "0050") }
     }
+
+    @Test
+    fun `取代設定時刪除與寫入交給 DAO 的同一個交易`() = runTest {
+        repo.replaceConfigs(
+            removeSymbols = listOf("1234.TW", "1234.TWO"),
+            config = HedgeSymbolConfig(accountId = 1L, symbol = "1234", includeInExposure = true, weightTimes100 = 50L)
+        )
+
+        coVerify(exactly = 1) {
+            dao.replace(
+                1L,
+                listOf("1234.TW", "1234.TWO"),
+                HedgeSymbolConfigEntity(accountId = 1L, symbol = "1234", includeInExposure = true, weightTimes100 = 50L)
+            )
+        }
+    }
 }

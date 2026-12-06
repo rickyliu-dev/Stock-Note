@@ -208,6 +208,7 @@ dependencies {
     testImplementation(libs.mockk)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.org.json)
+    testImplementation(libs.sqlite.jdbc) // 遷移 SQL 測試（雜項 19），只在 JVM 單元測試用、不打包進 App
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)

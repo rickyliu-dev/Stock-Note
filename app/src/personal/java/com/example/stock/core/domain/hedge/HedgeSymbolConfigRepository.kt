@@ -16,4 +16,7 @@ interface HedgeSymbolConfigRepository {
 
     /** 刪除某帳戶某代號的設定；不存在時不做任何事 */
     suspend fun deleteConfig(accountId: Long, symbol: String)
+
+    /** 刪除 config 同帳戶的 removeSymbols，再寫入 config；兩件事一起成功或一起失敗（雜項 19） */
+    suspend fun replaceConfigs(removeSymbols: List<String>, config: HedgeSymbolConfig)
 }

@@ -34,3 +34,6 @@ CLAUDE.local.md
 
 # Claude Code 個人用 skill（依賴已忽略的任務卡）
 /.claude/skills/next-task/
+
+# 測試用的真實備份檔（含個人財務資料，不進版控）
+/test/
