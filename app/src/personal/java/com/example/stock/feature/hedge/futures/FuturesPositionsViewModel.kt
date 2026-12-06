@@ -6,6 +6,7 @@ import com.example.stock.core.domain.hedge.model.FuturesPosition
 import com.example.stock.core.domain.hedge.repository.FuturesContractSpecRepository
 import com.example.stock.core.domain.hedge.repository.FuturesManualPriceRepository
 import com.example.stock.core.domain.hedge.repository.FuturesPositionRepository
+import com.example.stock.core.domain.hedge.repository.FuturesQuoteRepository
 import com.example.stock.core.domain.hedge.repository.HedgeClock
 import com.example.stock.core.domain.hedge.usecase.AddFuturesPositionUseCase
 import com.example.stock.core.domain.hedge.usecase.CloseFuturesPositionUseCase
@@ -28,6 +29,7 @@ class FuturesPositionsViewModel @Inject constructor(
     observeFuturesPositions: ObserveFuturesPositionsUseCase,
     specRepository: FuturesContractSpecRepository,
     manualPriceRepository: FuturesManualPriceRepository,
+    futuresQuoteRepository: FuturesQuoteRepository,
     private val positionRepository: FuturesPositionRepository,
     private val addFuturesPosition: AddFuturesPositionUseCase,
     private val updateFuturesPosition: UpdateFuturesPositionUseCase,
@@ -39,8 +41,9 @@ class FuturesPositionsViewModel @Inject constructor(
     val uiState: StateFlow<FuturesPositionsUiState> = combine(
         observeFuturesPositions(),
         specRepository.observeAll(),
-        manualPriceRepository.observeAll()
-    ) { valuations, specs, manualPrices ->
+        manualPriceRepository.observeAll(),
+        futuresQuoteRepository.observeAll()
+    ) { valuations, specs, manualPrices, quotes ->
         FuturesPositionsUiState(
             isLoading = false,
             open = valuations.filter { it.position.isOpen },
@@ -48,6 +51,7 @@ class FuturesPositionsViewModel @Inject constructor(
             closed = valuations.filter { !it.position.isOpen }.sortedByDescending { it.position.closeDate },
             specs = specs,
             manualPrices = manualPrices,
+            quotes = quotes,
             today = clock.today()
         )
     }.stateIn(

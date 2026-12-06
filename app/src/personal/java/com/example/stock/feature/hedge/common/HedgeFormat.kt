@@ -25,6 +25,10 @@ object HedgeFormat {
     fun price(priceTimes100: Long): String =
         DecimalFormat("#,##0.00", symbols).format(BigDecimal(priceTimes100).movePointLeft(2))
 
+    /** ×100 的價格給輸入欄位當預設文字（沒有千分位、不補 0）：960500 → 9605、9605 → 96.05 */
+    fun priceInput(priceTimes100: Long): String =
+        BigDecimal(priceTimes100).movePointLeft(2).stripTrailingZeros().toPlainString()
+
     /** 現貨價格：最多兩位小數 */
     fun spotPrice(price: BigDecimal): String =
         DecimalFormat("#,##0.##", symbols).format(price.setScale(2, RoundingMode.HALF_UP))

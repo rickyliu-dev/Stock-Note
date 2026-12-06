@@ -499,4 +499,32 @@ class ObserveHedgeOverviewUseCaseTest {
         assertEquals(listOf(ContractLots("SRF", 3L, 307_500L)), result.unmatchedLongs)
         assertFalse(result.hasMultipleContracts)
     }
+
+    // ---------- 雜項 21：已過結算日仍未平倉 ----------
+
+    @Test
+    fun `已過結算日仍未平倉的部位列出 但照樣計入名目`() = runTest {
+        env.clock.today = LocalDate(2026, 11, 19) // 202611 的預估結算日是 11/18
+        env.setBaseValue(1_070_000L)
+        env.addOpenPosition(lots = 1L, contractMonth = "202611")
+        env.setManualPrice(10_250L, contractMonth = "202611")
+        env.addOpenPosition(lots = 2L, contractMonth = "202612")
+        env.setManualPrice(10_250L)
+
+        val result = overview()
+
+        assertEquals(listOf("202611"), result.expiredOpenPositions.map { it.contractMonth })
+        assertEquals(307_500L, result.notional.net) // 不排除，只提示
+        assertEquals(3L, result.netShortLots)
+    }
+
+    @Test
+    fun `結算日當天不列為過期`() = runTest {
+        env.clock.today = LocalDate(2026, 11, 18)
+        env.setBaseValue(1_070_000L)
+        env.addOpenPosition(lots = 1L, contractMonth = "202611")
+        env.setManualPrice(10_250L, contractMonth = "202611")
+
+        assertTrue(overview().expiredOpenPositions.isEmpty())
+    }
 }

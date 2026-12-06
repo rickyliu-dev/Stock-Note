@@ -2,6 +2,7 @@ package com.example.stock.core.domain.hedge.usecase
 
 import com.example.stock.core.domain.hedge.HedgeSymbolConfigRepository
 import com.example.stock.core.domain.hedge.calc.CheckpointEvaluator
+import com.example.stock.core.domain.hedge.calc.ExpiredPositionDetector
 import com.example.stock.core.domain.hedge.calc.FuturesValuationCalculator
 import com.example.stock.core.domain.hedge.calc.HedgeBaseCalculator
 import com.example.stock.core.domain.hedge.calc.HedgeCashAccountCalculator
@@ -191,6 +192,8 @@ class ObserveHedgeOverviewUseCase @Inject constructor(
             ratio = ratio,
             openValuations = futures.openValuations,
             uncomputablePositions = uncomputable,
+            // 雜項 21：已過結算日仍未平倉的只提示，不排除計算
+            expiredOpenPositions = ExpiredPositionDetector.expired(futures.openValuations.map { it.position }, today),
             hasPositionWithoutPrice = computable.any { it.price?.source == FuturesPriceSource.OPEN_PRICE },
             hasMultipleContracts = hasMultipleContracts,
             latestMargin = latestMargin,

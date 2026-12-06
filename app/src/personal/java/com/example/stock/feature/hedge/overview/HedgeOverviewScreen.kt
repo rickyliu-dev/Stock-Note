@@ -113,12 +113,15 @@ fun HedgeOverviewScreen(
                         }
                         val clearedText = if (futures.clearedManual.isEmpty()) "" else
                             "。${futures.clearedManual.joinToString("、")} 的手動現價較舊，已改用期交所價格"
+                        // 雜項 21：已過結算日的月份沒有抓，不算抓不到
+                        val expiredText = if (futures.expired.isEmpty()) "" else
+                            "。${futures.expired.joinToString("、")} 已過結算日（預估），不更新價格"
                         // 卡 30：原始保證金有變才提示
                         val marginText = if (margins.changes.isEmpty()) "" else "。" + margins.changes.joinToString("、") {
                             "${it.contractCode} 原始保證金 ${HedgeFormat.money(it.before)} → ${HedgeFormat.money(it.after)}" +
                                 "（期交所 ${it.date.monthNumber}/${it.date.dayOfMonth} 公告）"
                         }
-                        scope.launch { snackbarHostState.showSnackbar("已更新$spotText$futuresText$clearedText$marginText") }
+                        scope.launch { snackbarHostState.showSnackbar("已更新$spotText$futuresText$clearedText$expiredText$marginText") }
                     }
                 }
             )
@@ -348,6 +351,17 @@ private fun RatioSection(overview: HedgeOverview, symbolConflictCount: Int, onAs
             // 雜項 19：還原舊備份留下的 .TW／.TWO 兩筆設定，選好之前那檔不計入避險基礎
             HedgeHint("有 $symbolConflictCount 檔舊的避險設定待確認，確認前不計入避險基礎，比例可能偏高。", isError = true)
             TextButton(onClick = onAskConflicts) { Text("現在確認") }
+        }
+        if (overview.expiredOpenPositions.isNotEmpty()) {
+            // 雜項 21：只提示，名目與比例照樣計入
+            HedgeHint(
+                "有 ${overview.expiredOpenPositions.size} 筆部位已過結算日（預估）仍未平倉：" +
+                    overview.expiredOpenPositions.joinToString("、") {
+                        "${it.contractCode} ${HedgeFormat.contractMonth(it.contractMonth)}"
+                    } +
+                    "。比例仍計入這些部位，請到「期貨部位」記錄平倉。",
+                isError = true
+            )
         }
         HedgeLabelValue("避險基礎", HedgeFormat.money(overview.baseValue))
         HedgeLabelValue(

@@ -12,6 +12,7 @@ import kotlinx.datetime.LocalDate
  *        只有一種契約的空單時就是參考契約的口數。別的契約的多單不減，列在 unmatchedLongs
  * @param unmatchedLongs 沒有同契約空單可以抵銷的多單（例如空小台、多 SRF 鎖利），依契約列出；名目已算進 notional
  * @param openValuations 未平倉部位與估值
+ * @param expiredOpenPositions 已過預估結算日仍未平倉的部位（雜項 21）；只提示，名目與比例照樣計入
  * @param uncomputablePositions 契約設定找不到的未平倉部位：不計入名目，畫面要標示「有部位無法計算」
  * @param hasPositionWithoutPrice 有部位用進場價代替現價（畫面加註「部分部位無現價」）
  * @param hasMultipleContracts 未平倉的空單有多種契約並存（此時不給建議口數）；多單不算
@@ -36,6 +37,7 @@ data class HedgeOverview(
     val ratio: HedgeRatio,
     val openValuations: List<FuturesPositionValuation>,
     val uncomputablePositions: List<FuturesPosition>,
+    val expiredOpenPositions: List<FuturesPosition> = emptyList(),
     val hasPositionWithoutPrice: Boolean,
     val hasMultipleContracts: Boolean,
     val latestMargin: MarginRecord?,

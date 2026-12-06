@@ -1,5 +1,6 @@
 package com.example.stock.core.domain.hedge.usecase
 
+import com.example.stock.core.domain.hedge.calc.ExpiredPositionDetector
 import com.example.stock.core.domain.hedge.calc.ManualPriceExpiry
 import com.example.stock.core.domain.hedge.calc.TaifexDailyReportParser
 import com.example.stock.core.domain.hedge.repository.FuturesManualPriceRepository
@@ -16,7 +17,8 @@ import kotlinx.coroutines.flow.first
 import kotlin.time.Duration.Companion.hours
 
 /**
- * 從期交所日行情更新期貨價格（卡 3-6）。只抓有未平倉部位的「契約＋月份」，不抓選擇權。
+ * 從期交所日行情更新期貨價格（卡 3-6）。只抓有未平倉部位的「契約＋月份」，不抓選擇權；
+ * 已過預估結算日的月份不抓，另外列在 expired（雜項 21）。
  * 和「更新所有帳戶的報價」一起執行，不自動、不背景排程。抓不到的不覆蓋舊價格。
  * 每個要抓的契約月份在 1 小時內都已經抓過時不送請求（2026-11-21 決定，避免頻繁存取期交所）。
  */
@@ -30,12 +32,16 @@ class RefreshFuturesQuotesUseCase @Inject constructor(
 ) {
 
     suspend operator fun invoke(): FuturesQuoteRefreshResult {
-        val targets = positionRepository.observeAll().first()
+        val openTargets = positionRepository.observeAll().first()
             .filter { it.isOpen }
             .map { it.contractCode to it.contractMonth }
             .distinct()
             .sortedWith(compareBy({ it.first }, { it.second }))
-        if (targets.isEmpty()) return FuturesQuoteRefreshResult(emptyList(), emptyList())
+        // 雜項 21：已過預估結算日的月份，期交所日行情已經沒有，不送請求、不列為抓不到
+        val today = clock.today()
+        val (expiredTargets, targets) = openTargets.partition { ExpiredPositionDetector.isExpiredMonth(it.second, today) }
+        val expired = expiredTargets.map { label(it) }
+        if (targets.isEmpty()) return FuturesQuoteRefreshResult(emptyList(), emptyList(), expired = expired)
 
         val now = clock.now()
         val fetchedAtByKey = quoteRepository.observeAll().first()
@@ -44,7 +50,7 @@ class RefreshFuturesQuotesUseCase @Inject constructor(
             val fetchedAt = fetchedAtByKey[target] ?: return@all false
             now - fetchedAt < MIN_INTERVAL
         }
-        if (allFresh) return FuturesQuoteRefreshResult(emptyList(), emptyList(), skippedAsFresh = true)
+        if (allFresh) return FuturesQuoteRefreshResult(emptyList(), emptyList(), skippedAsFresh = true, expired = expired)
 
         val quoteCodeByContract = specRepository.observeAll().first()
             .associate { it.code to it.quoteCode?.takeIf { code -> code.isNotBlank() } }
@@ -57,7 +63,8 @@ class RefreshFuturesQuotesUseCase @Inject constructor(
             return FuturesQuoteRefreshResult(
                 updated = emptyList(),
                 failed = targets.map { label(it) },
-                error = "抓不到期交所資料：${e.message ?: e.javaClass.simpleName}"
+                error = "抓不到期交所資料：${e.message ?: e.javaClass.simpleName}",
+                expired = expired
             )
         }
         val reportByKey = report.associateBy { it.quoteCode to it.contractMonth }
@@ -85,7 +92,8 @@ class RefreshFuturesQuotesUseCase @Inject constructor(
         return FuturesQuoteRefreshResult(
             updated = found.map { "${it.contractCode} ${it.contractMonth}" },
             failed = failed,
-            clearedManual = clearSupersededManualPrices(found)
+            clearedManual = clearSupersededManualPrices(found),
+            expired = expired
         )
     }
 

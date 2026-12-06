@@ -19,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.example.stock.core.domain.hedge.model.ClosePrefill
 import com.example.stock.core.domain.hedge.model.FuturesContractSpec
 import com.example.stock.core.domain.hedge.model.FuturesPosition
 import com.example.stock.core.domain.hedge.model.FuturesSide
@@ -176,7 +177,7 @@ internal fun FuturesPositionDialog(
 @Composable
 internal fun ClosePositionDialog(
     position: FuturesPosition,
-    today: LocalDate,
+    prefill: ClosePrefill,
     spec: FuturesContractSpec?,
     onDismiss: () -> Unit,
     onConfirm: (
@@ -189,12 +190,13 @@ internal fun ClosePositionDialog(
     ) -> Unit
 ) {
     var lotsText by remember { mutableStateOf(position.lots.toString()) }
-    // 預設今天；但不可以早於進場日
-    var date by remember { mutableStateOf(if (today < position.openDate) position.openDate else today) }
-    var priceText by remember { mutableStateOf("") }
+    // 預設今天；已過結算日的部位預帶結算日與最後抓到的期交所價格（雜項 21）。都可以直接改
+    var date by remember { mutableStateOf(prefill.date) }
+    var priceText by remember { mutableStateOf(prefill.priceTimes100?.let { HedgeFormat.priceInput(it) } ?: "") }
     // 卡 31：依契約設定、平倉口數與出場價自動帶入，使用者改過的欄位不再覆蓋
-    var fee by remember { mutableStateOf(FeeTaxField().suggest(FeeTaxSuggestion.of(spec, position.lots.toString(), "").fee)) }
-    var tax by remember { mutableStateOf(FeeTaxField()) }
+    val initialSuggestion = FeeTaxSuggestion.of(spec, position.lots.toString(), priceText)
+    var fee by remember { mutableStateOf(FeeTaxField().suggest(initialSuggestion.fee)) }
+    var tax by remember { mutableStateOf(FeeTaxField().suggest(initialSuggestion.tax)) }
     var error by remember { mutableStateOf<String?>(null) }
 
     fun refreshSuggestion(newLots: String, newPrice: String) {
@@ -212,6 +214,15 @@ internal fun ClosePositionDialog(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 HedgeHint("未平倉 ${position.lots} 口。只平一部分時，這筆會拆成「已平倉」與「剩下」兩列，進場手續費稅依口數比例分攤。")
+                if (prefill.isExpired) {
+                    HedgeHint(
+                        if (prefill.priceTimes100 != null) {
+                            "已過結算日：出場日帶預估結算日、出場價帶這個月份最後一次抓到的期交所價格，請對照對帳單修改。"
+                        } else {
+                            "已過結算日：出場日帶預估結算日；這個月份沒有抓過期交所價格，請自己填出場價。"
+                        }
+                    )
+                }
                 HedgeNumberField(
                     value = lotsText,
                     onValueChange = { lotsText = it; error = null; refreshSuggestion(it, priceText) },

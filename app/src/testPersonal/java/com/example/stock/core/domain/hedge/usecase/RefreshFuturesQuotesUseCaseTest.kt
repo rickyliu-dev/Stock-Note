@@ -230,4 +230,46 @@ class RefreshFuturesQuotesUseCaseTest {
         assertEquals(2, fetcher.calls)
         assertEquals(listOf("SRF 202612", "SRF 202701"), result.updated)
     }
+
+    // ---------- 雜項 21：已過結算日的月份 ----------
+
+    @Test
+    fun `已過結算日的月份不送請求 也不列為抓不到`() = runTest {
+        useDefaultQuoteCodes()
+        env.clock.today = LocalDate(2026, 11, 19) // 202611 的預估結算日是 11/18
+        env.addOpenPosition(lots = 1L, contractCode = "SRF", contractMonth = "202611")
+        env.addOpenPosition(lots = 3L, contractCode = "SRF", contractMonth = "202612")
+
+        val result = refresh()
+
+        assertEquals(listOf("SRF 202612"), result.updated)
+        assertTrue(result.failed.isEmpty())
+        assertEquals(listOf("SRF 202611"), result.expired)
+        assertTrue(env.futuresQuotes.quotes.value.none { it.contractMonth == "202611" })
+    }
+
+    @Test
+    fun `全部都過結算日時不送請求`() = runTest {
+        useDefaultQuoteCodes()
+        env.clock.today = LocalDate(2026, 11, 19)
+        env.addOpenPosition(lots = 1L, contractCode = "SRF", contractMonth = "202611")
+
+        val result = refresh()
+
+        assertEquals(0, fetcher.calls)
+        assertTrue(result.updated.isEmpty() && result.failed.isEmpty())
+        assertEquals(listOf("SRF 202611"), result.expired)
+    }
+
+    @Test
+    fun `結算日當天照常抓`() = runTest {
+        useDefaultQuoteCodes()
+        env.clock.today = LocalDate(2026, 11, 18)
+        env.addOpenPosition(lots = 1L, contractCode = "SRF", contractMonth = "202611")
+
+        val result = refresh()
+
+        assertEquals(1, fetcher.calls)
+        assertTrue(result.expired.isEmpty())
+    }
 }

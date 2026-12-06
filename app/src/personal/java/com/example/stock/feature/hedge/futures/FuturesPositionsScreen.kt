@@ -44,6 +44,8 @@ import com.example.stock.core.ui.theme.ProfitColor
 import com.example.stock.feature.hedge.common.HedgeConfirmDialog
 import com.example.stock.feature.hedge.common.HedgeFormat
 import com.example.stock.feature.hedge.common.HedgeHint
+import com.example.stock.core.domain.hedge.calc.ExpiredPositionDetector
+import com.example.stock.core.domain.hedge.calc.SettlementDateCalculator
 import com.example.stock.feature.hedge.common.HedgeLabelValue
 import com.example.stock.feature.hedge.common.HedgeScaffold
 import kotlinx.datetime.LocalDate
@@ -138,7 +140,13 @@ fun FuturesPositionsScreen(
     positionToClose?.let { position ->
         ClosePositionDialog(
             position = position,
-            today = uiState.today,
+            prefill = ExpiredPositionDetector.closePrefill(
+                position = position,
+                today = uiState.today,
+                quote = uiState.quotes.firstOrNull {
+                    it.contractCode == position.contractCode && it.contractMonth == position.contractMonth
+                }
+            ),
             onDismiss = { positionToClose = null },
             spec = uiState.specs.firstOrNull { it.code == position.contractCode },
             onConfirm = { lotsText, date, priceText, feeText, taxText, onResult ->
@@ -231,7 +239,7 @@ private fun OpenPositionList(
             }
         }
         items(uiState.open, key = { it.position.id }) { valuation ->
-            PositionCard(valuation = valuation) {
+            PositionCard(valuation = valuation, today = uiState.today) {
                 TextButton(onClick = { onClose(valuation.position) }) { Text("平倉") }
                 TextButton(onClick = { onEdit(valuation.position) }) { Text("編輯") }
                 TextButton(onClick = { onDelete(valuation.position) }) {
@@ -272,6 +280,7 @@ private fun ClosedPositionList(
 @Composable
 private fun PositionCard(
     valuation: FuturesPositionValuation,
+    today: LocalDate? = null,
     actions: @Composable () -> Unit
 ) {
     val position = valuation.position
@@ -287,6 +296,13 @@ private fun PositionCard(
                 fontWeight = FontWeight.Bold
             )
             HedgeLabelValue("進場", "${position.openDate}　${HedgeFormat.price(position.openPriceTimes100)}")
+            // 雜項 21：已過預估結算日仍未平倉（只提示，名目與比例照樣計入）
+            if (today != null && ExpiredPositionDetector.isExpired(position, today)) {
+                HedgeHint(
+                    "已過結算日（預估 ${SettlementDateCalculator.settlementDate(position.contractMonth)}）仍未平倉，請按「平倉」記錄。",
+                    isError = true
+                )
+            }
 
             if (valuation.isUncomputable) {
                 // 契約設定被刪掉了：不能用猜的乘數算，直接提示
