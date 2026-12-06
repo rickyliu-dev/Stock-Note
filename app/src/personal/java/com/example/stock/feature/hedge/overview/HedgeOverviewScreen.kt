@@ -358,7 +358,11 @@ private fun RatioSection(overview: HedgeOverview, symbolConflictCount: Int, onAs
                 HedgeFormat.money(overview.notional.net)
             }
         )
-        HedgeLabelValue("淨空單口數", "${overview.netShortLots} 口")
+        HedgeLabelValue("淨空單口數", HedgeLotsText.netShortLots(overview))
+        // 雜項 20：別的契約的多單不減口數，另外列出；名目已算進上面的淨空單名目
+        overview.unmatchedLongs.forEach { long ->
+            HedgeLabelValue("另有多單", HedgeLotsText.unmatchedLong(long))
+        }
         HedgeLabelValue(
             label = "比例",
             value = ratio.ratio?.let { HedgeFormat.percent(it) } ?: "—",
@@ -404,13 +408,8 @@ private fun AdviceText(overview: HedgeOverview) {
         status == HedgeBandStatus.IN_BAND -> Text("區間內，不用調整。", fontWeight = FontWeight.Bold)
 
         target != null -> {
-            val diffText = when {
-                target.lotsDiff > 0 -> "加空 ${target.lotsDiff} 口"
-                target.lotsDiff < 0 -> "減空 ${-target.lotsDiff} 口"
-                else -> "口數不變"
-            }
             Text(
-                text = "建議口數 ${target.targetLots} 口（$diffText），調整後 ${HedgeFormat.percent(target.ratioAfter, decimals = 2)}",
+                text = HedgeLotsText.suggestion(target, overview.referenceContractCode),
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary
             )

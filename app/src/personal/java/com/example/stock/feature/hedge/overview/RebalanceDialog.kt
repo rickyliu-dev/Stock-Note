@@ -61,7 +61,11 @@ fun RebalanceDialog(
                 HedgeLabelValue("避險基礎", HedgeFormat.money(overview.baseValue))
                 HedgeLabelValue("淨空單名目", HedgeFormat.money(overview.notional.net))
                 HedgeLabelValue("比例", overview.ratio.ratio?.let { HedgeFormat.percent(it) } ?: "—")
-                HedgeLabelValue("調整後口數（目前）", "${overview.netShortLots} 口")
+                HedgeLabelValue("調整後口數（目前）", HedgeLotsText.netShortLots(overview))
+                if (overview.unmatchedLongs.isNotEmpty()) {
+                    // 雜項 20：口數只記同契約的淨空單，別的契約的多單不算進口數
+                    HedgeHint("口數只算同一個契約；另有 ${overview.unmatchedLongs.joinToString("、") { "${it.contractCode} 多單 ${it.lots} 口" }}，不算進口數。")
+                }
 
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),

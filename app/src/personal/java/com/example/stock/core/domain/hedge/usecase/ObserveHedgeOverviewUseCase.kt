@@ -5,8 +5,10 @@ import com.example.stock.core.domain.hedge.calc.CheckpointEvaluator
 import com.example.stock.core.domain.hedge.calc.FuturesValuationCalculator
 import com.example.stock.core.domain.hedge.calc.HedgeBaseCalculator
 import com.example.stock.core.domain.hedge.calc.HedgeCashAccountCalculator
+import com.example.stock.core.domain.hedge.calc.HedgeLotsCalculator
 import com.example.stock.core.domain.hedge.calc.HedgeRatioEvaluator
 import com.example.stock.core.domain.hedge.calc.MaintenanceEvaluator
+import com.example.stock.core.domain.hedge.calc.ReferenceLotSelector
 import com.example.stock.core.domain.hedge.calc.ReservePoolCalculator
 import com.example.stock.core.domain.hedge.calc.ShortNotionalCalculator
 import com.example.stock.core.domain.hedge.calc.TargetLotsCalculator
@@ -22,6 +24,7 @@ import com.example.stock.core.domain.hedge.model.HedgeOverview
 import com.example.stock.core.domain.hedge.model.HedgeRules
 import com.example.stock.core.domain.hedge.model.MarginRecord
 import com.example.stock.core.domain.hedge.model.RebalanceRecord
+import com.example.stock.core.domain.hedge.model.ReferenceLot
 import com.example.stock.core.domain.hedge.model.SpotHolding
 import com.example.stock.core.domain.hedge.model.TargetLots
 import com.example.stock.core.domain.hedge.repository.FuturesContractSpecRepository
@@ -123,12 +126,11 @@ class ObserveHedgeOverviewUseCase @Inject constructor(
         }
         val notional = ShortNotionalCalculator.calculate(exposures)
 
-        val shortLots = computable.filter { it.position.side == FuturesSide.SHORT }.sumOf { it.position.lots }
-        val longLots = computable.filter { it.position.side == FuturesSide.LONG }.sumOf { it.position.lots }
-        val netShortLots = maxOf(0L, shortLots - longLots)
+        // 雜項 20：口數只在同一個契約內相減；別的契約的多單另外列出，名目照樣算進淨額
+        val netShortLots = HedgeLotsCalculator.netShortLots(computable)
 
         val ratio = HedgeRatioEvaluator.evaluate(notional.net, baseValue, rules)
-        // 架構 6.4：只看空單。鎖利用的多單即使是別的契約，也不影響建議口數
+        // 架構 6.4：只看空單有幾種契約。別的契約的鎖利多單不算「多種契約」，它的名目由其他淨名目計入建議口數（雜項 20）
         val hasMultipleContracts = computable
             .filter { it.position.side == FuturesSide.SHORT }
             .map { it.position.contractCode }
@@ -147,10 +149,19 @@ class ObserveHedgeOverviewUseCase @Inject constructor(
         val maintenance = latestMargin?.let {
             MaintenanceEvaluator.evaluate(it.equity, it.originalMarginTotal, rules)
         }
-        val reference = if (hasMultipleContracts) null else referenceLot(computable, futures, rules)
+        val reference = if (hasMultipleContracts) {
+            null
+        } else {
+            ReferenceLotSelector.select(computable, futures.specs, futures.quotePrices, rules)
+        }
+        // 其他淨名目：參考契約那幾口以外的部位（例如別的契約的鎖利多單）貢獻的名目
+        val otherNetNotional = reference?.let {
+            HedgeLotsCalculator.otherNetNotional(notional.grossShort, notional.grossLong, netShortLots, it.notionalPerLot)
+        }
         val targetLots = targetLots(
             baseValue = baseValue,
             netShortLots = netShortLots,
+            otherNetNotional = otherNetNotional ?: BigDecimal.ZERO,
             status = ratio.status,
             reached = checkpoint.status is CheckpointStatus.Reached,
             reference = reference,
@@ -176,6 +187,7 @@ class ObserveHedgeOverviewUseCase @Inject constructor(
             baseValue = baseValue,
             notional = notional,
             netShortLots = netShortLots,
+            unmatchedLongs = HedgeLotsCalculator.unmatchedLongs(computable),
             ratio = ratio,
             openValuations = futures.openValuations,
             uncomputablePositions = uncomputable,
@@ -188,7 +200,9 @@ class ObserveHedgeOverviewUseCase @Inject constructor(
             checkpoint = checkpoint,
             targetLots = targetLots,
             reservePool = reservePool,
-            notionalPerLot = reference?.notionalPerLot
+            notionalPerLot = reference?.notionalPerLot,
+            referenceContractCode = reference?.spec?.code,
+            otherNetNotional = otherNetNotional
         )
     }
 
@@ -211,6 +225,7 @@ class ObserveHedgeOverviewUseCase @Inject constructor(
     private fun targetLots(
         baseValue: Long,
         netShortLots: Long,
+        otherNetNotional: BigDecimal,
         status: HedgeBandStatus,
         reached: Boolean,
         reference: ReferenceLot?,
@@ -220,44 +235,8 @@ class ObserveHedgeOverviewUseCase @Inject constructor(
             status == HedgeBandStatus.ABOVE ||
             status == HedgeBandStatus.NO_SHORT
         if (!reached || !outOfBand || reference == null) return null
-        return TargetLotsCalculator.calculate(baseValue, reference.notionalPerLot, netShortLots, rules.targetBp)
+        return TargetLotsCalculator.calculate(baseValue, reference.notionalPerLot, netShortLots, rules.targetBp, otherNetNotional)
     }
-
-    /**
-     * 每口名目 = 現價 × 契約乘數。
-     * 有空單：用月份最遠的那筆空單的現價（之後要加減的通常是它）。
-     * 完全沒有部位：用 defaultContractCode 的契約，現價只能靠 proxy 現貨報價，沒有就不給建議。
-     * 同時回傳契約設定，資金試算要用它的每口原始保證金。
-     */
-    private fun referenceLot(
-        computable: List<FuturesPositionValuation>,
-        futures: FuturesInputs,
-        rules: HedgeRules
-    ): ReferenceLot? {
-        val referenceShort = computable
-            .filter { it.position.side == FuturesSide.SHORT }
-            .maxWithOrNull(
-                compareBy<FuturesPositionValuation>({ it.position.contractMonth }, { it.position.id })
-            )
-
-        if (referenceShort != null) {
-            val spec = referenceShort.spec ?: return null
-            val price = referenceShort.price ?: return null
-            return ReferenceLot(spec, ShortNotionalCalculator.notional(price.priceTimes100, spec.multiplier, 1L))
-        }
-        if (computable.isNotEmpty()) return null // 只有多單：不給建議
-
-        val defaultSpec = futures.specs.firstOrNull { it.code == rules.defaultContractCode } ?: return null
-        val proxyPrice = defaultSpec.proxySymbol?.let { futures.quotePrices[it] } ?: return null
-        if (proxyPrice.signum() <= 0) return null
-        return ReferenceLot(defaultSpec, proxyPrice.multiply(BigDecimal(defaultSpec.multiplier)))
-    }
-
-    /** 建議口數與資金試算用的「那一口」：哪個契約、每口名目多少 */
-    private data class ReferenceLot(
-        val spec: FuturesContractSpec,
-        val notionalPerLot: BigDecimal
-    )
 
     private data class SpotInputs(
         val baseValue: Long,

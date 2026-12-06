@@ -8,7 +8,9 @@ import kotlinx.datetime.LocalDate
  *
  * @param baseValue 避險基礎（元）
  * @param notional 空單名目（空單、多單、淨額）
- * @param netShortLots 淨空單口數 = 未平倉空單口數 − 未平倉多單口數，小於 0 時當作 0
+ * @param netShortLots 淨空單口數（雜項 20）= Σ 各契約 max(0, 空單口數 − 同契約多單口數)，不分月份；
+ *        只有一種契約的空單時就是參考契約的口數。別的契約的多單不減，列在 unmatchedLongs
+ * @param unmatchedLongs 沒有同契約空單可以抵銷的多單（例如空小台、多 SRF 鎖利），依契約列出；名目已算進 notional
  * @param openValuations 未平倉部位與估值
  * @param uncomputablePositions 契約設定找不到的未平倉部位：不計入名目，畫面要標示「有部位無法計算」
  * @param hasPositionWithoutPrice 有部位用進場價代替現價（畫面加註「部分部位無現價」）
@@ -20,6 +22,9 @@ import kotlinx.datetime.LocalDate
  * @param targetLots 建議口數；只有「到檢查點、比例在區間外、只有一種契約、有現價」才有值
  * @param reservePool 備用金池（卡 29，架構 6.9）；取代輔助 A 的資金試算與手動活存
  * @param notionalPerLot 每口名目（建議口數用的那一口，架構 6.4）；多種契約並存或沒有現價時為 null
+ * @param referenceContractCode 參考契約代碼（建議口數用哪個契約加減）；notionalPerLot 為 null 時也是 null
+ * @param otherNetNotional 其他淨名目 = 淨名目（空 − 多，不截斷）− 口數 × 每口名目，可為負數；
+ *        notionalPerLot 為 null 時也是 null。再平衡紀錄反推調整前比例用
  */
 data class HedgeOverview(
     val today: LocalDate,
@@ -27,6 +32,7 @@ data class HedgeOverview(
     val baseValue: Long,
     val notional: ShortNotional,
     val netShortLots: Long,
+    val unmatchedLongs: List<ContractLots> = emptyList(),
     val ratio: HedgeRatio,
     val openValuations: List<FuturesPositionValuation>,
     val uncomputablePositions: List<FuturesPosition>,
@@ -39,5 +45,7 @@ data class HedgeOverview(
     val checkpoint: Checkpoint,
     val targetLots: TargetLots?,
     val reservePool: ReservePool? = null,
-    val notionalPerLot: BigDecimal? = null
+    val notionalPerLot: BigDecimal? = null,
+    val referenceContractCode: String? = null,
+    val otherNetNotional: BigDecimal? = null
 )

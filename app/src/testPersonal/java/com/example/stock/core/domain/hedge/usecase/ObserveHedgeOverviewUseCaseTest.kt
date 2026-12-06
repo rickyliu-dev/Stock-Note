@@ -3,6 +3,7 @@ package com.example.stock.core.domain.hedge.usecase
 import com.example.stock.core.domain.hedge.calc.HedgeDisplayRounding
 import com.example.stock.core.domain.hedge.fake.HedgeTestEnvironment
 import com.example.stock.core.domain.hedge.model.CheckpointStatus
+import com.example.stock.core.domain.hedge.model.ContractLots
 import com.example.stock.core.domain.hedge.model.FuturesPriceSource
 import com.example.stock.core.domain.hedge.model.FuturesSide
 import com.example.stock.core.domain.hedge.model.HedgeBandStatus
@@ -437,5 +438,65 @@ class ObserveHedgeOverviewUseCaseTest {
         assertFalse(result.hasMultipleContracts)
         assertEquals(HedgeBandStatus.BELOW, result.ratio.status)
         assertNotNull(result.targetLots)
+    }
+
+    // ---------- 雜項 20：鎖利多單是別的契約 ----------
+
+    @Test
+    fun `案例 A 多 1 口 TMF 名目 220000 時 口數 3 建議 SRF 5 口 調整後 27_34`() = runTest {
+        env.rebalanceRecords.add(baseline(900_000L))
+        env.setBaseValue(1_070_000L)
+        env.addOpenPosition(lots = 3L)
+        env.setManualPrice(10_250L)
+        // TMF 22,000 點 × 10 = 220,000；淨空單 307,500 − 220,000 = 87,500 → 8.18%
+        env.addOpenPosition(lots = 1L, side = FuturesSide.LONG, contractCode = "TMF", openPriceTimes100 = 2_200_000L)
+        env.setManualPrice(2_200_000L, contractCode = "TMF")
+
+        val result = overview()
+
+        assertEquals(87_500L, result.notional.net)
+        assertEquals(3L, result.netShortLots)
+        assertEquals(listOf(ContractLots("TMF", 1L, 220_000L)), result.unmatchedLongs)
+        assertEquals("SRF", result.referenceContractCode)
+        val target = result.targetLots!!
+        assertEquals(5L, target.targetLots)
+        assertEquals(2L, target.lotsDiff)
+        assertEquals(2_734L, HedgeDisplayRounding.ratioToBp(target.ratioAfter))
+    }
+
+    @Test
+    fun `案例 B 多 1 口 TMF 名目 40000 時 建議 SRF 4 口 調整後 34_58`() = runTest {
+        env.rebalanceRecords.add(baseline(900_000L))
+        env.setBaseValue(1_070_000L)
+        env.addOpenPosition(lots = 3L)
+        env.setManualPrice(10_250L)
+        env.addOpenPosition(lots = 1L, side = FuturesSide.LONG, contractCode = "TMF", openPriceTimes100 = 400_000L)
+        env.setManualPrice(400_000L, contractCode = "TMF")
+        env.rules.rules.value = env.rules.rules.value.copy(lowerBandBp = 2600L)
+
+        val result = overview()
+
+        assertEquals(3L, result.netShortLots)
+        val target = result.targetLots!!
+        assertEquals(4L, target.targetLots)
+        assertEquals(1L, target.lotsDiff)
+        assertEquals(3_458L, HedgeDisplayRounding.ratioToBp(target.ratioAfter))
+    }
+
+    @Test
+    fun `空小台 2 口 多 SRF 3 口 口數是 2 不是 0`() = runTest {
+        env.setBaseValue(8_000_000L)
+        // 小台 22,000 點 × 50 = 每口 1,100,000
+        env.addOpenPosition(lots = 2L, contractCode = "MTX", openPriceTimes100 = 2_200_000L)
+        env.setManualPrice(2_200_000L, contractCode = "MTX")
+        env.addOpenPosition(lots = 3L, side = FuturesSide.LONG)
+        env.setManualPrice(10_250L)
+
+        val result = overview()
+
+        assertEquals(1_892_500L, result.notional.net)
+        assertEquals(2L, result.netShortLots)
+        assertEquals(listOf(ContractLots("SRF", 3L, 307_500L)), result.unmatchedLongs)
+        assertFalse(result.hasMultipleContracts)
     }
 }

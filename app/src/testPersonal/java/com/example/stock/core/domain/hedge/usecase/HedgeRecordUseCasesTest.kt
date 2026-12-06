@@ -3,6 +3,7 @@ package com.example.stock.core.domain.hedge.usecase
 import com.example.stock.core.domain.hedge.calc.HedgeDisplayRounding
 import com.example.stock.core.domain.hedge.fake.HedgeTestEnvironment
 import com.example.stock.core.domain.hedge.model.CheckpointStatus
+import com.example.stock.core.domain.hedge.model.FuturesSide
 import com.example.stock.core.domain.hedge.model.HedgeInputException
 import com.example.stock.core.domain.hedge.model.HedgeRules
 import com.example.stock.core.domain.hedge.model.RebalanceReason
@@ -119,6 +120,24 @@ class HedgeRecordUseCasesTest {
         val record = env.rebalanceRecords.records.value.single()
         assertEquals(0L, record.lotsAfter)
         assertNull(record.ratioBeforeBp)
+    }
+
+    @Test
+    fun `鎖利多單是別的契約時 口數只記參考契約 調整前比例扣掉多單名目`() = runTest {
+        // 雜項 20 案例 A：空 SRF 5 口（調整後）、多 TMF 1 口名目 220,000
+        env.setBaseValue(1_070_000L)
+        env.addOpenPosition(lots = 5L)
+        env.setManualPrice(10_250L)
+        env.addOpenPosition(lots = 1L, side = FuturesSide.LONG, contractCode = "TMF", openPriceTimes100 = 2_200_000L)
+        env.setManualPrice(2_200_000L, contractCode = "TMF")
+
+        recordRebalance(RebalanceReason.VALUE_MOVE, lotsBefore = 3L, note = "")
+
+        val record = env.rebalanceRecords.records.value.single()
+        assertEquals(292_500L, record.shortNotional)
+        assertEquals(5L, record.lotsAfter)
+        assertEquals(2_734L, record.ratioAfterBp) // 292,500 ÷ 1,070,000
+        assertEquals(818L, record.ratioBeforeBp) // (−220,000 + 3 × 102,500) ÷ 1,070,000 = 8.18%
     }
 
     @Test

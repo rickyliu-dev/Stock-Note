@@ -61,6 +61,58 @@ class TargetLotsCalculatorTest {
         assertNull(TargetLotsCalculator.calculate(0L, BigDecimal(102_500), currentLots = 0L, targetBp = targetBp))
     }
 
+    // ---------- 雜項 20：其他淨名目（別的契約的鎖利多單） ----------
+
+    @Test
+    fun `案例 A 空 SRF 3 口 多 TMF 名目 220000 建議 SRF 5 口 調整後 27_34`() {
+        // 其他淨名目 = (307,500 − 220,000) − 3 × 102,500 = −220,000
+        val result = TargetLotsCalculator.calculate(
+            1_070_000L, BigDecimal(102_500), currentLots = 3L, targetBp = targetBp,
+            otherNetNotional = BigDecimal(-220_000)
+        )!!
+
+        assertEquals(5L, result.targetLots)
+        assertEquals(2L, result.lotsDiff)
+        assertEquals(BigDecimal("27.34"), percent2(result.ratioAfter))
+    }
+
+    @Test
+    fun `案例 B 空 SRF 3 口 多 TMF 名目 40000 建議 SRF 4 口 調整後 34_58`() {
+        val result = TargetLotsCalculator.calculate(
+            1_070_000L, BigDecimal(102_500), currentLots = 3L, targetBp = targetBp,
+            otherNetNotional = BigDecimal(-40_000)
+        )!!
+
+        assertEquals(4L, result.targetLots)
+        assertEquals(1L, result.lotsDiff)
+        assertEquals(BigDecimal("34.58"), percent2(result.ratioAfter))
+    }
+
+    @Test
+    fun `空小台 2 口 多 SRF 3 口 小台一口太大 建議不動`() {
+        // 基礎 8,000,000；小台每口 1,100,000；其他淨名目 = (2,200,000 − 307,500) − 2 × 1,100,000 = −307,500
+        val result = TargetLotsCalculator.calculate(
+            8_000_000L, BigDecimal(1_100_000), currentLots = 2L, targetBp = targetBp,
+            otherNetNotional = BigDecimal(-307_500)
+        )!!
+
+        assertEquals(2L, result.targetLots)
+        assertEquals(0L, result.lotsDiff)
+        assertEquals(BigDecimal("23.66"), percent2(result.ratioAfter))
+    }
+
+    @Test
+    fun `其他部位已超過目標名目時建議 0 口`() {
+        val result = TargetLotsCalculator.calculate(
+            1_070_000L, BigDecimal(102_500), currentLots = 1L, targetBp = targetBp,
+            otherNetNotional = BigDecimal(400_000)
+        )!!
+
+        assertEquals(0L, result.targetLots)
+        assertEquals(-1L, result.lotsDiff)
+        assertEquals(BigDecimal("37.38"), percent2(result.ratioAfter)) // 400,000 ÷ 1,070,000
+    }
+
     @Test
     fun `每口名目為 0 時無法計算`() {
         assertNull(TargetLotsCalculator.calculate(1_070_000L, BigDecimal.ZERO, currentLots = 0L, targetBp = targetBp))

@@ -52,15 +52,26 @@ class RecordRebalanceUseCase @Inject constructor(
     }
 
     /**
-     * 調整前的比例只能用「目前的每口名目」反推：目前名目 × 調整前口數 ÷ 目前口數 ÷ 避險基礎。
+     * 調整前的比例只能用「目前的每口名目」反推。
+     * - 有參考契約（雜項 20）：max(0, 其他淨名目 ＋ 調整前口數 × 每口名目) ÷ 避險基礎；
+     *   別的契約的鎖利多單在其他淨名目裡，不會被當成參考契約的口數。
+     * - 沒有參考契約（多種契約的空單並存等）：目前名目 × 調整前口數 ÷ 目前口數 ÷ 避險基礎。
      * 目前口數是 0（全部平掉）時沒有每口名目可以反推，記成 null，不亂填數字。
      */
     private fun ratioBeforeBp(overview: HedgeOverview, lotsBefore: Long, ratioAfterBp: Long): Long? {
         val lotsAfter = overview.netShortLots
+        val perLot = overview.notionalPerLot
+        val other = overview.otherNetNotional
         return when {
             lotsBefore == lotsAfter -> ratioAfterBp
             lotsBefore == 0L -> 0L
             lotsAfter == 0L -> null
+            perLot != null && other != null -> other
+                .add(perLot.multiply(BigDecimal(lotsBefore)))
+                .max(BigDecimal.ZERO)
+                .multiply(BigDecimal(10_000))
+                .divide(BigDecimal(overview.baseValue), 0, RoundingMode.HALF_UP)
+                .toLong()
             else -> BigDecimal(overview.notional.net)
                 .multiply(BigDecimal(lotsBefore))
                 .multiply(BigDecimal(10_000))
