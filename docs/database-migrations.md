@@ -4,8 +4,8 @@
 
 | 資料庫 | 手機上的檔名 | 存在於 | 目前版本 |
 |---|---|---|---|
-| `StockDatabase`（核心） | `stock_database` | basic、personal | 27 |
-| `HedgeDatabase`（避險，`src/personal`） | `hedge_database` | 只有 personal | 9 |
+| `StockDatabase`（核心） | `stock_database` | basic、personal | 29 |
+| `HedgeDatabase`（避險，`src/personal`） | `hedge_database` | 只有 personal | 11 |
 | `MarketCacheDatabase`（市場資料快取） | `market_cache` | basic、personal | 2 |
 
 下面的規範三個資料庫都適用。
@@ -37,6 +37,7 @@
 | 26 | transactions 新增 (accountId, symbol, date) 索引（AutoMigration） |
 | 27 | 新增 asset_snapshots 資產走勢表，主鍵 (accountId, date)，刪除帳戶時一併刪除（AutoMigration） |
 | 28 | asset_snapshots 新增可為 null 的 investedCapital（投入本金＝總資產 − 累積損益；舊資料為 null）（AutoMigration，雜項 12） |
+| 29 | 只改資料（手寫 `StockMigration28To29`，雜項 13）：transactions.symbol 的台股代號去掉 `.TW`／`.TWO`；stock_prices 兩種寫法都有時刪掉帶後綴的、其餘改名。schema 不變 |
 
 ## HedgeDatabase
 
@@ -60,11 +61,15 @@
 | 7 | 卡 29（AutoMigration）：hedge_rules 加 reserveMultipleTimes100（備用金池 T 倍數 ×100，預設 450），既有那一列自動帶入預設值；新增 hedge_cash_account_config（參與避險的現金帳戶，主鍵 accountId，includeInPool 預設 false）。`reserveRatioBp` 與 `hedge_cash_balance` 停用但保留（之後確定不需要再手寫遷移刪除） |
 | 8 | 卡 30（AutoMigration）：futures_contract_spec 加 marginAutoUpdate（是否自動更新原始保證金，預設 1）、marginDate（期交所公告日期，ISO，可為 null＝手動） |
 | 9 | 卡 31（AutoMigration）：futures_contract_spec 加 feePerLot（每口手續費，預設 0）、taxRatePpm（期交稅率，百萬分之幾，預設 20 = 十萬分之二）；既有契約自動帶入預設值 |
+| 10 | 只改資料（手寫 `HedgeMigration9To10`，雜項 13）：hedge_symbol_config 台股代號去後綴（同帳戶兩種寫法都有時保留純代號那筆）；hedge_rules 的 sellSymbol、defaultBuySymbol 與 futures_contract_spec 的 proxySymbol 一併轉換。schema 不變 |
+| 11 | 卡 41（AutoMigration）：新增波段帳戶季結算的五張表（Entity 在 `core/data/swing`）：swing_config（設定，固定一列 id = 1，swingAccountId 可為 null，profitShareBp 預設 5000、cashCapBp 預設 8000）、swing_allocation_bucket（提領分配項目，id 自動產生）、swing_settlement（每季結算凍結值，主鍵 (year, quarter)，含當時的兩個比例；0050 價格 ×100 可為 null）、swing_settlement_allocation（每季分配明細，主鍵 (year, quarter, sortOrder)）、swing_withdrawal_mark（核心出金標記成分紅提領，主鍵 transactionId，索引 (year, quarter)）。不建外鍵 |
 
 - 表與表之間不建外鍵（用代碼對應）：刪除契約設定前由 `DeleteFuturesContractSpecUseCase` 檢查有沒有部位在用。
 - `futures_contract_spec` 的四筆預設契約不是在遷移時寫入，而是 `FuturesContractSpecRepositoryImpl` 開始觀察前「表是空的才寫入」，
   所以從 v1 升級與全新安裝走同一條路。
 - `hedge_rules` 沒有資料列時 Repository 回傳 `HedgeRules` 的預設值，第一次修改才寫入；「恢復預設」是刪掉那一列。
+- `swing_config` 同上：沒有資料列時用預設值。`swing_allocation_bucket` 的五個預設項目由 `SwingAllocationBucketDao.insertDefaultsIfEmpty` 在表是空的時候寫入（同 `futures_contract_spec`）。
+- `swing_config.swingAccountId`、`swing_withdrawal_mark.transactionId` 對應核心的帳戶與交易，無法建外鍵：刪除波段帳戶時由 `SwingAccountDeletionHook` 把 swingAccountId 設回 null（結算紀錄保留）；核心的出金被刪除時標記不會自動刪，查詢時忽略。
 
 ## MarketCacheDatabase（市場資料快取）
 - 程式碼：`app/src/main/java/com/example/stock/core/data/market/MarketCacheDatabase.kt`，

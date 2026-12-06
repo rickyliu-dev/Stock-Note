@@ -67,6 +67,11 @@ class TransactionRepositoryImpl @Inject constructor(
         transactionDao.upsertTransaction(TransactionMapper.toEntity(item))
     }
 
+    override suspend fun insert(item: TransactionItem): Long {
+        require(item.id == 0L) { "新增交易的 id 必須是 0：${item.id}" }
+        return transactionDao.insertTransaction(TransactionMapper.toEntity(item))
+    }
+
     override suspend fun getTransactionItemById(id: Long): TransactionItem? {
         return transactionDao.getTransactionById(id)?.let { TransactionMapper.toItem(it) }
     }

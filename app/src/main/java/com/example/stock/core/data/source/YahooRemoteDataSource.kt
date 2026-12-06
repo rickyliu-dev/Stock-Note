@@ -26,7 +26,8 @@ class YahooRemoteDataSource @Inject constructor(private val client: OkHttpClient
                 val name = item.optString("shortname", item.optString("longname"))
                 val type = item.optString("quoteType")
                 if (type == "EQUITY" || type == "ETF") {
-                    val cleanSymbol = symbol.replace(".TW", "").replace(".TWO", "")
+                    // 只去掉結尾的 .TW／.TWO（原本 6488.TWO 會變成 6488O，雜項 13）
+                    val cleanSymbol = symbol.replace(Regex("\\.TWO?$"), "")
                     list.add(cleanSymbol to name)
                 }
             }

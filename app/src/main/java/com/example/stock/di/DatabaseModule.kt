@@ -9,6 +9,7 @@ import androidx.room.Room
 import com.example.stock.core.data.model.AssetSnapshotDao
 import com.example.stock.core.data.model.TransactionDao
 import com.example.stock.dataBase.StockDatabase
+import com.example.stock.dataBase.StockMigration28To29
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -27,6 +28,7 @@ object DatabaseModule {
             StockDatabase::class.java,
             "stock_database"
         )
+            .addMigrations(StockMigration28To29)
             .build()
     }
 

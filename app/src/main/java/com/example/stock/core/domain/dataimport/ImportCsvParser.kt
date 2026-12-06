@@ -2,6 +2,7 @@ package com.example.stock.core.domain.dataimport
 
 import com.example.stock.core.data.model.TransactionItem
 import com.example.stock.core.data.model.TransactionType
+import com.example.stock.core.domain.quote.TwSymbol
 import kotlinx.datetime.LocalDate
 import kotlin.math.abs
 
@@ -84,8 +85,12 @@ object ImportCsvParser {
         val raw = RawRow(columns, isAppExport)
 
         val type = mapType(raw.type) ?: fail("不認得的交易類型「${raw.type}」")
-        val symbol = raw.symbol
+        // 台股代號一律存純代號（0050.TW → 0050，雜項 13）
+        val symbol = TwSymbol.normalize(raw.symbol)
         if (symbol.isBlank() && type !in CASH_TYPES) fail("股票代號是空白")
+        if (type !in CASH_TYPES && symbol.length < 4 && symbol.all { it.isDigit() }) {
+            fail("代號「$symbol」不到 4 碼，可能是在試算表裡被當成數字、掉了前導零（例如 0050 變成 50）；請把代號欄改成文字格式後重新匯出")
+        }
         val date = parseDate(raw.date) ?: fail("日期「${raw.date}」格式不對，要是 yyyy-MM-dd")
 
         val price = number(raw.price, "價格") ?: 0.0

@@ -269,4 +269,26 @@ class ImportCsvParserTest {
 
         assertTrue(rows.all { it is ImportedRow.Invalid })
     }
+
+    @Test
+    fun `台股代號帶上市上櫃後綴時存成純代號`() {
+        val rows = parse(
+            "type,symbol,name,price,shares,date\n" +
+                "BUY,0050.TW,元大台灣50,150,1000,2026-03-05\n" +
+                "BUY,6488.TWO,環球晶,500,10,2026-03-05\n" +
+                "BUY,AAPL,Apple,200,1,2026-03-05"
+        )
+
+        val symbols = rows.map { (it as ImportedRow.Valid).item.symbol }
+        assertEquals(listOf("0050", "6488", "AAPL"), symbols)
+    }
+
+    @Test
+    fun `純數字代號不到 4 碼時標成錯誤列提示掉了前導零`() {
+        val rows = parse("type,symbol,name,price,shares,date\nBUY,50,元大台灣50,150,1000,2026-03-05")
+
+        val row = rows.single()
+        assertTrue(row is ImportedRow.Invalid)
+        assertTrue((row as ImportedRow.Invalid).reason.contains("前導零"))
+    }
 }

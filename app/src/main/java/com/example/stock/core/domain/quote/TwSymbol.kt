@@ -11,4 +11,7 @@ object TwSymbol {
 
     /** 去掉 .TW／.TWO 之後是台股就回傳台股代號，否則 null。0050 → 0050，0050.TW → 0050，AAPL → null */
     fun code(symbol: String): String? = symbol.replace(SUFFIX, "").takeIf(::isTw)
+
+    /** 存進交易紀錄用的代號：台股一律存純代號（0050.TW → 0050），其他原樣（雜項 13） */
+    fun normalize(symbol: String): String = code(symbol) ?: symbol
 }

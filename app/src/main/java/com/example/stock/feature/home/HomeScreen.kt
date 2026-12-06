@@ -197,6 +197,13 @@ fun HomeScreen(
 
     val includeDividends by viewModel.includeDividends.collectAsStateWithLifecycle()
 
+    // flavor 的「進入帳戶」插入點（卡 41，basic 為空）：讀完目前帳戶才呼叫，避免先用預設帳戶 id 判斷
+    if (!isLoading) {
+        mainViewModel.accountPrompts.forEach { prompt ->
+            prompt.Content(accountId = currentAccountId, onNavigate = onNavigateToFeature)
+        }
+    }
+
     Scaffold(
         snackbarHost = {
             SnackbarHost(

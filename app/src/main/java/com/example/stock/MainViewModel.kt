@@ -1,6 +1,7 @@
 package com.example.stock
 
 import androidx.lifecycle.ViewModel
+import com.example.stock.navigation.AccountPrompt
 import com.example.stock.navigation.FeatureEntry
 import com.example.stock.navigation.SettingsEntry
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -11,7 +12,8 @@ import javax.inject.Inject
 @HiltViewModel
 class MainViewModel @Inject constructor(
     featureEntries: Set<@JvmSuppressWildcards FeatureEntry>,
-    settingsEntries: Set<@JvmSuppressWildcards SettingsEntry>
+    settingsEntries: Set<@JvmSuppressWildcards SettingsEntry>,
+    accountPrompts: Set<@JvmSuppressWildcards AccountPrompt>
 ) : ViewModel() {
     private val _selectedTabIndex = MutableStateFlow(0)
     val selectedTabIndex = _selectedTabIndex.asStateFlow()
@@ -21,6 +23,9 @@ class MainViewModel @Inject constructor(
 
     // 只用來在 MainNavGraph 註冊路由；設定頁的顯示由 SettingsViewModel 提供
     val settingsEntries: List<SettingsEntry> = settingsEntries.sortedBy { it.title }
+
+    // 首頁進入帳戶時的插入點（卡 41），basic 為空
+    val accountPrompts: List<AccountPrompt> = accountPrompts.toList()
 
     fun selectTab(index: Int) {
         _selectedTabIndex.value = index

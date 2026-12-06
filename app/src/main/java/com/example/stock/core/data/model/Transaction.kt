@@ -180,6 +180,10 @@ interface TransactionDao {
     @Upsert
     suspend fun upsertTransaction(transaction: Transaction)
 
+    /** 新增一筆交易並回傳新的 id（id 必須是 0，由資料庫產生） */
+    @Insert
+    suspend fun insertTransaction(transaction: Transaction): Long
+
     @Delete
     suspend fun deleteTransaction(transaction: Transaction)
 

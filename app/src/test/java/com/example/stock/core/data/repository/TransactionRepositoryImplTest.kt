@@ -21,6 +21,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -183,5 +184,29 @@ class TransactionRepositoryImplTest {
         val items = createRepo().transactionsByAccount(3L).first()
 
         assertEquals(listOf(7L), items.map { it.id })
+    }
+
+    // ---------- 新增並回傳 id ----------
+
+    @Test
+    fun `新增交易回傳資料庫產生的 id`() = runTest {
+        val savedSlot = slot<Transaction>()
+        coEvery { dao.insertTransaction(capture(savedSlot)) } returns 99L
+
+        val id = createRepo().insert(sampleItem(accountId = 2L, symbol = "2330"))
+
+        assertEquals(99L, id)
+        assertEquals(2L, savedSlot.captured.accountId)
+        assertEquals("2026-01-02", savedSlot.captured.date)
+    }
+
+    @Test
+    fun `新增交易的 id 不是 0 時拒絕`() = runTest {
+        val repo = createRepo()
+
+        assertThrows(IllegalArgumentException::class.java) {
+            kotlinx.coroutines.runBlocking { repo.insert(sampleItem(accountId = 2L, symbol = "2330").copy(id = 5L)) }
+        }
+        coVerify(exactly = 0) { dao.insertTransaction(any()) }
     }
 }

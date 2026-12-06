@@ -11,6 +11,7 @@ import com.example.stock.core.data.hedge.FuturesManualPriceDao
 import com.example.stock.core.data.hedge.FuturesPositionDao
 import com.example.stock.core.data.hedge.FuturesQuoteDao
 import com.example.stock.core.data.hedge.HedgeDatabase
+import com.example.stock.core.data.hedge.HedgeMigration9To10
 import com.example.stock.core.data.hedge.HedgeRulesDao
 import com.example.stock.core.data.hedge.HedgeSnapshotDao
 import com.example.stock.core.data.hedge.HedgeSymbolConfigDao
@@ -44,7 +45,7 @@ object HedgeDatabaseModule {
             context,
             HedgeDatabase::class.java,
             HedgeDatabase.DATABASE_NAME
-        ).build()
+        ).addMigrations(HedgeMigration9To10).build()
 
     @Provides
     fun provideHedgeSymbolConfigDao(database: HedgeDatabase): HedgeSymbolConfigDao =

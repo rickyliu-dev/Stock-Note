@@ -15,6 +15,9 @@ interface TransactionRepository {
     val stockPricesFlow: Flow<Map<String, StockQuote>>
 
     suspend fun upsert(item: TransactionItem)
+
+    /** 新增一筆交易並回傳資料庫產生的 id；item.id 必須是 0 */
+    suspend fun insert(item: TransactionItem): Long
     suspend fun getTransactionItemById(id: Long): TransactionItem?
     suspend fun getPriceCache(): Map<String, StockQuote>
     suspend fun savePriceCache(priceMap: Map<String, StockQuote>)

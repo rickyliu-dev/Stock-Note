@@ -21,6 +21,7 @@ import com.example.stock.core.data.repository.TransactionRepository
 import com.example.stock.core.data.repository.StockRepository
 import com.example.stock.core.domain.CalculateTransactionUseCase
 import com.example.stock.navigation.AllScreens
+import com.example.stock.core.domain.quote.TwSymbol
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -200,7 +201,9 @@ class AddTransactionViewModel @Inject constructor(
 
     fun onResultSelected(resSymbol: String, resDisplaySymbol: String, resName: String) {
         uiState = uiState.copy(
-            symbol = resSymbol,
+            // 搜尋結果的台股帶 .TW／.TWO（上市上櫃之分），存進交易一律用純代號（雜項 13）；
+            // Yahoo 備援時 fetchStockDetail 會用上市／上櫃清單補回後綴
+            symbol = TwSymbol.normalize(resSymbol),
             displaySymbol = resDisplaySymbol,
             name = resName,
             searchResults = emptyList()
@@ -296,7 +299,7 @@ class AddTransactionViewModel @Inject constructor(
                     id = if (transactionId == -1L) 0L else transactionId,
                     accountId = currentAccId,
                     type = s.type,
-                    symbol = if (isCashType) "CASH" else s.symbol,
+                    symbol = if (isCashType) "CASH" else TwSymbol.normalize(s.symbol),
                     name = if (isCashType) "現金" else s.name.ifEmpty { s.symbol },
                     price = price,
                     shares = when (s.type) {
