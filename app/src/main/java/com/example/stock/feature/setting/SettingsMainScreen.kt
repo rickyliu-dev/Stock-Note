@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Restore
@@ -91,12 +92,30 @@ fun SettingsMainScreen(
     val localRestoreLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
+        // 先檢查、不覆蓋；通過後由下面的確認框決定要不要還原（雜項 22）
         uri?.let {
-            viewModel.restoreFromFile(it) { success, message ->
-                // 成功時 LocalBackupManager 會自己顯示訊息並重啟
-                if (!success) Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+            viewModel.inspectRestoreFile(it) { message ->
+                Toast.makeText(context, message, Toast.LENGTH_LONG).show()
             }
         }
+    }
+    val preRestoreSavedAt by viewModel.preRestoreSavedAt.collectAsState()
+    val pendingLocalRestore by viewModel.pendingLocalRestore.collectAsState()
+    pendingLocalRestore?.let { pending ->
+        RestoreConfirmDialog(
+            details = if (pending.isUndo) {
+                RestoreConfirmDetails.undo(pending.info)
+            } else {
+                RestoreConfirmDetails.local(pending.info)
+            },
+            onConfirm = {
+                viewModel.confirmLocalRestore { success, message ->
+                    // 成功時 LocalBackupManager 會自己顯示訊息並重啟
+                    if (!success) Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                }
+            },
+            onDismiss = { viewModel.cancelLocalRestore() }
+        )
     }
 
     // --- 匯入 CSV 的 Launcher ---
@@ -335,6 +354,27 @@ fun SettingsMainScreen(
                         localRestoreLauncher.launch(arrayOf("application/zip", "application/octet-stream"))
                     }
                 )
+                // 雜項 22 第二階段：有還原前自動保存的資料才顯示
+                preRestoreSavedAt?.let { savedAt ->
+                    ListItem(
+                        headlineContent = { Text("復原上次還原") },
+                        supportingContent = {
+                            Text("回到上次還原前自動保存的資料（${BackupTimeFormat.format(savedAt)}）")
+                        },
+                        leadingContent = {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.Undo,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        },
+                        modifier = Modifier.clickable(enabled = !isLocalBackupLoading) {
+                            viewModel.inspectUndoRestore { message ->
+                                Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    )
+                }
             }
 
             // 卡 2a：從其他記帳 App 轉入（預覽匯入），2026-11-21 驗收通過後開放給 release

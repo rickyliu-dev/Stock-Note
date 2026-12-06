@@ -25,6 +25,7 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import java.io.File
 import java.io.FileOutputStream
+import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -192,6 +193,31 @@ class GoogleDriveManager @Inject constructor(
     }
 
     /**
+     * 雲端還原前的檢查（雜項 22）：只查每個 BackupTarget 在雲端最新備份的修改時間，不下載、不覆蓋。
+     * 確認後再呼叫 [restoreDatabase]（會下載並由 RestorePlanner 檢查版本）。
+     */
+    suspend fun inspectCloudBackup(accessToken: String): CloudBackupInspection = withContext(Dispatchers.IO) {
+        try {
+            val driveService = getDriveService(accessToken)
+            val files = backupTargets.sortedBy { it.databaseName }.map { target ->
+                CloudBackupFile(
+                    databaseName = target.databaseName,
+                    fileName = target.driveFileName,
+                    required = target.required,
+                    modifiedAt = findLatest(driveService, target.driveFileName)
+                        ?.modifiedTime?.value?.let { Instant.ofEpochMilli(it) }
+                )
+            }
+            CloudBackupInspection.from(files)
+        } catch (e: Exception) {
+            android.util.Log.e(TAG, "查詢雲端備份失敗", e)
+            CloudBackupInspection.Rejected(
+                RestoreResult.Failed("無法查詢雲端備份（${e.message ?: e.javaClass.simpleName}）")
+            )
+        }
+    }
+
+    /**
      * 還原所有 BackupTarget：全部先下載到暫存資料夾 → RestorePlanner 全部檢查通過 → 才開始覆蓋。
      * 只找自己變體的 driveFileName；找不到不會退回去讀其他檔名。
      * 成功時會重啟 App 進程。
@@ -241,9 +267,9 @@ class GoogleDriveManager @Inject constructor(
         }
     }
 
-    /** 下載 appDataFolder 中最新的同名檔；雲端沒有此檔回傳 null */
-    private fun download(driveService: Drive, fileName: String, dest: File): File? {
-        val driveFile = driveService.files().list()
+    /** appDataFolder 中最新的同名檔（id、name、size、modifiedTime）；雲端沒有此檔回傳 null */
+    private fun findLatest(driveService: Drive, fileName: String): com.google.api.services.drive.model.File? =
+        driveService.files().list()
             .setSpaces("appDataFolder")
             .setQ("name = '$fileName' and trashed = false")
             .setOrderBy("modifiedTime desc")
@@ -251,6 +277,10 @@ class GoogleDriveManager @Inject constructor(
             .setFields("files(id, name, size, modifiedTime)")
             .execute()
             .files?.firstOrNull()
+
+    /** 下載 appDataFolder 中最新的同名檔；雲端沒有此檔回傳 null */
+    private fun download(driveService: Drive, fileName: String, dest: File): File? {
+        val driveFile = findLatest(driveService, fileName)
 
         if (driveFile == null) {
             android.util.Log.w(TAG, "雲端找不到備份檔案 ($fileName)")

@@ -16,10 +16,13 @@ import com.example.stock.core.data.model.TransactionItem
 import com.example.stock.core.data.repository.SettingsRepository
 import com.example.stock.core.data.repository.TransactionRepository
 import com.example.stock.core.util.AutoBackupScheduler
+import com.example.stock.core.util.BackupInspection
+import com.example.stock.core.util.CloudBackupInspection
 import com.example.stock.core.util.CsvManager
 import com.example.stock.core.util.DriveAuthResult
 import com.example.stock.core.util.GoogleDriveManager
 import com.example.stock.core.util.LocalBackupManager
+import com.example.stock.core.util.PreRestoreBackup
 import com.example.stock.core.util.RestoreResult
 import com.example.stock.feature.detail.DashboardMetricsBuilder
 import com.example.stock.feature.detail.component.DashboardMetric
@@ -37,6 +40,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.Instant
 import javax.inject.Inject
 
 @HiltViewModel
@@ -45,6 +49,7 @@ class SettingsViewModel @Inject constructor(
     private val transactionRepository: TransactionRepository,
     private val googleDriveManager: GoogleDriveManager,
     private val localBackupManager: LocalBackupManager,
+    private val preRestoreBackup: PreRestoreBackup,
     private val autoBackupScheduler: AutoBackupScheduler,
     private val importExcelUseCase: com.example.stock.core.domain.ImportExcelUseCase,
     settingsEntries: Set<@JvmSuppressWildcards SettingsEntry>
@@ -224,16 +229,48 @@ class SettingsViewModel @Inject constructor(
                     onResult(success, if (success) "備份成功！" else "備份失敗")
                 }
                 GoogleDriveAction.RESTORE -> {
-                    val result = googleDriveManager.restoreDatabase(accessToken)
-                    val success = result is RestoreResult.Success
+                    // 先查雲端備份時間，不覆蓋；通過就等使用者在確認框按「還原」（雜項 22）
+                    val inspection = googleDriveManager.inspectCloudBackup(accessToken)
                     _isBackupLoading.value = false
-                    if (success) {
-                        android.util.Log.d("SettingsViewModel", "資料庫還原成功，UI 應已自動更新")
+                    when (inspection) {
+                        is CloudBackupInspection.Ready ->
+                            _pendingCloudRestore.value = PendingCloudRestore(accessToken, account.email, inspection.files)
+                        is CloudBackupInspection.Rejected -> onResult(false, inspection.result.userMessage)
                     }
-                    onResult(success, result.userMessage)
                 }
             }
         }
+    }
+
+    // 查過雲端、等待使用者確認的雲端還原（雜項 22）
+    private val _pendingCloudRestore = MutableStateFlow<PendingCloudRestore?>(null)
+    val pendingCloudRestore = _pendingCloudRestore.asStateFlow()
+
+    /** 確認框按「還原」：下載並覆蓋；onResult(是否成功, 可顯示給使用者的訊息)，成功時 App 會重啟 */
+    fun confirmCloudRestore(onResult: (Boolean, String) -> Unit) {
+        val pending = _pendingCloudRestore.value ?: return
+        _pendingCloudRestore.value = null
+        viewModelScope.launch {
+            _isBackupLoading.value = true
+            // 先自動保存目前的資料，保存失敗就不還原（雜項 22 第二階段）
+            if (!preRestoreBackup.save()) {
+                _isBackupLoading.value = false
+                onResult(false, PRE_RESTORE_SAVE_FAILED)
+                return@launch
+            }
+            val result = googleDriveManager.restoreDatabase(pending.accessToken)
+            val success = result is RestoreResult.Success
+            _isBackupLoading.value = false
+            if (success) {
+                android.util.Log.d("SettingsViewModel", "資料庫還原成功，UI 應已自動更新")
+            }
+            onResult(success, result.userMessage)
+        }
+    }
+
+    /** 確認框按「取消」：什麼都不做 */
+    fun cancelCloudRestore() {
+        _pendingCloudRestore.value = null
     }
 
     /** 登出：清除記錄的帳號，之後自動備份會略過，直到再次登入 */
@@ -258,14 +295,75 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    /** onResult(是否成功, 可顯示給使用者的訊息)；成功時 App 會重啟 */
-    fun restoreFromFile(uri: Uri, onResult: (Boolean, String) -> Unit) {
+    // 還原前自動保存的時間；null ＝ 沒有可復原的資料，設定頁不顯示「復原上次還原」
+    private val _preRestoreSavedAt = MutableStateFlow<Instant?>(null)
+    val preRestoreSavedAt = _preRestoreSavedAt.asStateFlow()
+
+    init {
+        // 要放在 _preRestoreSavedAt 宣告之後；還原成功會重啟 App，ViewModel 重建時再讀一次就是最新狀態
+        viewModelScope.launch { _preRestoreSavedAt.value = preRestoreBackup.savedAt() }
+    }
+
+    // 檢查通過、等待使用者確認的本地還原（雜項 22）
+    private val _pendingLocalRestore = MutableStateFlow<PendingLocalRestore?>(null)
+    val pendingLocalRestore = _pendingLocalRestore.asStateFlow()
+
+    /** 選好備份檔後先檢查，不覆蓋；通過就等使用者確認，沒通過時 onRejected(可顯示給使用者的訊息) */
+    fun inspectRestoreFile(uri: Uri, onRejected: (String) -> Unit) {
         viewModelScope.launch {
             _isLocalBackupLoading.value = true
-            val result = localBackupManager.restoreFrom(uri)
+            val inspection = localBackupManager.inspect(uri)
             _isLocalBackupLoading.value = false
-            onResult(result is RestoreResult.Success, result.userMessage)
+            when (inspection) {
+                is BackupInspection.Ready -> _pendingLocalRestore.value = PendingLocalRestore(uri, inspection.info)
+                is BackupInspection.Rejected -> onRejected(inspection.result.userMessage)
+            }
         }
+    }
+
+    /** 「復原上次還原」：檢查還原前自動保存的那份，通過就等使用者確認（雜項 22 第二階段） */
+    fun inspectUndoRestore(onRejected: (String) -> Unit) {
+        viewModelScope.launch {
+            _isLocalBackupLoading.value = true
+            val uri = preRestoreBackup.uri()
+            val inspection = localBackupManager.inspect(uri)
+            _isLocalBackupLoading.value = false
+            when (inspection) {
+                is BackupInspection.Ready ->
+                    _pendingLocalRestore.value = PendingLocalRestore(uri, inspection.info, isUndo = true)
+                is BackupInspection.Rejected -> onRejected(inspection.result.userMessage)
+            }
+        }
+    }
+
+    /**
+     * 確認框按「還原」。一般還原先自動保存目前的資料，保存失敗就不還原；
+     * 復原不再保存（會蓋掉正要復原的那份），成功後刪掉那份。
+     */
+    fun confirmLocalRestore(onResult: (Boolean, String) -> Unit) {
+        val pending = _pendingLocalRestore.value ?: return
+        _pendingLocalRestore.value = null
+        viewModelScope.launch {
+            _isLocalBackupLoading.value = true
+            val result = if (pending.isUndo) {
+                localBackupManager.restoreFrom(pending.uri, afterSuccess = preRestoreBackup::delete)
+            } else if (preRestoreBackup.save()) {
+                localBackupManager.restoreFrom(pending.uri)
+            } else {
+                null
+            }
+            _isLocalBackupLoading.value = false
+            if (result == null) {
+                onResult(false, PRE_RESTORE_SAVE_FAILED)
+            } else {
+                onResult(result is RestoreResult.Success, result.userMessage)
+            }
+        }
+    }
+
+    /** 確認框按「取消」：什麼都不做 */
+    fun cancelLocalRestore() {
+        _pendingLocalRestore.value = null
     }
 
     fun importExcel(context: android.content.Context, uri: Uri, onResult: (Boolean, String) -> Unit) {
@@ -349,5 +447,9 @@ class SettingsViewModel @Inject constructor(
 
     suspend fun getAllTransactionsForExport(): List<TransactionItem> {
         return transactionRepository.transactionsDesc.first()
+    }
+
+    private companion object {
+        const val PRE_RESTORE_SAVE_FAILED = "無法自動保存目前的資料，已取消還原"
     }
 }

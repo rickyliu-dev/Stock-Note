@@ -59,6 +59,20 @@ fun CloudBackupScreen(
         }
     }
 
+    // 雲端還原：查過備份時間後，按「還原」才下載並覆蓋（雜項 22）
+    val pendingCloudRestore by viewModel.pendingCloudRestore.collectAsState()
+    pendingCloudRestore?.let { pending ->
+        RestoreConfirmDialog(
+            details = RestoreConfirmDetails.cloud(pending.email, pending.files),
+            onConfirm = {
+                viewModel.confirmCloudRestore { _, message ->
+                    Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                }
+            },
+            onDismiss = { viewModel.cancelCloudRestore() }
+        )
+    }
+
     // --- Google Drive 授權畫面（選帳號／同意存取）的 Launcher ---
     val authorizationLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartIntentSenderForResult()
