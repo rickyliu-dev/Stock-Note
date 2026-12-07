@@ -1,5 +1,6 @@
 package com.example.stock.feature.hedge.settings
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,18 +11,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,17 +27,19 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.stock.core.domain.hedge.model.HedgeRules
+import com.example.stock.core.ui.component.AutoSaveNote
+import com.example.stock.core.ui.component.dialog.DiscardChangesDialog
 import com.example.stock.core.ui.theme.SettingHeader
 import com.example.stock.feature.hedge.common.HedgeConfirmDialog
 import com.example.stock.feature.hedge.common.HedgeFormat
 import com.example.stock.feature.hedge.common.HedgeHint
 import com.example.stock.feature.hedge.common.HedgeNumberField
 import com.example.stock.feature.hedge.common.HedgeScaffold
-import kotlinx.coroutines.launch
 
 /**
  * 規則參數頁（避險功能架構 5.5、8.4）：編輯區間、目標、觸發幅度、維持率門檻，
  * 旁邊顯示預設值，可以恢復預設。
+ * 雜項 15：沒有「儲存」按鈕，離開時（返回鍵、系統返回）自動儲存；有欄位不合法時問「放棄修改？」。
  */
 @Composable
 fun HedgeRulesScreen(
@@ -47,26 +47,42 @@ fun HedgeRulesScreen(
     viewModel: HedgeRulesViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val snackbarHostState = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
     var showResetConfirm by remember { mutableStateOf(false) }
+    val rules = uiState.rules
 
-    HedgeScaffold(title = "規則參數", onBack = onBack, snackbarHostState = snackbarHostState) { padding ->
-        val rules = uiState.rules
-        if (rules == null) {
+    // 資料庫裡的規則變了（例如恢復預設）就重新帶入輸入欄位
+    var editingForm by remember(rules) { mutableStateOf(rules?.let { HedgeRulesForm.from(it) }) }
+    var error by remember(rules) { mutableStateOf<String?>(null) }
+    var discardReason by remember { mutableStateOf<String?>(null) }
+
+    // 雜項 15：離開時先驗證並儲存，成功才離開；不合法時問「放棄修改？」
+    val saveAndExit: () -> Unit = {
+        val current = editingForm
+        if (current == null) {
+            onBack()
+        } else {
+            viewModel.save(current) { result ->
+                if (result == null) onBack() else {
+                    error = result
+                    discardReason = result
+                }
+            }
+        }
+    }
+    BackHandler(onBack = saveAndExit)
+
+    HedgeScaffold(title = "規則參數", onBack = saveAndExit) { padding ->
+        val form = editingForm
+        if (rules == null || form == null) {
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
             }
             return@HedgeScaffold
         }
-
-        // 資料庫裡的規則變了（例如恢復預設）就重新帶入輸入欄位
-        var form by remember(rules) { mutableStateOf(HedgeRulesForm.from(rules)) }
-        var error by remember(rules) { mutableStateOf<String?>(null) }
         val defaults = HedgeRules.DEFAULT
 
         fun update(newForm: HedgeRulesForm) {
-            form = newForm
+            editingForm = newForm
             error = null
         }
 
@@ -182,26 +198,25 @@ fun HedgeRulesScreen(
 
             error?.let { HedgeHint(it, isError = true) }
 
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            OutlinedButton(
+                onClick = { showResetConfirm = true },
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
             ) {
-                OutlinedButton(onClick = { showResetConfirm = true }, modifier = Modifier.weight(1f)) {
-                    Text("恢復預設")
-                }
-                Button(
-                    onClick = {
-                        viewModel.save(form) { result ->
-                            error = result
-                            if (result == null) scope.launch { snackbarHostState.showSnackbar("已儲存") }
-                        }
-                    },
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text("儲存")
-                }
+                Text("恢復預設")
             }
+            AutoSaveNote()
         }
+    }
+
+    discardReason?.let { reason ->
+        DiscardChangesDialog(
+            reason = reason,
+            onDiscard = {
+                discardReason = null
+                onBack()
+            },
+            onStay = { discardReason = null }
+        )
     }
 
     if (showResetConfirm) {

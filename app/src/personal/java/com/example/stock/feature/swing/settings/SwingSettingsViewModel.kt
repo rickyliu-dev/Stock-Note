@@ -19,7 +19,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** 季結算設定頁（卡 41）：讀一次目前的設定當表單初值，按儲存才一起寫入 */
+/** 季結算設定頁（卡 41）：讀一次目前的設定當表單初值，離開時才一起寫入（雜項 15） */
 @HiltViewModel
 class SwingSettingsViewModel @Inject constructor(
     private val observeSettings: ObserveSwingSettingsUseCase,
@@ -61,11 +61,19 @@ class SwingSettingsViewModel @Inject constructor(
         state.copy(buckets = state.buckets.filter { it.key != key }, error = null)
     }
 
-    fun save() {
+    /** onResult(不合法的原因；null ＝ 已儲存) */
+    fun save(onResult: (String?) -> Unit = {}) {
         val state = _uiState.value
-        if (state.isSaving) return
+        if (state.isSaving || state.isLoading) {
+            // 還在載入時沒有東西可存，直接當成功（離開）
+            if (state.isLoading) onResult(null)
+            return
+        }
         _uiState.update { it.copy(isSaving = true, error = null) }
-        launchSwingInput(onResult = { error -> _uiState.update { it.copy(isSaving = false, error = error, saved = error == null) } }) {
+        launchSwingInput(onResult = { error ->
+            _uiState.update { it.copy(isSaving = false, error = error, saved = error == null) }
+            onResult(error)
+        }) {
             val settings = SwingSettings(
                 swingAccountId = state.accountId,
                 profitShareBp = SwingInputParser.percentToBp(state.profitSharePercent, "分紅比例"),

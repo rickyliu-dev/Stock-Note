@@ -34,6 +34,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.stock.core.domain.hedge.model.HedgeSymbolRow
+import com.example.stock.core.ui.component.AutoSaveNote
+import com.example.stock.core.ui.component.dialog.DiscardChangesDialog
 import com.example.stock.feature.hedge.common.HedgeFormat
 import com.example.stock.feature.hedge.common.HedgeHint
 import com.example.stock.feature.hedge.common.HedgeNumberField
@@ -196,9 +198,31 @@ private fun WeightDialog(
 ) {
     var text by remember { mutableStateOf(HedgeFormat.weight(row.weightTimes100)) }
     var error by remember { mutableStateOf<String?>(null) }
+    var discardReason by remember { mutableStateOf<String?>(null) }
+
+    // 雜項 15：按返回、點外面或「完成」都先儲存；成功由呼叫端關閉對話框，不合法時問「放棄修改？」
+    val saveAndClose: () -> Unit = {
+        onConfirm(text) { result ->
+            if (result != null) {
+                error = result
+                discardReason = result
+            }
+        }
+    }
+
+    discardReason?.let { reason ->
+        DiscardChangesDialog(
+            reason = reason,
+            onDiscard = {
+                discardReason = null
+                onDismiss()
+            },
+            onStay = { discardReason = null }
+        )
+    }
 
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = saveAndClose,
         title = { Text("${row.symbol} 的權重") },
         text = {
             Column {
@@ -209,13 +233,11 @@ private fun WeightDialog(
                     decimal = true
                 )
                 error?.let { HedgeHint(it, isError = true) }
+                AutoSaveNote(text = "關閉時自動儲存")
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(text) { error = it } }) { Text("儲存") }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("取消") }
+            TextButton(onClick = saveAndClose) { Text("完成") }
         }
     )
 }

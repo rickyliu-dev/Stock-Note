@@ -32,6 +32,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.stock.core.domain.hedge.model.FuturesContractSpec
+import com.example.stock.core.ui.component.AutoSaveNote
+import com.example.stock.core.ui.component.dialog.DiscardChangesDialog
 import com.example.stock.feature.hedge.common.HedgeConfirmDialog
 import com.example.stock.feature.hedge.common.HedgeFormat
 import com.example.stock.feature.hedge.common.HedgeHint
@@ -172,9 +174,31 @@ private fun ContractSpecDialog(
     var feeText by remember { mutableStateOf(if (spec.feePerLot > 0L) spec.feePerLot.toString() else "") }
     var taxRateText by remember { mutableStateOf(HedgeFormat.ppmAsPercent(spec.taxRatePpm)) }
     var error by remember { mutableStateOf<String?>(null) }
+    var discardReason by remember { mutableStateOf<String?>(null) }
+
+    // 雜項 15：按返回、點外面或「完成」都先儲存；成功由呼叫端關閉對話框，不合法時問「放棄修改？」
+    val saveAndClose: () -> Unit = {
+        onConfirm(multiplierText, marginText, quoteCodeText, marginAutoUpdate, feeText, taxRateText) { result ->
+            if (result != null) {
+                error = result
+                discardReason = result
+            }
+        }
+    }
+
+    discardReason?.let { reason ->
+        DiscardChangesDialog(
+            reason = reason,
+            onDiscard = {
+                discardReason = null
+                onDismiss()
+            },
+            onStay = { discardReason = null }
+        )
+    }
 
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = saveAndClose,
         title = { Text("${spec.code}　${spec.displayName}") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -222,17 +246,11 @@ private fun ContractSpecDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
                 error?.let { HedgeHint(it, isError = true) }
+                AutoSaveNote(text = "關閉時自動儲存")
             }
         },
         confirmButton = {
-            TextButton(onClick = {
-                onConfirm(multiplierText, marginText, quoteCodeText, marginAutoUpdate, feeText, taxRateText) { error = it }
-            }) {
-                Text("儲存")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("取消") }
+            TextButton(onClick = saveAndClose) { Text("完成") }
         }
     )
 }

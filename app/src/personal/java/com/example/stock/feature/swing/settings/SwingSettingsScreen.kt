@@ -1,5 +1,6 @@
 package com.example.stock.feature.swing.settings
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,17 +14,17 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,6 +32,8 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.stock.core.ui.component.AutoSaveNote
+import com.example.stock.core.ui.component.dialog.DiscardChangesDialog
 import com.example.stock.core.domain.swing.model.SwingAccount
 import com.example.stock.feature.swing.common.SwingHint
 import com.example.stock.feature.swing.common.SwingNumberField
@@ -47,24 +50,28 @@ fun SwingSettingsScreen(
     viewModel: SwingSettingsViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    var discardReason by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(state.saved) { if (state.saved) onBack() }
+    // 雜項 15：離開時先驗證並儲存，成功才離開；不合法時問「放棄修改？」
+    val saveAndExit: () -> Unit = {
+        viewModel.save { error -> if (error == null) onBack() else discardReason = error }
+    }
+    BackHandler(onBack = saveAndExit)
+
+    discardReason?.let { reason ->
+        DiscardChangesDialog(
+            reason = reason,
+            onDiscard = {
+                discardReason = null
+                onBack()
+            },
+            onStay = { discardReason = null }
+        )
+    }
 
     SwingScaffold(
         title = "季結算設定",
-        onBack = onBack,
-        bottomBar = {
-            if (!state.isLoading) {
-                Surface(tonalElevation = 3.dp) {
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-                        state.error?.let { SwingHint(it, isError = true) }
-                        Button(onClick = viewModel::save, enabled = !state.isSaving, modifier = Modifier.fillMaxWidth()) {
-                            Text("儲存")
-                        }
-                    }
-                }
-            }
-        }
+        onBack = saveAndExit
     ) { padding ->
         if (state.isLoading) {
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
@@ -119,6 +126,8 @@ fun SwingSettingsScreen(
                     Text(" 新增項目")
                 }
             }
+            state.error?.let { SwingHint(it, isError = true) }
+            AutoSaveNote()
         }
     }
 }
