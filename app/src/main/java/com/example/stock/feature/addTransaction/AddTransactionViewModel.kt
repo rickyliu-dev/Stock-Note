@@ -23,6 +23,7 @@ import com.example.stock.core.domain.CalculateTransactionUseCase
 import com.example.stock.navigation.AllScreens
 import com.example.stock.core.domain.quote.TwSymbol
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flatMapLatest
@@ -33,33 +34,7 @@ import kotlinx.datetime.number
 import javax.inject.Inject
 import kotlin.math.roundToInt
 
-data class AddTransactionUiState(
-    val isLoading: Boolean = true,
-    val type: TransactionType = TransactionType.BUY,
-    val symbol: String = "",
-    val displaySymbol: String = "",
-    val isSymbolReadOnly: Boolean = false,
-    val name: String = "",
-    val priceStr: String = "",
-    val sharesStr: String = "",
-    val feeStr: String = "",
-    val taxStr: String = "",
-    val totalStr: String = "",
-    val yearStr: String = "",
-    val monthStr: String = "",
-    val dayStr: String = "",
-    val dateError: Boolean = false,
-    val symbolError: Boolean = false,
-    val priceError: Boolean = false,
-    val sharesError: Boolean = false,
-    val feeError: Boolean = false,
-    val taxError: Boolean = false,
-    val totalError: Boolean = false,
-    val note: String = "",
-    val searchResults: List<Pair<String, String>> = emptyList(),
-    val isCashManagementEnabled: Boolean = false
-)
-
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class AddTransactionViewModel @Inject constructor(
     private val repository: TransactionRepository,

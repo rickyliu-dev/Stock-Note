@@ -6,52 +6,6 @@ import java.io.FileOutputStream
 import java.io.RandomAccessFile
 
 /**
- * 還原時一個資料庫的資料。
- *
- * @param fileName 顯示用名稱（Drive 檔名），出錯時放進訊息
- * @param downloaded 已下載到暫存資料夾的備份檔；雲端沒有此檔時為 null
- * @param localDbFile 手機上的資料庫檔（context.getDatabasePath 的結果）
- * @param currentVersion App 目前該資料庫的版本
- * @param required 缺檔時是否整個還原失敗
- */
-data class RestoreItem(
-    val fileName: String,
-    val downloaded: File?,
-    val localDbFile: File,
-    val currentVersion: Int,
-    val required: Boolean
-)
-
-/** 還原結果；失敗時 userMessage 可直接顯示給使用者 */
-sealed interface RestoreResult {
-    val userMessage: String
-
-    data object Success : RestoreResult {
-        override val userMessage = "還原成功，正在重啟..."
-    }
-
-    /** source 由呼叫端標明（RestorePlanner 不知道來源，預設 FILE；雲端還原改成 CLOUD） */
-    data class MissingRequired(val fileName: String, val source: BackupSource = BackupSource.FILE) : RestoreResult {
-        override val userMessage = when (source) {
-            BackupSource.CLOUD -> "雲端找不到這個版本的備份檔（$fileName）"
-            BackupSource.FILE -> "備份檔中找不到必要的檔案（$fileName）"
-        }
-    }
-
-    data class NewerVersion(val fileName: String, val backupVersion: Int, val appVersion: Int) : RestoreResult {
-        override val userMessage = "備份來自較新版本的 App，請先更新 App"
-    }
-
-    data class InvalidFile(val fileName: String) : RestoreResult {
-        override val userMessage = "備份檔損毀或格式不正確（$fileName）"
-    }
-
-    data class Failed(val reason: String) : RestoreResult {
-        override val userMessage = "還原失敗：$reason"
-    }
-}
-
-/**
  * 還原的「檢查與覆蓋」，不依賴 Android 與 Drive，方便單元測試。
  *
  * 流程：全部檢查通過 → 暫存 → 提交 → 呼叫 beforeOverwrite（關閉資料庫）→ 換檔（見 [RestoreRecovery]）。

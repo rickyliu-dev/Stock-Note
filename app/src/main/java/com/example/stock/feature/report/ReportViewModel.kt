@@ -25,26 +25,6 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
 import javax.inject.Inject
 
-data class DividendUiState(
-    val isLoading: Boolean = true,
-    val years: List<DividendStatistics.YearDividend> = emptyList(),
-    val selected: DividendStatistics.YearDividend? = null,
-    val allYearsTotal: Double = 0.0
-)
-
-data class RealizedUiState(
-    val isLoading: Boolean = true,
-    val years: List<RealizedProfitStatistics.YearRealized> = emptyList(),
-    val selected: RealizedProfitStatistics.YearRealized? = null,
-    val allYearsTotal: Double = 0.0,
-    val costBasisLabel: String = ""
-)
-
-data class ReturnUiState(
-    val isLoading: Boolean = true,
-    val portfolio: ReturnStatistics.PortfolioReturn? = null
-)
-
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class ReportViewModel @Inject constructor(

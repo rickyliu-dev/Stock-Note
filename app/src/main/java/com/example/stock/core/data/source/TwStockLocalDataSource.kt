@@ -7,11 +7,6 @@ import org.json.JSONObject
 import javax.inject.Inject
 import javax.inject.Singleton
 
-data class TwStockCacheData(
-    val nameMap: Map<String, String>,
-    val typeMap: Map<String, String>
-)
-
 @Singleton
 class TwStockLocalDataSource @Inject constructor(
     @ApplicationContext private val context: Context
