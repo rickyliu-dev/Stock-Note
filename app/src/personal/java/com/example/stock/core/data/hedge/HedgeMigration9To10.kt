@@ -2,7 +2,7 @@ package com.example.stock.core.data.hedge
 
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
-import com.example.stock.dataBase.TwSuffixSql
+import com.example.stock.core.data.TwSuffixSql
 
 /**
  * v9 → v10（雜項 13）：只改資料、不改欄位。台股代號去掉 .TW／.TWO 後綴，和核心 StockDatabase v29 同步。

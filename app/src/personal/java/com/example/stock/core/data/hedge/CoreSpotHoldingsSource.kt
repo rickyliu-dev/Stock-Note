@@ -5,7 +5,7 @@ import com.example.stock.core.domain.GetStockInventoryUseCase
 import com.example.stock.core.domain.hedge.model.SpotAccount
 import com.example.stock.core.domain.hedge.model.SpotHolding
 import com.example.stock.core.domain.hedge.repository.SpotHoldingsSource
-import com.example.stock.di.ApplicationScope
+import com.example.stock.core.data.ApplicationScope
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow

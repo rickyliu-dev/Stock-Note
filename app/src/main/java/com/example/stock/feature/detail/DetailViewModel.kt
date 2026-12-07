@@ -17,7 +17,7 @@ import com.example.stock.core.domain.model.StockPosition
 import com.example.stock.core.ui.component.toCurrencyString
 import com.example.stock.core.ui.theme.LossColor
 import com.example.stock.core.ui.theme.ProfitColor
-import com.example.stock.feature.detail.component.DashboardMetric
+import com.example.stock.core.ui.component.item.DashboardMetric
 import com.example.stock.feature.detail.component.ProfitDisplay
 import com.example.stock.feature.detail.component.StockSummary
 import com.example.stock.navigation.AllScreens

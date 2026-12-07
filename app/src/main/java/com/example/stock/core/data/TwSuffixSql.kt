@@ -1,4 +1,5 @@
-package com.example.stock.dataBase
+package com.example.stock.core.data
+
 
 /**
  * 去掉台股代號 Yahoo 後綴（.TW／.TWO）的 SQL 片段（雜項 13），StockDatabase 與 HedgeDatabase 的遷移共用。

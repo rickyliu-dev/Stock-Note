@@ -89,7 +89,7 @@ import com.example.stock.feature.home.component.PortfolioSummary
 import com.example.stock.feature.home.component.StockDisplayItem
 import kotlinx.coroutines.flow.collectLatest
 
-import com.example.stock.MainViewModel
+import com.example.stock.navigation.MainViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

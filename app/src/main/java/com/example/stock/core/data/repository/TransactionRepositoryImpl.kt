@@ -7,7 +7,7 @@ import com.example.stock.core.data.model.Transaction
 import com.example.stock.core.data.model.TransactionDao
 import com.example.stock.core.domain.model.TransactionItem
 import com.example.stock.core.data.model.TransactionMapper
-import com.example.stock.di.ApplicationScope
+import com.example.stock.core.data.ApplicationScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow

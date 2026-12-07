@@ -2,6 +2,7 @@ package com.example.stock.dataBase
 
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.example.stock.core.data.TwSuffixSql
 
 /**
  * v28 → v29（雜項 13）：只改資料、不改欄位。台股代號去掉 .TW／.TWO 後綴（0050.TW → 0050）。

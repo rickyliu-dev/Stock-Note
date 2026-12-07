@@ -1,4 +1,4 @@
-package com.example.stock.di
+package com.example.stock.core.data
 
 import javax.inject.Qualifier
 

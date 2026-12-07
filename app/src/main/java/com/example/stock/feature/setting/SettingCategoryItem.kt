@@ -2,6 +2,7 @@ package com.example.stock.feature.setting
 
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.example.stock.navigation.SettingsEntry
+import com.example.stock.navigation.SubSetting
 
 /**
  * 設定頁分類清單的顯示資料。

@@ -13,7 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.example.stock.feature.detail.component.DashboardGrid
-import com.example.stock.feature.detail.component.DashboardMetric
+import com.example.stock.core.ui.component.item.DashboardMetric
 
 /**
  * 「自訂儀表板版面」的預覽：只畫詳情頁下方的看板格子 (示範數字)

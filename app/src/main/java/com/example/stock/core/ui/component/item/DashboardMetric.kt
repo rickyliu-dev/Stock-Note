@@ -1,4 +1,4 @@
-package com.example.stock.feature.detail.component
+package com.example.stock.core.ui.component.item
 
 import androidx.compose.ui.graphics.Color
 

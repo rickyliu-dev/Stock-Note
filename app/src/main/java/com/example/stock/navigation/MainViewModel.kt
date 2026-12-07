@@ -1,4 +1,4 @@
-package com.example.stock
+package com.example.stock.navigation
 
 import androidx.lifecycle.ViewModel
 import com.example.stock.navigation.AccountPrompt

@@ -4,7 +4,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.example.stock.navigation.AllScreens
 
-import com.example.stock.MainViewModel
+import com.example.stock.navigation.MainViewModel
 
 fun NavGraphBuilder.homeGraph(
     mainViewModel: MainViewModel,

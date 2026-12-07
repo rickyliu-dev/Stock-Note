@@ -1,17 +1,17 @@
-package com.example.stock.navigation
+package com.example.stock
 
 import androidx.compose.runtime.Composable
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.example.stock.MainViewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.rememberNavController
-import com.example.stock.AppNavAnimations
 import com.example.stock.feature.addTransaction.addTransactionGraph
 import com.example.stock.feature.detail.detailGraph
 import com.example.stock.feature.home.homeGraph
 import com.example.stock.feature.report.reportGraph
 import com.example.stock.feature.setting.settingsGraph
+import com.example.stock.navigation.AllScreens
+import com.example.stock.navigation.MainViewModel
 
 @Composable
 fun MainNavGraph(

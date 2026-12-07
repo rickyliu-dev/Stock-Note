@@ -8,6 +8,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import javax.inject.Singleton
+import com.example.stock.core.data.ApplicationScope
 
 @Module
 @InstallIn(SingletonComponent::class)

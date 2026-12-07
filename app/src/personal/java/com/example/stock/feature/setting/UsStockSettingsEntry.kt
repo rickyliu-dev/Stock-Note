@@ -9,6 +9,7 @@ import androidx.navigation.compose.composable
 import com.example.stock.core.ui.component.screen.PlaceholderScreen
 import com.example.stock.navigation.SettingsEntry
 import javax.inject.Inject
+import com.example.stock.navigation.SubSetting
 
 /**
  * 設定頁的「美股設定」分類（只有 personal 有）。

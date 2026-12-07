@@ -4,6 +4,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ShowChart
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.example.stock.navigation.AllScreens
+import com.example.stock.navigation.SubSetting
 
 sealed class SettingCategory(
     val title: String,

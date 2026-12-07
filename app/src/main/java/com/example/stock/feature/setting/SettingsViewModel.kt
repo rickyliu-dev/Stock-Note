@@ -25,7 +25,7 @@ import com.example.stock.core.util.LocalBackupManager
 import com.example.stock.core.util.PreRestoreBackup
 import com.example.stock.core.util.RestoreResult
 import com.example.stock.feature.detail.DashboardMetricsBuilder
-import com.example.stock.feature.detail.component.DashboardMetric
+import com.example.stock.core.ui.component.item.DashboardMetric
 import com.example.stock.navigation.SettingsEntry
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
