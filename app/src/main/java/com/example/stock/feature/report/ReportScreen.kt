@@ -30,8 +30,12 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.foundation.clickable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -410,10 +414,30 @@ private fun ReportCard(content: @Composable () -> Unit) {
 }
 
 /**
- * 每月長條圖，支援負數：有負數時以中間為 0 軸，正數往上、負數往下
+ * 每月長條圖，支援負數：有負數時以中間為 0 軸，正數往上、負數往下。
+ * 雜項 17：點某月 → 該月加深、其他變淡，上方固定一行「X 月：金額」；再點同一月取消。
  */
 @Composable
 private fun MonthlyBarChart(monthly: List<Double>, colorOf: (Double) -> Color) {
+    var selectedMonth by remember(monthly) { mutableStateOf<Int?>(null) }
+    val selected = selectedMonth
+    Text(
+        text = if (selected != null) {
+            "${selected + 1} 月：${monthly[selected].toCurrencyString()}"
+        } else {
+            "點長條看該月金額"
+        },
+        fontSize = 13.sp,
+        fontWeight = if (selected != null) FontWeight.Bold else FontWeight.Normal,
+        color = if (selected != null) colorOf(monthly[selected]) else Color.Gray,
+        modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)
+    )
+    fun barColor(index: Int, amount: Double): Color = when (selected) {
+        null -> colorOf(amount)
+        index -> MonthlyBarColors.darken(colorOf(amount))
+        else -> colorOf(amount).copy(alpha = 0.35f)
+    }
+
     val maxPositive = monthly.maxOrNull()?.coerceAtLeast(0.0) ?: 0.0
     val maxNegative = -(monthly.minOrNull()?.coerceAtMost(0.0) ?: 0.0)
     val range = (maxPositive + maxNegative).takeIf { it > 0 } ?: 1.0
@@ -427,7 +451,10 @@ private fun MonthlyBarChart(monthly: List<Double>, colorOf: (Double) -> Color) {
     ) {
         monthly.forEachIndexed { index, amount ->
             Column(
-                modifier = Modifier.weight(1f).fillMaxHeight(),
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .clickable { selectedMonth = if (selectedMonth == index) null else index },
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Column(modifier = Modifier.weight(1f).fillMaxWidth()) {
@@ -441,7 +468,7 @@ private fun MonthlyBarChart(monthly: List<Double>, colorOf: (Double) -> Color) {
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .fillMaxHeight((amount / maxPositive).toFloat().coerceAtLeast(0.02f))
-                                        .background(colorOf(amount), RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
+                                        .background(barColor(index, amount), RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
                                 )
                             }
                         }
@@ -456,13 +483,19 @@ private fun MonthlyBarChart(monthly: List<Double>, colorOf: (Double) -> Color) {
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .fillMaxHeight((-amount / maxNegative).toFloat().coerceAtLeast(0.02f))
-                                        .background(colorOf(amount), RoundedCornerShape(bottomStart = 4.dp, bottomEnd = 4.dp))
+                                        .background(barColor(index, amount), RoundedCornerShape(bottomStart = 4.dp, bottomEnd = 4.dp))
                                 )
                             }
                         }
                     }
                 }
-                Text("${index + 1}", fontSize = 10.sp, color = Color.Gray, modifier = Modifier.padding(top = 4.dp))
+                Text(
+                    "${index + 1}",
+                    fontSize = 10.sp,
+                    color = if (index == selected) Color.Black else Color.Gray,
+                    fontWeight = if (index == selected) FontWeight.Bold else FontWeight.Normal,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
             }
         }
     }

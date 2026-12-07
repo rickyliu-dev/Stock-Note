@@ -3,6 +3,13 @@ package com.example.stock.feature.home.component
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -128,7 +135,11 @@ fun AssetLineChartPage(
                     textAlign = TextAlign.Center
                 )
             } else {
-                AssetLineChart(values)
+                AssetLineChart(
+                    points = AssetChartCalculator.visiblePoints(historyData, mode),
+                    values = values,
+                    mode = mode
+                )
             }
         }
     }
@@ -140,39 +151,102 @@ private fun Double.signed(decimals: Int = 0): String =
 private fun profitColor(value: Double): Color =
     if (value >= 0) Color(0xFFE53935) else Color(0xFF43A047)
 
+/**
+ * 資產走勢折線圖。雜項 17：點一下選最近的點（垂直線＋圓點＋上方標籤）；按住後拖動可沿線移動，
+ * 不會和看板左右翻頁搶手勢。再點同一點或點標籤取消；資料（範圍、模式）變了也會取消。
+ *
+ * @param points 與 [values] 一一對應的點（AssetChartCalculator.visiblePoints）
+ */
 @Composable
-private fun AssetLineChart(values: List<Double>) {
-    Canvas(modifier = Modifier.fillMaxSize().padding(8.dp)) {
-        val maxVal = values.max()
-        val minVal = values.min()
-        // 數值完全相同時畫在正中間
-        val range = (maxVal - minVal).takeIf { it > 0 }
-        val stepX = size.width / (values.size - 1)
+private fun AssetLineChart(points: List<AssetHistoryPoint>, values: List<Double>, mode: AssetChartMode) {
+    var selected by remember(values) { mutableStateOf<Int?>(null) }
 
-        val points = values.mapIndexed { index, value ->
-            val ratio = if (range != null) ((value - minVal) / range).toFloat() else 0.5f
-            Offset(index * stepX, size.height - ratio * size.height)
+    Box(modifier = Modifier.fillMaxSize()) {
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(8.dp)
+                .pointerInput(values) {
+                    detectTapGestures { offset ->
+                        val index = ChartPointLocator.nearestIndex(offset.x, size.width.toFloat(), values.size)
+                        selected = if (index == selected) null else index
+                    }
+                }
+                .pointerInput(values) {
+                    detectDragGesturesAfterLongPress(
+                        onDragStart = { offset ->
+                            selected = ChartPointLocator.nearestIndex(offset.x, size.width.toFloat(), values.size)
+                        },
+                        onDrag = { change, _ ->
+                            change.consume()
+                            selected = ChartPointLocator.nearestIndex(change.position.x, size.width.toFloat(), values.size)
+                        }
+                    )
+                }
+        ) {
+            val maxVal = values.max()
+            val minVal = values.min()
+            // 數值完全相同時畫在正中間
+            val range = (maxVal - minVal).takeIf { it > 0 }
+            val stepX = size.width / (values.size - 1)
+
+            val offsets = values.mapIndexed { index, value ->
+                val ratio = if (range != null) ((value - minVal) / range).toFloat() else 0.5f
+                Offset(index * stepX, size.height - ratio * size.height)
+            }
+
+            val linePath = Path().apply {
+                offsets.forEachIndexed { i, p -> if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y) }
+            }
+            val fillPath = Path().apply {
+                addPath(linePath)
+                lineTo(offsets.last().x, size.height)
+                lineTo(offsets.first().x, size.height)
+                close()
+            }
+
+            drawPath(
+                path = fillPath,
+                brush = Brush.verticalGradient(listOf(LineColor.copy(alpha = 0.25f), Color.Transparent))
+            )
+            drawPath(
+                path = linePath,
+                color = LineColor,
+                style = Stroke(width = 4f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+            )
+            val selectedOffset = selected?.let { offsets.getOrNull(it) }
+            if (selectedOffset != null) {
+                drawLine(
+                    color = Color.Gray,
+                    start = Offset(selectedOffset.x, 0f),
+                    end = Offset(selectedOffset.x, size.height),
+                    strokeWidth = 2f
+                )
+                drawCircle(Color.White, radius = 9f, center = selectedOffset)
+                drawCircle(LineColor, radius = 6f, center = selectedOffset)
+            } else {
+                drawCircle(LineColor, radius = 6f, center = offsets.last())
+            }
         }
 
-        val linePath = Path().apply {
-            points.forEachIndexed { i, p -> if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y) }
+        val index = selected
+        val point = index?.let { points.getOrNull(it) }
+        val value = index?.let { values.getOrNull(it) }
+        if (point != null && value != null) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 4.dp)
+                    .background(Color.White.copy(alpha = 0.9f), RoundedCornerShape(6.dp))
+                    .clickable { selected = null }
+                    .padding(horizontal = 8.dp, vertical = 2.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(AssetChartSelectionText.title(point, mode, value), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                AssetChartSelectionText.detail(point, mode)?.let {
+                    Text(it, fontSize = 11.sp, color = Color.Gray)
+                }
+            }
         }
-        val fillPath = Path().apply {
-            addPath(linePath)
-            lineTo(points.last().x, size.height)
-            lineTo(points.first().x, size.height)
-            close()
-        }
-
-        drawPath(
-            path = fillPath,
-            brush = Brush.verticalGradient(listOf(LineColor.copy(alpha = 0.25f), Color.Transparent))
-        )
-        drawPath(
-            path = linePath,
-            color = LineColor,
-            style = Stroke(width = 4f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-        )
-        drawCircle(LineColor, radius = 6f, center = points.last())
     }
 }
