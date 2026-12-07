@@ -12,9 +12,13 @@ data class FuturesDataRefreshResult(
     val margins: FuturesMarginRefreshResult,
     val intraday: FuturesIntradayRefreshResult = FuturesIntradayRefreshResult()
 ) {
-    /** 合併日行情與 MIS：MIS 抓到的不算抓不到，給畫面顯示用 */
+    /**
+     * 合併日行情與 MIS，給畫面顯示用：MIS 抓到的不算抓不到；
+     * MIS 有更新時不算「1 小時內已更新過」（日行情的節流只代表日行情沒重抓）。
+     */
     fun mergedFutures(): FuturesQuoteRefreshResult = futures.copy(
         updated = (futures.updated + intraday.updated).distinct(),
-        failed = futures.failed.filter { it !in intraday.updated }
+        failed = futures.failed.filter { it !in intraday.updated },
+        skippedAsFresh = futures.skippedAsFresh && intraday.updated.isEmpty()
     )
 }
