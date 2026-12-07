@@ -3,6 +3,9 @@ package com.example.stock.core.domain.hedge.usecase
 import com.example.stock.core.domain.hedge.calc.HedgeDisplayRounding
 import com.example.stock.core.domain.hedge.fake.HedgeTestEnvironment
 import com.example.stock.core.domain.hedge.model.CheckpointStatus
+import com.example.stock.core.domain.hedge.model.FuturesQuote
+import com.example.stock.core.domain.hedge.model.ComboPriceSource
+import com.example.stock.core.domain.hedge.model.ComboLeg
 import com.example.stock.core.domain.hedge.model.ContractLots
 import com.example.stock.core.domain.hedge.model.FuturesPriceSource
 import com.example.stock.core.domain.hedge.model.FuturesSide
@@ -18,6 +21,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -526,5 +530,54 @@ class ObserveHedgeOverviewUseCaseTest {
         env.setManualPrice(10_250L, contractMonth = "202611")
 
         assertTrue(overview().expiredOpenPositions.isEmpty())
+    }
+
+    // ---------- 雜項 23：多契約候選組合 ----------
+
+    @Test
+    fun `到檢查點且在區間外時列出候選組合 依總口數排序`() = runTest {
+        env.rebalanceRecords.add(baseline(900_000L))
+        env.setBaseValue(1_070_000L)
+        env.addOpenPosition(lots = 3L)
+        env.setManualPrice(10_250L)
+        // 鎖利 TMF 多單：手上只有多單的契約也用它的現價（每口 220,000）
+        env.addOpenPosition(lots = 1L, side = FuturesSide.LONG, contractCode = "TMF", openPriceTimes100 = 2_200_000L)
+        env.setManualPrice(2_200_000L, contractCode = "TMF")
+
+        val result = overview()
+
+        // 目前 87,500（8.18%）；+1 微台 → 307,500（28.74%）、+2 SRF → 292,500（27.34%）
+        assertEquals(listOf(ComboLeg("TMF", 1L)), result.combos[0].legs)
+        assertEquals(2_874L, HedgeDisplayRounding.ratioToBp(result.combos[0].ratioAfter))
+        assertEquals(listOf(ComboLeg("SRF", 2L)), result.combos[1].legs)
+        // 大台、小台沒有部位也沒有近月價格，不列入
+        assertEquals(listOf("SRF", "TMF"), result.comboContracts.map { it.contractCode }.sorted())
+    }
+
+    @Test
+    fun `未到檢查點時不算候選組合`() = runTest {
+        env.setBaseValue(1_070_000L)
+        env.addOpenPosition(lots = 1L)
+        env.setManualPrice(10_250L)
+
+        assertTrue(overview().combos.isEmpty())
+    }
+
+    @Test
+    fun `沒有部位的契約用近月價格參與組合`() = runTest {
+        env.rebalanceRecords.add(baseline(900_000L))
+        env.setBaseValue(1_070_000L)
+        env.addOpenPosition(lots = 2L)
+        env.setManualPrice(10_250L)
+        env.futuresQuotes.saveAll(
+            listOf(
+                FuturesQuote("TMF", "202612", 2_200_000L, true, LocalDate(2026, 11, 13), Instant.parse("2026-11-14T01:00:00Z"))
+            )
+        )
+
+        val tmf = overview().comboContracts.single { it.contractCode == "TMF" }
+
+        assertEquals(ComboPriceSource.NEAR_MONTH, tmf.priceSource)
+        assertEquals("202612", tmf.priceMonth)
     }
 }

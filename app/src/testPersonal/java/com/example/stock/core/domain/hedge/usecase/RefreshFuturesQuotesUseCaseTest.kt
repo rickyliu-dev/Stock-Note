@@ -50,8 +50,9 @@ class RefreshFuturesQuotesUseCaseTest {
         fetchedAt = Instant.parse("2026-11-14T01:00:00Z")
     )
 
+    // 雜項 23（2026-12-07 同意修改）：原本只存有部位的契約月份（共 2 筆），改成順便存各契約的近月價格
     @Test
-    fun `只抓有未平倉部位的契約月份 寫入結算價`() = runTest {
+    fun `抓有未平倉部位的契約月份 寫入結算價 並順便存各契約近月`() = runTest {
         useDefaultQuoteCodes()
         env.addOpenPosition(lots = 3L, contractCode = "SRF", contractMonth = "202612")
         env.addOpenPosition(lots = 1L, contractCode = "TX", contractMonth = "202701", openPriceTimes100 = 3_500_000L)
@@ -64,7 +65,10 @@ class RefreshFuturesQuotesUseCaseTest {
         assertEquals(8_440L, saved.getValue("SRF" to "202612").priceTimes100)
         assertEquals(3_593_300L, saved.getValue("TX" to "202701").priceTimes100)
         assertEquals(LocalDate(2026, 11, 20), saved.getValue("SRF" to "202612").tradingDate)
-        assertEquals(2, env.futuresQuotes.quotes.value.size)
+        // 近月 202612：SRF 已經在上面（有部位），不重複；週契約（202612W1）不算
+        assertEquals(listOf("MTX 202612", "TMF 202612", "TX 202612"), result.nearMonth)
+        assertEquals(3_580_000L, saved.getValue("MTX" to "202612").priceTimes100)
+        assertEquals(5, env.futuresQuotes.quotes.value.size)
     }
 
     @Test

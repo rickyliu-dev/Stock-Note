@@ -2,10 +2,12 @@ package com.example.stock.core.domain.hedge.usecase
 
 import com.example.stock.core.domain.hedge.calc.ExpiredPositionDetector
 import com.example.stock.core.domain.hedge.calc.ManualPriceExpiry
+import com.example.stock.core.domain.hedge.calc.SettlementDateCalculator
 import com.example.stock.core.domain.hedge.calc.TaifexDailyReportParser
 import com.example.stock.core.domain.hedge.repository.FuturesManualPriceRepository
 import com.example.stock.core.domain.hedge.model.FuturesQuote
 import com.example.stock.core.domain.hedge.model.FuturesQuoteRefreshResult
+import com.example.stock.core.domain.hedge.model.TaifexDailyQuote
 import com.example.stock.core.domain.hedge.repository.FuturesContractSpecRepository
 import com.example.stock.core.domain.hedge.repository.FuturesPositionRepository
 import com.example.stock.core.domain.hedge.repository.FuturesQuoteFetcher
@@ -14,11 +16,14 @@ import com.example.stock.core.domain.hedge.repository.HedgeClock
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
+import kotlinx.datetime.Instant
+import kotlinx.datetime.LocalDate
 import kotlin.time.Duration.Companion.hours
 
 /**
  * 從期交所日行情更新期貨價格（卡 3-6）。只抓有未平倉部位的「契約＋月份」，不抓選擇權；
  * 已過預估結算日的月份不抓，另外列在 expired（雜項 21）。
+ * 有送請求時，順便存下每個契約的近月價格（雜項 23，組合建議用），列在 nearMonth。
  * 和「更新所有帳戶的報價」一起執行，不自動、不背景排程。抓不到的不覆蓋舊價格。
  * 每個要抓的契約月份在 1 小時內都已經抓過時不送請求（2026-11-21 決定，避免頻繁存取期交所）。
  */
@@ -88,14 +93,43 @@ class RefreshFuturesQuotesUseCase @Inject constructor(
                 )
             }
         }
-        if (found.isNotEmpty()) quoteRepository.saveAll(found)
+        // 雜項 23：順便存下每個契約的近月價格（手上沒有這個契約時，組合建議用它）；不另外送請求
+        val nearMonth = nearMonthQuotes(report, quoteCodeByContract, today, now)
+            .filter { near -> found.none { it.contractCode == near.contractCode && it.contractMonth == near.contractMonth } }
+        if (found.isNotEmpty() || nearMonth.isNotEmpty()) quoteRepository.saveAll(found + nearMonth)
         return FuturesQuoteRefreshResult(
             updated = found.map { "${it.contractCode} ${it.contractMonth}" },
+            nearMonth = nearMonth.map { "${it.contractCode} ${it.contractMonth}" },
             failed = failed,
             clearedManual = clearSupersededManualPrices(found),
             expired = expired
         )
     }
+
+    /**
+     * 每個有期交所代碼的契約，取近月 = 預估結算日還沒過、最快結算的月份（只看 yyyyMM 的月契約，不看週契約）。
+     */
+    private fun nearMonthQuotes(
+        report: List<TaifexDailyQuote>,
+        quoteCodeByContract: Map<String, String?>,
+        today: LocalDate,
+        now: Instant
+    ): List<FuturesQuote> = quoteCodeByContract.mapNotNull { (contractCode, quoteCode) ->
+        if (quoteCode == null) return@mapNotNull null
+        val near = report
+            .filter { it.quoteCode == quoteCode && SettlementDateCalculator.isValidContractMonth(it.contractMonth) }
+            .filter { !ExpiredPositionDetector.isExpiredMonth(it.contractMonth, today) }
+            .minByOrNull { it.contractMonth }
+            ?: return@mapNotNull null
+        FuturesQuote(
+            contractCode = contractCode,
+            contractMonth = near.contractMonth,
+            priceTimes100 = near.priceTimes100,
+            isSettlement = near.isSettlement,
+            tradingDate = near.tradingDate,
+            fetchedAt = now
+        )
+    }.sortedBy { it.contractCode }
 
     /** 手動現價在這次抓到的價格產生（該交易日 13:45）之前輸入的，清除，改用期交所價格 */
     private suspend fun clearSupersededManualPrices(found: List<FuturesQuote>): List<String> {

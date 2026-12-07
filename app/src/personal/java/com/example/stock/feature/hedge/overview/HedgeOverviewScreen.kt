@@ -37,7 +37,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.stock.core.domain.hedge.calc.HedgeDisplayRounding
 import com.example.stock.core.domain.hedge.model.CheckpointStatus
 import com.example.stock.core.domain.hedge.model.HedgeBandStatus
 import com.example.stock.core.domain.hedge.model.HedgeOverview
@@ -131,7 +130,7 @@ fun HedgeOverviewScreen(
                 onAskConflicts = viewModel::askConflictsAgain
             )
             overview.reservePool?.let { pool ->
-                ReservePoolSection(pool = pool, rules = overview.rules, onOpenCashAccounts = { onNavigate(HedgeRoutes.CASH_ACCOUNTS) })
+                ReservePoolSection(pool = pool, rules = overview.rules, referenceContractCode = overview.referenceContractCode, onOpenCashAccounts = { onNavigate(HedgeRoutes.CASH_ACCOUNTS) })
             }
 
             HedgeSectionCard(title = "動作") {
@@ -407,8 +406,6 @@ private fun RatioSection(overview: HedgeOverview, symbolConflictCount: Int, onAs
 @Composable
 private fun AdviceText(overview: HedgeOverview) {
     val status = overview.ratio.status
-    val rules = overview.rules
-    val target = overview.targetLots
 
     when {
         status == HedgeBandStatus.NO_BASE -> HedgeHint("沒有勾選任何避險標的。到「避險標的」勾選後才會有避險基礎與比例。")
@@ -421,22 +418,30 @@ private fun AdviceText(overview: HedgeOverview) {
 
         status == HedgeBandStatus.IN_BAND -> Text("區間內，不用調整。", fontWeight = FontWeight.Bold)
 
-        target != null -> {
-            Text(
-                text = HedgeLotsText.suggestion(target, overview.referenceContractCode),
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary
-            )
-            // 規模小的時候一口佔比很大，調整後可能仍在區間外
-            val afterBp = HedgeDisplayRounding.ratioToBp(target.ratioAfter)
-            if (afterBp < rules.lowerBandBp || afterBp > rules.upperBandBp) {
-                HedgeHint("調整後仍在區間外，但已是最接近目標的口數。")
+        // 雜項 23：只列調整後落在區間內的組合，依總口數由少到多，最多 3 個
+        overview.combos.isNotEmpty() -> {
+            Text("候選組合（依總口數由少到多）", fontWeight = FontWeight.Bold)
+            overview.combos.forEachIndexed { index, combo ->
+                Text(
+                    text = "${index + 1}. ${HedgeComboText.title(combo)}",
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                HedgeHint(HedgeComboText.detail(combo))
             }
+            HedgeHint(HedgeComboText.prices(overview.comboContracts))
         }
 
-        overview.hasMultipleContracts -> HedgeHint("到檢查點且在區間外，但有多種契約的空單並存，不提供建議口數，請自行判斷。")
+        overview.comboContracts.isEmpty() -> HedgeHint(
+            "到檢查點且在區間外，但沒有任何契約的價格可以計算每口名目，不提供建議。" +
+                "請按「更新所有帳戶的報價與期貨價格」，或到「期貨部位」輸入手動現價。"
+        )
 
-        else -> HedgeHint("到檢查點且在區間外，但沒有現價可以計算每口名目，不提供建議口數。可到「期貨部位」輸入手動現價。")
+        // 每種組合都會跨過區間：一口切太大，這次不用動作
+        else -> {
+            Text("沒有能落進區間的調整組合，這次不用動作。", fontWeight = FontWeight.Bold)
+            HedgeHint(HedgeComboText.prices(overview.comboContracts))
+        }
     }
 }
 

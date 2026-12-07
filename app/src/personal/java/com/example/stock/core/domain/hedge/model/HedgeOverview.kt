@@ -24,6 +24,8 @@ import kotlinx.datetime.LocalDate
  * @param reservePool 備用金池（卡 29，架構 6.9）；取代輔助 A 的資金試算與手動活存
  * @param notionalPerLot 每口名目（建議口數用的那一口，架構 6.4）；多種契約並存或沒有現價時為 null
  * @param referenceContractCode 參考契約代碼（建議口數用哪個契約加減）；notionalPerLot 為 null 時也是 null
+ * @param combos 多契約候選組合（雜項 23）：只有「到檢查點、比例在區間外」才算；只列調整後落在區間內的，最多 3 個，沒有就是空清單
+ * @param comboContracts 參與組合的契約與每口名目（契約設定裡有價格的契約；沒價格的不列）
  * @param otherNetNotional 其他淨名目 = 淨名目（空 − 多，不截斷）− 口數 × 每口名目，可為負數；
  *        notionalPerLot 為 null 時也是 null。再平衡紀錄反推調整前比例用
  */
@@ -49,5 +51,7 @@ data class HedgeOverview(
     val reservePool: ReservePool? = null,
     val notionalPerLot: BigDecimal? = null,
     val referenceContractCode: String? = null,
+    val combos: List<HedgeCombo> = emptyList(),
+    val comboContracts: List<ComboContract> = emptyList(),
     val otherNetNotional: BigDecimal? = null
 )

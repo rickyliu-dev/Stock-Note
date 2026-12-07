@@ -22,7 +22,12 @@ import com.example.stock.feature.hedge.common.HedgeSectionCard
  * 要加空時，同一區下方多一段「加空資金」。
  */
 @Composable
-fun ReservePoolSection(pool: ReservePool, rules: HedgeRules, onOpenCashAccounts: () -> Unit) {
+fun ReservePoolSection(
+    pool: ReservePool,
+    rules: HedgeRules,
+    referenceContractCode: String? = null,
+    onOpenCashAccounts: () -> Unit
+) {
     HedgeSectionCard(title = "備用金池") {
         HedgeLabelValue("現金合計", HedgeFormat.money(pool.cashTotal))
         if (!pool.hasCashAccount) HedgeHint("尚未選擇現金帳戶，現金當作 0。")
@@ -52,7 +57,7 @@ fun ReservePoolSection(pool: ReservePool, rules: HedgeRules, onOpenCashAccounts:
             Text("選擇現金帳戶")
         }
 
-        pool.addShort?.let { AddShortLines(it, pool, rules) }
+        pool.addShort?.let { AddShortLines(it, pool, rules, referenceContractCode) }
     }
 }
 
@@ -92,9 +97,11 @@ private fun AdviceLines(pool: ReservePool, rules: HedgeRules) {
 
 /** 加空資金（架構 6.9「加空」各列）；沿用輔助 A 的「少加一口」 */
 @Composable
-private fun AddShortLines(add: AddShortFunding, pool: ReservePool, rules: HedgeRules) {
+private fun AddShortLines(add: AddShortFunding, pool: ReservePool, rules: HedgeRules, referenceContractCode: String?) {
     HorizontalDivider()
-    Text("加空資金（加空 ${add.suggestedAddLots} 口）", fontWeight = FontWeight.Bold)
+    // 雜項 23：建議改成候選組合後，這裡仍是用參考契約單一契約加空估算，標明是哪個契約
+    val contractText = referenceContractCode?.let { "以 $it " } ?: ""
+    Text("加空資金（${contractText}加空 ${add.suggestedAddLots} 口估算）", fontWeight = FontWeight.Bold)
     if (add.isMarginPerLotMissing) {
         HedgeHint("契約設定的每口原始保證金還是 0，算不出加空所需資金。請到「契約設定」輸入。", isError = true)
         return

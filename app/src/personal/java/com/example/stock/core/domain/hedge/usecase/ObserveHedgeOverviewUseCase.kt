@@ -2,10 +2,12 @@ package com.example.stock.core.domain.hedge.usecase
 
 import com.example.stock.core.domain.hedge.HedgeSymbolConfigRepository
 import com.example.stock.core.domain.hedge.calc.CheckpointEvaluator
+import com.example.stock.core.domain.hedge.calc.ComboContractSelector
 import com.example.stock.core.domain.hedge.calc.ExpiredPositionDetector
 import com.example.stock.core.domain.hedge.calc.FuturesValuationCalculator
 import com.example.stock.core.domain.hedge.calc.HedgeBaseCalculator
 import com.example.stock.core.domain.hedge.calc.HedgeCashAccountCalculator
+import com.example.stock.core.domain.hedge.calc.HedgeComboCalculator
 import com.example.stock.core.domain.hedge.calc.HedgeLotsCalculator
 import com.example.stock.core.domain.hedge.calc.HedgeRatioEvaluator
 import com.example.stock.core.domain.hedge.calc.MaintenanceEvaluator
@@ -18,6 +20,7 @@ import com.example.stock.core.domain.hedge.model.FuturesContractSpec
 import com.example.stock.core.domain.hedge.model.FuturesExposure
 import com.example.stock.core.domain.hedge.model.FuturesPositionValuation
 import com.example.stock.core.domain.hedge.model.FuturesPriceSource
+import com.example.stock.core.domain.hedge.model.FuturesQuote
 import com.example.stock.core.domain.hedge.model.FuturesSide
 import com.example.stock.core.domain.hedge.model.HedgeBandStatus
 import com.example.stock.core.domain.hedge.model.HedgeCashAccountRow
@@ -84,7 +87,8 @@ class ObserveHedgeOverviewUseCase @Inject constructor(
                     positions.filter { it.isOpen }, specs, manualPrices, quotePrices, autoQuotes
                 ),
                 specs = specs,
-                quotePrices = quotePrices
+                quotePrices = quotePrices,
+                quotes = autoQuotes
             )
         }
 
@@ -169,6 +173,21 @@ class ObserveHedgeOverviewUseCase @Inject constructor(
             rules = rules
         )
 
+        // 雜項 23：多契約候選組合，和建議口數一樣只在「到檢查點、比例在區間外」時才算
+        val comboContracts = ComboContractSelector.select(
+            computable, futures.specs, futures.quotes, futures.quotePrices, today
+        )
+        val combos = if (checkpoint.status is CheckpointStatus.Reached && isOutOfBand(ratio.status)) {
+            HedgeComboCalculator.calculate(
+                baseValue = baseValue,
+                currentNetNotional = BigDecimal(notional.grossShort - notional.grossLong),
+                contracts = comboContracts,
+                rules = rules
+            )
+        } else {
+            emptyList()
+        }
+
         // 卡 29：備用金池一直都算；建議要加空時多算加空資金
         val addLots = if (targetLots != null && targetLots.lotsDiff > 0L && reference != null) targetLots.lotsDiff else 0L
         val reservePool = ReservePoolCalculator.calculate(
@@ -205,6 +224,8 @@ class ObserveHedgeOverviewUseCase @Inject constructor(
             reservePool = reservePool,
             notionalPerLot = reference?.notionalPerLot,
             referenceContractCode = reference?.spec?.code,
+            combos = combos,
+            comboContracts = comboContracts,
             otherNetNotional = otherNetNotional
         )
     }
@@ -234,12 +255,15 @@ class ObserveHedgeOverviewUseCase @Inject constructor(
         reference: ReferenceLot?,
         rules: HedgeRules
     ): TargetLots? {
-        val outOfBand = status == HedgeBandStatus.BELOW ||
-            status == HedgeBandStatus.ABOVE ||
-            status == HedgeBandStatus.NO_SHORT
-        if (!reached || !outOfBand || reference == null) return null
+        if (!reached || !isOutOfBand(status) || reference == null) return null
         return TargetLotsCalculator.calculate(baseValue, reference.notionalPerLot, netShortLots, rules.targetBp, otherNetNotional)
     }
+
+    /** 比例在區間外（無空單也算） */
+    private fun isOutOfBand(status: HedgeBandStatus): Boolean =
+        status == HedgeBandStatus.BELOW ||
+            status == HedgeBandStatus.ABOVE ||
+            status == HedgeBandStatus.NO_SHORT
 
     private data class SpotInputs(
         val baseValue: Long,
@@ -249,7 +273,8 @@ class ObserveHedgeOverviewUseCase @Inject constructor(
     private data class FuturesInputs(
         val openValuations: List<FuturesPositionValuation>,
         val specs: List<FuturesContractSpec>,
-        val quotePrices: Map<String, BigDecimal>
+        val quotePrices: Map<String, BigDecimal>,
+        val quotes: List<FuturesQuote>
     )
 
     private data class RecordInputs(
