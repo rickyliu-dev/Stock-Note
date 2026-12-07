@@ -1,7 +1,7 @@
 package com.example.stock.core.data.market
 
 import com.example.stock.core.domain.model.TransactionItem
-import com.example.stock.core.data.repository.TransactionRepository
+import com.example.stock.core.domain.repository.TransactionRepository
 import com.example.stock.core.domain.market.DailyClose
 import com.example.stock.core.domain.market.DailyCloseTable
 import com.example.stock.core.domain.market.MarketDataFormatException

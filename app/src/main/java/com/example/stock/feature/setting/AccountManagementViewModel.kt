@@ -2,10 +2,10 @@ package com.example.stock.feature.setting
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.stock.core.data.model.Account
-import com.example.stock.core.data.repository.AssetHistoryRepository
+import com.example.stock.core.domain.model.Account
+import com.example.stock.core.domain.repository.AssetHistoryRepository
 import com.example.stock.core.domain.repository.SettingsRepository
-import com.example.stock.core.data.repository.TransactionRepository
+import com.example.stock.core.domain.repository.TransactionRepository
 import com.example.stock.core.domain.DeleteAccountUseCase
 import com.example.stock.core.domain.asset.MissingSnapshotDates
 import com.example.stock.core.util.AssetBackfillScheduler

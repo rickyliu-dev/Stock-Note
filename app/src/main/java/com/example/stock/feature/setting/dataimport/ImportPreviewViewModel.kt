@@ -5,7 +5,7 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.stock.core.domain.repository.SettingsRepository
-import com.example.stock.core.data.repository.TransactionRepository
+import com.example.stock.core.domain.repository.TransactionRepository
 import com.example.stock.core.domain.dataimport.BuildImportSummaryUseCase
 import com.example.stock.core.domain.dataimport.ImportDuplicateDetector
 import com.example.stock.core.domain.dataimport.ImportPlanner

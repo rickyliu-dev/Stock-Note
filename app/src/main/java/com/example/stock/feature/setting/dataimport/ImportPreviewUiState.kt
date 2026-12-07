@@ -1,6 +1,6 @@
 package com.example.stock.feature.setting.dataimport
 
-import com.example.stock.core.data.model.Account
+import com.example.stock.core.domain.model.Account
 import com.example.stock.core.domain.dataimport.ImportSymbolSummary
 import com.example.stock.core.domain.dataimport.ImportedRow
 

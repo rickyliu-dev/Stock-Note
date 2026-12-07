@@ -1,7 +1,7 @@
 package com.example.stock.core.data.repository
 
 import com.example.stock.core.domain.quote.StockQuote
-import com.example.stock.core.data.model.Account
+import com.example.stock.core.data.model.AccountEntity
 import com.example.stock.core.data.model.StockPriceEntity
 import com.example.stock.core.data.model.Transaction
 import com.example.stock.core.data.model.TransactionDao
@@ -56,7 +56,7 @@ class TransactionRepositoryImplTest {
     @Test
     fun `已有帳戶時不建立預設帳戶`() = runTest {
         every { dao.getAllAccounts() } returns
-                flowOf(listOf(Account(id = 7L, name = "我的帳戶", currency = "TWD")))
+                flowOf(listOf(AccountEntity(id = 7L, name = "我的帳戶", currency = "TWD")))
         createRepo()
         coVerify(exactly = 0) { dao.upsertAccount(any()) }
     }
@@ -139,7 +139,7 @@ class TransactionRepositoryImplTest {
     @Test
     fun `匯入時用傳入名稱建立新帳戶，每筆交易都改指派到新帳戶 id`() = runTest {
         val newId = 42L
-        val accountSlot = slot<Account>()
+        val accountSlot = slot<AccountEntity>()
         coEvery { dao.insertAccount(capture(accountSlot)) } returns newId
 
         val items = listOf(

@@ -23,7 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import com.example.stock.core.data.model.AssetHistoryRange
+import com.example.stock.core.domain.model.AssetHistoryRange
 import com.example.stock.core.domain.asset.AssetChartMode
 import com.example.stock.core.domain.asset.AssetHistoryPoint
 import com.example.stock.feature.home.DashboardPage

@@ -1,6 +1,6 @@
 package com.example.stock.feature.setting
 
-import com.example.stock.core.data.model.Account
+import com.example.stock.core.domain.model.Account
 
 /**
  * 清除走勢後詢問「要立即補回嗎？」用的估計值（卡 A3）。

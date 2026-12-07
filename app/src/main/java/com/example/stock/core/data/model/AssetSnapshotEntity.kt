@@ -3,7 +3,6 @@ package com.example.stock.core.data.model
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
-import kotlinx.datetime.minus
 
 /**
  * 每個帳戶每天一筆的總資產紀錄，供資產走勢圖使用
@@ -14,7 +13,7 @@ import kotlinx.datetime.minus
     primaryKeys = ["accountId", "date"],
     foreignKeys = [
         ForeignKey(
-            entity = Account::class,
+            entity = AccountEntity::class,
             parentColumns = ["id"],
             childColumns = ["accountId"],
             onDelete = ForeignKey.CASCADE
@@ -22,7 +21,7 @@ import kotlinx.datetime.minus
     ],
     indices = [Index("accountId")]
 )
-data class AssetSnapshot(
+data class AssetSnapshotEntity(
     val accountId: Long,
     // ISO 格式 (yyyy-MM-dd)，與交易紀錄的日期格式相同，字串比較即可排序
     val date: String,

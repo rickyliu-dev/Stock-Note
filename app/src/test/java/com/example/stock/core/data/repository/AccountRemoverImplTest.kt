@@ -1,11 +1,12 @@
 package com.example.stock.core.data.repository
 
-import com.example.stock.core.data.model.Account
+import com.example.stock.core.domain.model.Account
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
+import com.example.stock.core.domain.repository.TransactionRepository
 
 class AccountRemoverImplTest {
 

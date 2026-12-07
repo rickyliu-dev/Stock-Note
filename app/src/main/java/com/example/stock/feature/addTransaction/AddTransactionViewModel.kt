@@ -11,13 +11,13 @@ import com.example.stock.core.data.DateFormatter.formatToTwoDigits
 import com.example.stock.core.data.DateProvider
 import com.example.stock.core.data.EnterConstants
 import com.example.stock.core.domain.model.MarketConstants
-import com.example.stock.core.data.model.Account
+import com.example.stock.core.domain.model.Account
 import com.example.stock.core.domain.model.MarketAvailability
 import com.example.stock.core.domain.model.SearchRegion
 import com.example.stock.core.domain.model.TransactionItem
 import com.example.stock.core.domain.model.TransactionType
 import com.example.stock.core.domain.repository.SettingsRepository
-import com.example.stock.core.data.repository.TransactionRepository
+import com.example.stock.core.domain.repository.TransactionRepository
 import com.example.stock.core.domain.repository.StockRepository
 import com.example.stock.core.domain.CalculateTransactionUseCase
 import com.example.stock.navigation.AllScreens

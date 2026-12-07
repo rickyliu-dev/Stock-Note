@@ -1,7 +1,9 @@
 package com.example.stock.core.data.repository
 
 import com.example.stock.core.domain.quote.StockQuote
-import com.example.stock.core.data.model.Account
+import com.example.stock.core.data.model.AccountEntity
+import com.example.stock.core.data.model.AccountMapper
+import com.example.stock.core.domain.model.Account
 import com.example.stock.core.data.model.StockPriceEntity
 import com.example.stock.core.data.model.Transaction
 import com.example.stock.core.data.model.TransactionDao
@@ -17,6 +19,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
+import com.example.stock.core.domain.repository.TransactionRepository
 
 @Singleton
 class TransactionRepositoryImpl @Inject constructor(
@@ -25,6 +28,7 @@ class TransactionRepositoryImpl @Inject constructor(
 ) : TransactionRepository {
     // 取得所有帳戶
     override val allAccounts: Flow<List<Account>> = transactionDao.getAllAccounts()
+        .map { list -> list.map(AccountMapper::toDomain) }
 
     init {
         appScope.launch { ensureDefaultAccount() }
@@ -33,7 +37,7 @@ class TransactionRepositoryImpl @Inject constructor(
     private suspend fun ensureDefaultAccount() {
         if (transactionDao.getAllAccounts().first().isEmpty()) {
             transactionDao.upsertAccount(
-                Account(id = 1L, name = "預設帳戶", currency = "TWD")
+                AccountEntity(id = 1L, name = "預設帳戶", currency = "TWD")
             )
         }
     }
@@ -109,24 +113,24 @@ class TransactionRepositoryImpl @Inject constructor(
     }
 
     override suspend fun upsertAccount(account: Account) {
-        transactionDao.upsertAccount(account)
+        transactionDao.upsertAccount(AccountMapper.toEntity(account))
     }
 
     override suspend fun deleteAccount(account: Account) {
-        transactionDao.deleteAccount(account)
+        transactionDao.deleteAccount(AccountMapper.toEntity(account))
     }
 
     override fun getAccountFlowById(id: Long): Flow<Account?> {
-        return transactionDao.getAccountFlowById(id)
+        return transactionDao.getAccountFlowById(id).map { it?.let(AccountMapper::toDomain) }
     }
 
     override suspend fun getAccountById(id: Long): Account? {
-        return transactionDao.getAccountById(id)
+        return transactionDao.getAccountById(id)?.let(AccountMapper::toDomain)
     }
 
     override suspend fun importTransactionsToNewAccount(accountName: String, items: List<TransactionItem>): Long {
         val newAccountId = transactionDao.insertAccount(
-            Account(
+            AccountEntity(
                 name = accountName,
                 currency = "TWD"
             )

@@ -1,7 +1,7 @@
-package com.example.stock.core.data.repository
+package com.example.stock.core.domain.repository
 
 import com.example.stock.core.domain.quote.StockQuote
-import com.example.stock.core.data.model.Account
+import com.example.stock.core.domain.model.Account
 import com.example.stock.core.domain.model.StockDetail
 import com.example.stock.core.domain.model.TransactionItem
 import com.example.stock.core.domain.model.SearchRegion

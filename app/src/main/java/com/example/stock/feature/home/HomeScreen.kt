@@ -82,7 +82,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.stock.core.ui.component.item.StockRowItem
 import com.example.stock.feature.home.component.DashboardHeader
-import com.example.stock.core.data.model.Account
+import com.example.stock.core.domain.model.Account
 import com.example.stock.core.domain.model.HomeSortOrder
 import com.example.stock.core.domain.model.TransactionItem
 import com.example.stock.feature.home.component.PortfolioSummary
@@ -131,7 +131,7 @@ fun HomeScreen(
     val selectedSymbols = viewModel.selectedSymbols
     var showDeleteConfirmDialog by remember { mutableStateOf(false) }
     var showMoveDialog by remember { mutableStateOf(false) }
-    var targetAccountForMove by remember { mutableStateOf<com.example.stock.core.data.model.Account?>(null) }
+    var targetAccountForMove by remember { mutableStateOf<com.example.stock.core.domain.model.Account?>(null) }
 
     // 2. 🟢 從 MainViewModel 觀察現在選中哪個分頁 (0 = 持有中, 1 = 已清倉)
     val selectedTabIndex by mainViewModel.selectedTabIndex.collectAsStateWithLifecycle()

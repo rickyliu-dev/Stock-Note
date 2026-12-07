@@ -1,4 +1,4 @@
-package com.example.stock.core.data.model
+package com.example.stock.core.domain.model
 
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate

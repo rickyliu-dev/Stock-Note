@@ -10,7 +10,7 @@ import com.example.stock.core.domain.model.TransactionType
     tableName = "transactions",
     foreignKeys = [
         ForeignKey(
-            entity = Account::class,
+            entity = AccountEntity::class,
             parentColumns = ["id"],
             childColumns = ["accountId"],
             onDelete = ForeignKey.CASCADE

@@ -70,7 +70,7 @@ fun HoldingsDetailScreen(
     val compactTransactionCard by viewModel.compactTransactionCard.collectAsState()
 
     var showMoveDialog by remember { mutableStateOf(false) }
-    var targetAccountForMove by remember { mutableStateOf<com.example.stock.core.data.model.Account?>(null) }
+    var targetAccountForMove by remember { mutableStateOf<com.example.stock.core.domain.model.Account?>(null) }
     var showDeleteConfirmDialog by remember { mutableStateOf(false) }
 
     // 攔截系統返回鍵

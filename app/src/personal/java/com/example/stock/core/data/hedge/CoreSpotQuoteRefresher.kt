@@ -2,7 +2,7 @@ package com.example.stock.core.data.hedge
 
 import com.example.stock.core.domain.quote.StockQuote
 import com.example.stock.core.domain.repository.StockRepository
-import com.example.stock.core.data.repository.TransactionRepository
+import com.example.stock.core.domain.repository.TransactionRepository
 import com.example.stock.core.domain.hedge.repository.HedgeClock
 import com.example.stock.core.domain.hedge.repository.SpotQuoteRefresher
 import com.example.stock.core.domain.quote.RefreshQuotesUseCase

@@ -1,7 +1,7 @@
 package com.example.stock.core.data.quote
 
 import com.example.stock.core.domain.quote.StockQuote
-import com.example.stock.core.data.repository.TransactionRepository
+import com.example.stock.core.domain.repository.TransactionRepository
 import com.example.stock.core.domain.quote.PriceQuote
 import com.example.stock.core.domain.quote.QuoteStore
 import javax.inject.Inject

@@ -11,17 +11,17 @@ import kotlinx.datetime.minus
 @Dao
 interface AssetSnapshotDao {
     @Upsert
-    suspend fun upsert(snapshot: AssetSnapshot)
+    suspend fun upsert(snapshot: AssetSnapshotEntity)
 
     /** 補缺日用：已經有那天的快照就略過，回傳 -1（卡 A3） */
     @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun insertIgnore(snapshot: AssetSnapshot): Long
+    suspend fun insertIgnore(snapshot: AssetSnapshotEntity): Long
 
     @Query("SELECT date FROM asset_snapshots WHERE accountId = :accountId")
     suspend fun datesByAccount(accountId: Long): List<String>
 
     @Query("SELECT * FROM asset_snapshots WHERE accountId = :accountId ORDER BY date ASC")
-    fun snapshotsByAccount(accountId: Long): Flow<List<AssetSnapshot>>
+    fun snapshotsByAccount(accountId: Long): Flow<List<AssetSnapshotEntity>>
 
     @Query("DELETE FROM asset_snapshots WHERE accountId = :accountId")
     suspend fun deleteByAccount(accountId: Long)

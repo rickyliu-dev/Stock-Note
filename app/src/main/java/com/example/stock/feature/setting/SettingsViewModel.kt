@@ -14,7 +14,7 @@ import com.example.stock.core.domain.model.AutoBackupInterval
 import com.example.stock.core.domain.model.DashboardSettingItem
 import com.example.stock.core.domain.model.TransactionItem
 import com.example.stock.core.domain.repository.SettingsRepository
-import com.example.stock.core.data.repository.TransactionRepository
+import com.example.stock.core.domain.repository.TransactionRepository
 import com.example.stock.core.util.AutoBackupScheduler
 import com.example.stock.core.util.BackupInspection
 import com.example.stock.core.util.CloudBackupInspection

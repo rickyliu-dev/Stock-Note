@@ -3,7 +3,7 @@ package com.example.stock.feature.report
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.stock.core.domain.repository.SettingsRepository
-import com.example.stock.core.data.repository.TransactionRepository
+import com.example.stock.core.domain.repository.TransactionRepository
 import com.example.stock.core.domain.DividendStatistics
 import com.example.stock.core.domain.GetStockInventoryUseCase
 import com.example.stock.core.domain.RealizedProfitStatistics

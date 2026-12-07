@@ -18,7 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.example.stock.core.data.model.Account
+import com.example.stock.core.domain.model.Account
 import com.example.stock.core.util.AssetBackfillState
 
 @OptIn(ExperimentalMaterial3Api::class)

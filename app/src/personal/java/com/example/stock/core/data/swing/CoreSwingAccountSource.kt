@@ -3,8 +3,8 @@ package com.example.stock.core.data.swing
 import android.util.Log
 import com.example.stock.core.domain.model.TransactionItem
 import com.example.stock.core.domain.model.TransactionType
-import com.example.stock.core.data.repository.AssetHistoryRepository
-import com.example.stock.core.data.repository.TransactionRepository
+import com.example.stock.core.domain.repository.AssetHistoryRepository
+import com.example.stock.core.domain.repository.TransactionRepository
 import com.example.stock.core.domain.GetStockInventoryUseCase
 import com.example.stock.core.domain.market.MarketDataRepository
 import com.example.stock.core.domain.swing.model.SwingAccount

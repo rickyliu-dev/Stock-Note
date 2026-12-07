@@ -12,25 +12,25 @@ import kotlinx.coroutines.flow.Flow
 interface TransactionDao {
     // --- 帳戶相關 ---
     @Query("SELECT * FROM accounts")
-    fun getAllAccounts(): Flow<List<Account>>
+    fun getAllAccounts(): Flow<List<AccountEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertAccount(account: Account): Long
+    suspend fun insertAccount(account: AccountEntity): Long
 
     @Upsert
-    suspend fun upsertAccount(account: Account): Long
+    suspend fun upsertAccount(account: AccountEntity): Long
 
     @Delete
-    suspend fun deleteAccount(account: Account)
+    suspend fun deleteAccount(account: AccountEntity)
 
     @Query("DELETE FROM accounts WHERE id = :id")
     suspend fun deleteAccountById(id: Long)
 
     @Query("SELECT * FROM accounts WHERE id = :id")
-    suspend fun getAccountById(id: Long): Account?
+    suspend fun getAccountById(id: Long): AccountEntity?
 
     @Query("SELECT * FROM accounts WHERE id = :id")
-    fun getAccountFlowById(id: Long): Flow<Account?>
+    fun getAccountFlowById(id: Long): Flow<AccountEntity?>
 
     // --- 交易相關 ---
     @Query("SELECT * FROM transactions WHERE accountId = :accountId ORDER BY date DESC, id DESC")
