@@ -3,7 +3,10 @@ package com.example.stock.core.domain.hedge.usecase
 import com.example.stock.core.domain.hedge.fake.HedgeTestEnvironment
 import com.example.stock.core.domain.hedge.model.FuturesContractSpec
 import com.example.stock.core.domain.hedge.model.TaifexMarginTable
+import com.example.stock.core.domain.hedge.model.TaifexMisProduct
+import com.example.stock.core.domain.hedge.model.TaifexMisSession
 import com.example.stock.core.domain.hedge.repository.FuturesMarginFetcher
+import com.example.stock.core.domain.hedge.repository.FuturesMisFetcher
 import com.example.stock.core.domain.hedge.repository.FuturesQuoteFetcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.Instant
@@ -43,9 +46,15 @@ class RefreshFuturesDataUseCaseTest {
             TaifexMarginTable.INDEX_FUTURES -> sample("margin_index.json")
         }
     }
+    // 雜項 24 第二段：這裡只測日行情與保證金，MIS 一律回「沒有資料」
+    private val misFetcher = object : FuturesMisFetcher {
+        override suspend fun fetchQuoteList(product: TaifexMisProduct, session: TaifexMisSession): String =
+            """{"RtCode":"2","RtMsg":"","RtData":null}"""
+    }
     private val refresh = RefreshFuturesDataUseCase(
         RefreshFuturesQuotesUseCase(env.positions, env.specs, quoteFetcher, env.futuresQuotes, env.clock, env.manualPrices),
-        RefreshFuturesMarginsUseCase(env.specs, marginFetcher)
+        RefreshFuturesMarginsUseCase(env.specs, marginFetcher),
+        RefreshFuturesIntradayUseCase(env.positions, env.specs, misFetcher, env.futuresQuotes, env.clock, env.manualPrices)
     )
 
     @Test

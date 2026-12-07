@@ -276,4 +276,23 @@ class RefreshFuturesQuotesUseCaseTest {
         assertEquals(1, fetcher.calls)
         assertTrue(result.expired.isEmpty())
     }
+
+    // ---------- 雜項 24 第二段：日行情不蓋掉較新的 MIS 價格 ----------
+
+    @Test
+    fun `已經有比日行情新的交易日價格時 日行情不覆蓋`() = runTest {
+        useDefaultQuoteCodes()
+        env.addOpenPosition(lots = 3L, contractCode = "SRF", contractMonth = "202612")
+        // MIS 已寫入 11/21 的盤中價；日行情樣本是 11/20
+        env.futuresQuotes.saveAll(
+            listOf(FuturesQuote("SRF", "202612", 8_500L, false, LocalDate(2026, 11, 21), Instant.parse("2026-11-21T01:00:00Z")))
+        )
+        env.clock.now = Instant.parse("2026-11-21T03:00:00Z")
+
+        refresh()
+
+        val srf = env.futuresQuotes.quotes.value.single { it.contractCode == "SRF" && it.contractMonth == "202612" }
+        assertEquals(8_500L, srf.priceTimes100)
+        assertEquals(LocalDate(2026, 11, 21), srf.tradingDate)
+    }
 }

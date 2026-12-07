@@ -11,6 +11,7 @@ import com.example.stock.core.domain.hedge.repository.HedgeClock
 import com.example.stock.core.domain.hedge.usecase.AddFuturesPositionUseCase
 import com.example.stock.core.domain.hedge.usecase.CloseFuturesPositionUseCase
 import com.example.stock.core.domain.hedge.usecase.ObserveFuturesPositionsUseCase
+import com.example.stock.core.domain.hedge.usecase.PollFuturesIntradayUseCase
 import com.example.stock.core.domain.hedge.usecase.SetFuturesManualPriceUseCase
 import com.example.stock.core.domain.hedge.usecase.UpdateFuturesPositionUseCase
 import com.example.stock.feature.hedge.common.HedgeInputParser
@@ -35,7 +36,8 @@ class FuturesPositionsViewModel @Inject constructor(
     private val updateFuturesPosition: UpdateFuturesPositionUseCase,
     private val closeFuturesPosition: CloseFuturesPositionUseCase,
     private val setFuturesManualPrice: SetFuturesManualPriceUseCase,
-    private val clock: HedgeClock
+    private val clock: HedgeClock,
+    private val pollIntraday: PollFuturesIntradayUseCase
 ) : ViewModel() {
 
     val uiState: StateFlow<FuturesPositionsUiState> = combine(
@@ -59,6 +61,11 @@ class FuturesPositionsViewModel @Inject constructor(
         SharingStarted.WhileSubscribed(5000),
         FuturesPositionsUiState(today = clock.today())
     )
+
+    /** 雜項 24 第二段：期貨部位頁看得到的時候，交易時段每 1 分鐘抓一次期交所即時價（畫面用 repeatOnLifecycle 呼叫） */
+    suspend fun pollFuturesIntraday() {
+        pollIntraday()
+    }
 
     /** 新增或修改部位。數字欄位在這裡轉換，數值範圍由 UseCase 驗證 */
     fun savePosition(form: FuturesPositionForm, onResult: (String?) -> Unit) {

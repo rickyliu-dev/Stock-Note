@@ -49,8 +49,10 @@ class RefreshFuturesQuotesUseCase @Inject constructor(
         if (targets.isEmpty()) return FuturesQuoteRefreshResult(emptyList(), emptyList(), expired = expired)
 
         val now = clock.now()
-        val fetchedAtByKey = quoteRepository.observeAll().first()
-            .associate { (it.contractCode to it.contractMonth) to it.fetchedAt }
+        val existing = quoteRepository.observeAll().first()
+        val fetchedAtByKey = existing.associate { (it.contractCode to it.contractMonth) to it.fetchedAt }
+        // 雜項 24 第二段：MIS 已經寫了比日行情新的交易日價格時，日行情（約落後一個交易日）不要蓋掉它
+        val existingDateByKey = existing.associate { (it.contractCode to it.contractMonth) to it.tradingDate }
         val allFresh = targets.all { target ->
             val fetchedAt = fetchedAtByKey[target] ?: return@all false
             now - fetchedAt < MIN_INTERVAL
@@ -96,7 +98,11 @@ class RefreshFuturesQuotesUseCase @Inject constructor(
         // 雜項 23：順便存下每個契約的近月價格（手上沒有這個契約時，組合建議用它）；不另外送請求
         val nearMonth = nearMonthQuotes(report, quoteCodeByContract, today, now)
             .filter { near -> found.none { it.contractCode == near.contractCode && it.contractMonth == near.contractMonth } }
-        if (found.isNotEmpty() || nearMonth.isNotEmpty()) quoteRepository.saveAll(found + nearMonth)
+        val toSave = (found + nearMonth).filter { quote ->
+            val existingDate = existingDateByKey[quote.contractCode to quote.contractMonth]
+            existingDate == null || existingDate <= quote.tradingDate
+        }
+        if (toSave.isNotEmpty()) quoteRepository.saveAll(toSave)
         return FuturesQuoteRefreshResult(
             updated = found.map { "${it.contractCode} ${it.contractMonth}" },
             nearMonth = nearMonth.map { "${it.contractCode} ${it.contractMonth}" },

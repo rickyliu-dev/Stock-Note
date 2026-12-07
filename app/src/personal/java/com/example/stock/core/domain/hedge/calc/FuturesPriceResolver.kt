@@ -31,7 +31,8 @@ object FuturesPriceResolver {
                 priceTimes100 = autoQuote.priceTimes100,
                 source = FuturesPriceSource.AUTO,
                 quoteDate = autoQuote.tradingDate,
-                isSettlement = autoQuote.isSettlement
+                isSettlement = autoQuote.isSettlement,
+                fetchedAt = autoQuote.fetchedAt
             )
         }
         if (proxyPrice != null && proxyPrice.signum() > 0) {

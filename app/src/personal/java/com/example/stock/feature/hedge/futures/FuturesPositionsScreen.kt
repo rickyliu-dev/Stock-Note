@@ -34,6 +34,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
 import com.example.stock.core.domain.hedge.model.FuturesManualPrice
 import com.example.stock.core.domain.hedge.model.FuturesPosition
 import com.example.stock.core.domain.hedge.model.FuturesPositionValuation
@@ -63,6 +67,12 @@ fun FuturesPositionsScreen(
     viewModel: FuturesPositionsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    // 雜項 24 第二段：看得到這頁的時候，期貨交易時段每 1 分鐘更新即時價；離開或切到背景就停止
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner, viewModel) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) { viewModel.pollFuturesIntraday() }
+    }
     var selectedTab by remember { mutableIntStateOf(0) }
 
     var formToEdit by remember { mutableStateOf<FuturesPositionForm?>(null) }
@@ -364,9 +374,16 @@ private fun priceSourceText(
         }
     }
     FuturesPriceSource.AUTO -> {
-        val date = valuation.price?.quoteDate?.let { "${it.monthNumber}/${it.dayOfMonth}" }.orEmpty()
-        val kind = if (valuation.price?.isSettlement == false) "最後成交價" else "結算價"
-        "期交所 $date $kind"
+        val price = valuation.price
+        val date = price?.quoteDate?.let { "${it.monthNumber}/${it.dayOfMonth}" }.orEmpty()
+        if (price?.isSettlement == false) {
+            // 雜項 24 第二段：MIS 盤中／夜盤成交價，顯示抓到的時間
+            val time = price.fetchedAt?.toLocalDateTime(TimeZone.currentSystemDefault())?.time
+                ?.let { "%02d:%02d".format(it.hour, it.minute) }
+            if (time != null) "期交所即時價（$time 更新）" else "期交所 $date 成交價"
+        } else {
+            "期交所 $date 結算價"
+        }
     }
     FuturesPriceSource.PROXY -> "${valuation.spec?.proxySymbol.orEmpty()} 概估"
     FuturesPriceSource.OPEN_PRICE -> "無現價（暫時用進場價，未實現損益為 0）"

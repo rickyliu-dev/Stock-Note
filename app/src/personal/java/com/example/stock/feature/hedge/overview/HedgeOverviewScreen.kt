@@ -37,6 +37,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
 import com.example.stock.core.domain.hedge.model.CheckpointStatus
 import com.example.stock.core.domain.hedge.model.HedgeBandStatus
 import com.example.stock.core.domain.hedge.model.HedgeOverview
@@ -71,6 +75,12 @@ fun HedgeOverviewScreen(
     viewModel: HedgeOverviewViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    // 雜項 24 第二段：看得到這頁的時候，期貨交易時段每 1 分鐘更新即時價；離開或切到背景就停止
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner, viewModel) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) { viewModel.pollFuturesIntraday() }
+    }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     var showMarginDialog by remember { mutableStateOf(false) }
@@ -336,7 +346,7 @@ private fun QuoteSection(uiState: HedgeOverviewUiState, onRefresh: () -> Unit) {
                 Text("更新所有帳戶的報價與期貨價格")
             }
         }
-        HedgeHint("期貨價格為收盤後的日行情（一般交易時段結算價）；契約設定的原始保證金也會一起更新。資料來源：臺灣期貨交易所")
+        HedgeHint("期貨價格：交易時段（日盤、夜盤）每分鐘自動更新即時價，收盤後用當天結算價；打開這頁或首頁更新時也會一起更新，原始保證金每小時最多更新一次。資料來源：臺灣期貨交易所")
     }
 }
 

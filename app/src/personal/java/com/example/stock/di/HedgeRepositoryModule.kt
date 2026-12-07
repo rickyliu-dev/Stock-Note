@@ -4,6 +4,7 @@ import com.example.stock.core.data.hedge.CoreSpotHoldingsSource
 import com.example.stock.core.data.hedge.CoreSpotQuoteRefresher
 import com.example.stock.core.data.hedge.HedgeCashAccountConfigRepositoryImpl
 import com.example.stock.core.data.hedge.TaifexFuturesMarginFetcher
+import com.example.stock.core.data.hedge.TaifexFuturesMisFetcher
 import com.example.stock.core.domain.hedge.repository.SpotQuoteRefresher
 import com.example.stock.core.data.hedge.FuturesContractSpecRepositoryImpl
 import com.example.stock.core.data.hedge.FuturesManualPriceRepositoryImpl
@@ -15,6 +16,7 @@ import com.example.stock.core.domain.hedge.repository.FuturesQuoteRepository
 import com.example.stock.core.data.hedge.HedgeCashBalanceRepositoryImpl
 import com.example.stock.core.domain.hedge.repository.HedgeCashAccountConfigRepository
 import com.example.stock.core.domain.hedge.repository.FuturesMarginFetcher
+import com.example.stock.core.domain.hedge.repository.FuturesMisFetcher
 import com.example.stock.core.domain.hedge.repository.HedgeCashBalanceRepository
 import com.example.stock.core.data.hedge.HedgeAccountDeletionHook
 import com.example.stock.core.data.hedge.HedgeQuoteRefreshHook
@@ -92,6 +94,10 @@ abstract class HedgeRepositoryModule {
 
     @Binds
     abstract fun bindFuturesMarginFetcher(impl: TaifexFuturesMarginFetcher): FuturesMarginFetcher
+
+    // 雜項 24 第二段：期交所 MIS 盤中／夜盤報價
+    @Binds
+    abstract fun bindFuturesMisFetcher(impl: TaifexFuturesMisFetcher): FuturesMisFetcher
 
     // 加進核心宣告的 Set<AccountDeletionHook>（見 src/main 的 AccountDeletionHookModule）
     @Binds

@@ -13,7 +13,9 @@ import com.example.stock.core.domain.hedge.usecase.AddMarginRecordUseCase
 import com.example.stock.core.domain.hedge.usecase.ObserveHedgeOverviewUseCase
 import com.example.stock.core.domain.hedge.usecase.ObserveSuffixedSymbolConflictsUseCase
 import com.example.stock.core.domain.hedge.usecase.RecordRebalanceUseCase
+import com.example.stock.core.domain.hedge.model.FuturesDataRefreshResult
 import com.example.stock.core.domain.hedge.usecase.RefreshFuturesDataUseCase
+import com.example.stock.core.domain.hedge.usecase.PollFuturesIntradayUseCase
 import com.example.stock.core.domain.hedge.usecase.RefreshHedgeQuotesUseCase
 import com.example.stock.core.domain.hedge.usecase.ResolveSuffixedSymbolConflictUseCase
 import com.example.stock.core.domain.hedge.usecase.SaveHedgeSnapshotUseCase
@@ -38,6 +40,7 @@ class HedgeOverviewViewModel @Inject constructor(
     private val saveHedgeSnapshot: SaveHedgeSnapshotUseCase,
     private val refreshHedgeQuotes: RefreshHedgeQuotesUseCase,
     private val refreshFuturesData: RefreshFuturesDataUseCase,
+    private val pollIntraday: PollFuturesIntradayUseCase,
     quoteRefresher: SpotQuoteRefresher,
     observeSymbolConflicts: ObserveSuffixedSymbolConflictsUseCase,
     private val resolveSymbolConflict: ResolveSuffixedSymbolConflictUseCase
@@ -84,10 +87,11 @@ class HedgeOverviewViewModel @Inject constructor(
             try {
                 val spot = refreshHedgeQuotes()
                 // 卡 3-6、卡 30：一起從期交所抓期貨價格與原始保證金（1 小時內已抓過就不送請求）
-                val (futures, margins) = refreshFuturesData()
+                val result = refreshFuturesData()
+                val futures = result.mergedFutures()
                 failedQuoteSymbols.value = spot.failedSymbols + futures.failed
-                futuresQuoteError.value = futuresErrorText(futures, margins)
-                onDone(spot, futures, margins)
+                futuresQuoteError.value = futuresErrorText(result)
+                onDone(spot, futures, result.margins)
             } finally {
                 isRefreshingQuotes.value = false
             }
@@ -104,7 +108,7 @@ class HedgeOverviewViewModel @Inject constructor(
      */
     private fun autoRefreshFutures() {
         viewModelScope.launch {
-            val (futures, margins) = try {
+            val result = try {
                 refreshFuturesData()
             } catch (e: CancellationException) {
                 throw e
@@ -114,17 +118,29 @@ class HedgeOverviewViewModel @Inject constructor(
             }
             // 按鈕更新正在跑時，以按鈕的結果為準
             if (!isRefreshingQuotes.value) {
-                failedQuoteSymbols.value = futures.failed
-                futuresQuoteError.value = futuresErrorText(futures, margins)
+                failedQuoteSymbols.value = result.mergedFutures().failed
+                futuresQuoteError.value = futuresErrorText(result)
             }
         }
     }
 
-    private fun futuresErrorText(futures: FuturesQuoteRefreshResult, margins: FuturesMarginRefreshResult): String? {
+    /**
+     * 雜項 24 第二段：週檢視頁看得到的時候，期貨交易時段每 1 分鐘抓一次 MIS 即時價。
+     * 由畫面用 repeatOnLifecycle(STARTED) 呼叫，離開畫面或切到背景就停止。
+     */
+    suspend fun pollFuturesIntraday() {
+        pollIntraday(skip = { isRefreshingQuotes.value })
+    }
+
+    private fun futuresErrorText(result: FuturesDataRefreshResult): String? {
+        val margins = result.margins
         val marginNotFound = if (margins.error == null && margins.failed.isNotEmpty()) {
             "期交所保證金表裡找不到：${margins.failed.joinToString("、")}（原始保證金維持原值）"
         } else null
-        return listOfNotNull(futures.error, margins.error, marginNotFound).joinToString("\n").ifEmpty { null }
+        // MIS 抓到了就不顯示日行情的錯誤（日行情只是備援）；兩邊都失敗才顯示原因
+        val dailyError = result.futures.error?.takeIf { result.intraday.updated.isEmpty() }
+        val intradayError = result.intraday.error?.takeIf { result.futures.updated.isEmpty() }
+        return listOfNotNull(dailyError, intradayError, margins.error, marginNotFound).joinToString("\n").ifEmpty { null }
     }
 
     /** 輸入本週維持率 */
