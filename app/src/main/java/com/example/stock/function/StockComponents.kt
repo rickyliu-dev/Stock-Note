@@ -25,12 +25,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.FileUpload
-import androidx.compose.material.icons.filled.PieChart
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Warning
@@ -43,7 +40,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -56,7 +52,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -71,7 +66,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import com.example.stock.core.data.dataClass.AllocationRule
 import com.example.stock.core.data.model.Transaction
 import com.example.stock.core.data.model.TransactionType
 import com.google.android.gms.ads.AdRequest
@@ -123,155 +117,6 @@ fun DataManagementDialog(
                         Icon(Icons.Default.FileDownload, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
                         Text("匯入檔案", fontSize = 12.sp)
-                    }
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("關閉") } }
-    )
-}
-
-// 收益分配規則設定 Dialog
-@Composable
-fun AllocationSettingsDialog(
-    rules: List<AllocationRule>,
-    onSaveRules: (List<AllocationRule>) -> Unit,
-    onDismiss: () -> Unit
-) {
-    val currentRules = remember { mutableStateListOf<AllocationRule>().apply { addAll(rules) } }
-    var newName by remember { mutableStateOf("") }
-    var newPercent by remember { mutableStateOf("") }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("收益分配規則設定") },
-        text = {
-            Column {
-                Text("設定當獲利了結時，資金的分配比例 (總和建議為 100%)。", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
-                Spacer(modifier = Modifier.height(8.dp))
-
-                // 新增規則區
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(
-                        value = newName,
-                        onValueChange = { newName = it },
-                        label = { Text("帳戶名稱") },
-                        modifier = Modifier.weight(1f),
-                        singleLine = true
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    OutlinedTextField(
-                        value = newPercent,
-                        onValueChange = { newPercent = it },
-                        label = { Text("%") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.width(60.dp),
-                        singleLine = true
-                    )
-                    IconButton(onClick = {
-                        if (newName.isNotBlank() && newPercent.toDoubleOrNull() != null) {
-                            currentRules.add(
-                                AllocationRule(
-                                    id = System.currentTimeMillis(),
-                                    name = newName,
-                                    percentage = newPercent.toDouble()
-                                )
-                            )
-                            newName = ""
-                            newPercent = ""
-                        }
-                    }) {
-                        Icon(Icons.Default.Add, contentDescription = "Add")
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
-                HorizontalDivider()
-
-                // 列表
-                LazyColumn(modifier = Modifier.height(200.dp)) {
-                    items(currentRules) { rule ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("${rule.name}: ${rule.percentage}%", fontWeight = FontWeight.Bold)
-                            IconButton(onClick = { currentRules.remove(rule) }) {
-                                Icon(Icons.Default.Delete, contentDescription = "Delete", tint = Color.Gray)
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            Button(onClick = { onSaveRules(currentRules); onDismiss() }) { Text("儲存設定") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } }
-    )
-}
-
-// 收益分配結果檢視 Dialog
-@Composable
-fun AllocationResultDialog(
-    totalRealizedProfit: Double,
-    rules: List<AllocationRule>,
-    onDismiss: () -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.PieChart, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
-                Text("已實現損益分配")
-            }
-        },
-        text = {
-            Column {
-                Text("總已實現損益：${formatMoney(totalRealizedProfit)}", fontWeight = FontWeight.Bold, color = if(totalRealizedProfit>0) Color.Red else Color.Green)
-                Spacer(modifier = Modifier.height(16.dp))
-
-                if (totalRealizedProfit <= 0) {
-                    Text("目前無獲利可分配，或處於虧損狀態。", color = Color.Gray)
-                } else if (rules.isEmpty()) {
-                    Text("尚未設定分配規則，請至側邊欄設定。", color = Color.Gray)
-                } else {
-                    LazyColumn {
-                        items(rules) { rule ->
-                            val amount = totalRealizedProfit * (rule.percentage / 100.0)
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(rule.name)
-                                Text(formatMoney(amount), fontWeight = FontWeight.Bold)
-                            }
-                            LinearProgressIndicator(
-                                progress = { (rule.percentage / 100.0).toFloat() },
-                                modifier = Modifier.fillMaxWidth().height(4.dp),
-                                trackColor = Color.LightGray,
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                        }
-                        // 顯示剩餘未分配
-                        val allocatedPercent = rules.sumOf { it.percentage }
-                        if (allocatedPercent < 100.0) {
-                            // ⚠️ 修正：這裡必須包在 item { ... } 裡面，不能直接寫在 LazyColumn 內
-                            item {
-                                val remaining = totalRealizedProfit * ((100.0 - allocatedPercent) / 100.0)
-                                Column {
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Text("未分配/保留", color = Color.Gray)
-                                        Text(formatMoney(remaining), color = Color.Gray)
-                                    }
-                                }
-                            }
-                        }
                     }
                 }
             }
