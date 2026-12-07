@@ -6,7 +6,10 @@ import com.example.stock.core.domain.hedge.repository.MarginRecordRepository
 import javax.inject.Inject
 import kotlinx.datetime.LocalDate
 
-/** 新增一筆維持率紀錄（權益數、原始保證金合計） */
+/**
+ * 輸入本週維持率（權益數、原始保證金合計）。
+ * 雜項 25：不留歷史，存好之後刪掉其他舊紀錄，只保留這一筆（先存再刪，存失敗時舊的不動）。
+ */
 class AddMarginRecordUseCase @Inject constructor(
     private val marginRecordRepository: MarginRecordRepository
 ) {
@@ -15,7 +18,7 @@ class AddMarginRecordUseCase @Inject constructor(
     suspend operator fun invoke(date: LocalDate, equity: Long, originalMarginTotal: Long, note: String = ""): Long {
         if (equity < 0L) throw HedgeInputException("權益數不可以是負數")
         if (originalMarginTotal <= 0L) throw HedgeInputException("原始保證金合計要大於 0")
-        return marginRecordRepository.add(
+        val id = marginRecordRepository.add(
             MarginRecord(
                 date = date,
                 equity = equity,
@@ -23,5 +26,7 @@ class AddMarginRecordUseCase @Inject constructor(
                 note = note.trim()
             )
         )
+        marginRecordRepository.deleteAllExcept(id)
+        return id
     }
 }

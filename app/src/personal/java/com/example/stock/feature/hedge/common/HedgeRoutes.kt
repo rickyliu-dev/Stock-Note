@@ -6,7 +6,6 @@ object HedgeRoutes {
     const val OVERVIEW = "hedge/overview"
     const val SYMBOLS = "hedge/symbols"
     const val FUTURES = "hedge/futures"
-    const val MARGIN = "hedge/margin"
     const val HISTORY = "hedge/history"
     const val RULES = "hedge/rules"
     const val CONTRACTS = "hedge/contracts"

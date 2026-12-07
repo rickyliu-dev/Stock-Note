@@ -22,7 +22,7 @@ import com.example.stock.feature.hedge.common.HedgeNumberField
 import kotlinx.datetime.LocalDate
 
 /**
- * 輸入一筆維持率紀錄（權益數、原始保證金合計）。週檢視頁與維持率紀錄頁共用。
+ * 輸入本週維持率（權益數、原始保證金合計），週檢視頁用。雜項 25：存好後只保留這一筆。
  *
  * @param defaultOriginalMarginTotal 預設帶入的原始保證金合計（Σ 口數 × 每口原始保證金），可改；null 代表不帶入
  * @param showMarginSetupHint 有部位但每口原始保證金還是 0：提示先去契約設定

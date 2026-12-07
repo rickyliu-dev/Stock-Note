@@ -12,4 +12,7 @@ interface MarginRecordRepository {
     suspend fun add(record: MarginRecord): Long
 
     suspend fun delete(id: Long)
+
+    /** 刪掉 [id] 以外的全部紀錄（雜項 25：只保留最後一筆） */
+    suspend fun deleteAllExcept(id: Long)
 }

@@ -22,4 +22,8 @@ class FakeMarginRecordRepository : MarginRecordRepository {
     override suspend fun delete(id: Long) {
         records.value = records.value.filterNot { it.id == id }
     }
+
+    override suspend fun deleteAllExcept(id: Long) {
+        records.value = records.value.filter { it.id == id }
+    }
 }

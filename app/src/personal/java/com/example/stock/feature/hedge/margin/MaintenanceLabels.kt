@@ -7,7 +7,7 @@ import com.example.stock.core.domain.hedge.model.HedgeRules
 import com.example.stock.core.domain.hedge.model.Maintenance
 import com.example.stock.core.domain.hedge.model.MaintenanceStatus
 
-// 維持率的顯示文字與顏色，週檢視頁與維持率紀錄頁共用。這個檔只有函式，沒有類別。
+// 維持率的顯示文字與顏色（週檢視頁）。這個檔只有函式，沒有類別。
 
 /** 316.67% */
 fun Maintenance.ratioText(): String = ratioPct?.let { "${it.toPlainString()}%" } ?: "—"

@@ -17,4 +17,8 @@ interface MarginRecordDao {
 
     @Query("DELETE FROM margin_record WHERE id = :id")
     suspend fun deleteById(id: Long)
+
+    /** 雜項 25：只保留最後一筆，刪掉其他全部 */
+    @Query("DELETE FROM margin_record WHERE id != :id")
+    suspend fun deleteAllExcept(id: Long)
 }

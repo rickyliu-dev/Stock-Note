@@ -6,6 +6,7 @@ import com.example.stock.core.domain.hedge.model.CheckpointStatus
 import com.example.stock.core.domain.hedge.model.FuturesSide
 import com.example.stock.core.domain.hedge.model.HedgeInputException
 import com.example.stock.core.domain.hedge.model.HedgeRules
+import com.example.stock.core.domain.hedge.model.MarginRecord
 import com.example.stock.core.domain.hedge.model.RebalanceReason
 import java.math.BigDecimal
 import kotlinx.coroutines.flow.first
@@ -240,5 +241,28 @@ class HedgeRecordUseCasesTest {
 
         assertNull(errorOf { updateRules(changed) })
         assertEquals(changed, env.rules.rules.value)
+    }
+
+    // ---------- 雜項 25：維持率只保留最後一筆 ----------
+
+    @Test
+    fun `輸入本週維持率後只保留最後一筆 舊紀錄刪除`() = runTest {
+        env.marginRecords.add(MarginRecord(date = LocalDate(2026, 11, 2), equity = 80_000L, originalMarginTotal = 26_100L))
+        env.marginRecords.add(MarginRecord(date = LocalDate(2026, 11, 9), equity = 85_000L, originalMarginTotal = 26_100L))
+
+        addMarginRecord(LocalDate(2026, 11, 16), equity = 95_000L, originalMarginTotal = 30_000L)
+
+        val record = env.marginRecords.records.value.single()
+        assertEquals(LocalDate(2026, 11, 16), record.date)
+        assertEquals(95_000L, record.equity)
+    }
+
+    @Test
+    fun `輸入不合法時舊紀錄不動`() = runTest {
+        env.marginRecords.add(MarginRecord(date = LocalDate(2026, 11, 9), equity = 85_000L, originalMarginTotal = 26_100L))
+
+        assertNotNull(errorOf { addMarginRecord(LocalDate(2026, 11, 16), equity = 95_000L, originalMarginTotal = 0L) })
+
+        assertEquals(85_000L, env.marginRecords.records.value.single().equity)
     }
 }

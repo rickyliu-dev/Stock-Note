@@ -20,6 +20,10 @@ class MarginRecordRepositoryImpl @Inject constructor(
     override suspend fun delete(id: Long) {
         dao.deleteById(id)
     }
+
+    override suspend fun deleteAllExcept(id: Long) {
+        dao.deleteAllExcept(id)
+    }
 }
 
 private fun MarginRecordEntity.toDomain() = MarginRecord(

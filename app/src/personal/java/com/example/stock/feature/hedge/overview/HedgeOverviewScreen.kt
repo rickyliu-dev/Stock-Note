@@ -168,8 +168,6 @@ fun HedgeOverviewScreen(
                     HorizontalDivider()
                     NavigationItem("期貨部位", "空單、多單、平倉與手動現價") { onNavigate(HedgeRoutes.FUTURES) }
                     HorizontalDivider()
-                    NavigationItem("維持率紀錄", "權益數與原始保證金的歷史") { onNavigate(HedgeRoutes.MARGIN) }
-                    HorizontalDivider()
                     NavigationItem("現金帳戶", "勾選參與避險備用金池的現金帳戶") { onNavigate(HedgeRoutes.CASH_ACCOUNTS) }
                     HorizontalDivider()
                     NavigationItem("下跌獲利試算", "選擇 2 買現貨／選擇 3 平倉鎖利") { onNavigate(HedgeRoutes.SIMULATION) }
