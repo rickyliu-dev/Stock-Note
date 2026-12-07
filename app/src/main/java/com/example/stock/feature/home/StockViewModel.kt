@@ -12,10 +12,10 @@ import com.example.stock.core.domain.quote.StockQuote
 import com.example.stock.core.data.model.Account
 import com.example.stock.core.data.model.AssetHistoryRange
 import com.example.stock.core.data.repository.AssetHistoryRepository
-import com.example.stock.core.data.model.HomeSort
-import com.example.stock.core.data.model.HomeSortOrder
-import com.example.stock.core.data.model.TransactionItem
-import com.example.stock.core.data.repository.SettingsRepository
+import com.example.stock.core.domain.model.HomeSort
+import com.example.stock.core.domain.model.HomeSortOrder
+import com.example.stock.core.domain.model.TransactionItem
+import com.example.stock.core.domain.repository.SettingsRepository
 import com.example.stock.core.data.repository.TransactionRepository
 import com.example.stock.core.domain.GetStockInventoryUseCase
 import com.example.stock.core.domain.QuoteRefreshHook

@@ -3,6 +3,8 @@ package com.example.stock.core.data.model
 import kotlinx.datetime.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import com.example.stock.core.domain.model.TransactionItem
+import com.example.stock.core.domain.model.TransactionType
 
 class TransactionMapperTest {
 

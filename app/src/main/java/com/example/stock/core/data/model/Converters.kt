@@ -1,6 +1,7 @@
 package com.example.stock.core.data.model
 
 import androidx.room.TypeConverter
+import com.example.stock.core.domain.model.TransactionType
 
 class Converters {
     @TypeConverter

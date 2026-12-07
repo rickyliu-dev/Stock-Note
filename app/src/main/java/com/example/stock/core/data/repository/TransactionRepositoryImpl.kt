@@ -5,7 +5,7 @@ import com.example.stock.core.data.model.Account
 import com.example.stock.core.data.model.StockPriceEntity
 import com.example.stock.core.data.model.Transaction
 import com.example.stock.core.data.model.TransactionDao
-import com.example.stock.core.data.model.TransactionItem
+import com.example.stock.core.domain.model.TransactionItem
 import com.example.stock.core.data.model.TransactionMapper
 import com.example.stock.di.ApplicationScope
 import kotlinx.coroutines.Dispatchers

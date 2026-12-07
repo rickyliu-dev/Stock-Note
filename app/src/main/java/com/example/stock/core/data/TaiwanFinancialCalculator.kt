@@ -1,7 +1,9 @@
 package com.example.stock.core.data
 
-import com.example.stock.core.data.model.TransactionType
+import com.example.stock.core.domain.model.TransactionType
 import kotlin.math.floor
+import com.example.stock.core.domain.FinancialCalculator
+import com.example.stock.core.domain.model.MarketConstants
 
 class TaiwanFinancialCalculator : FinancialCalculator {
     

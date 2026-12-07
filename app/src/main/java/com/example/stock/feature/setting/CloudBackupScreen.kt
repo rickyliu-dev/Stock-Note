@@ -29,7 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.example.stock.core.data.model.AutoBackupInterval
+import com.example.stock.core.domain.model.AutoBackupInterval
 import com.example.stock.core.util.DriveAuthResult
 import java.text.SimpleDateFormat
 import java.util.*

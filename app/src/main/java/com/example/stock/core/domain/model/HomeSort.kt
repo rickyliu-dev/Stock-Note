@@ -1,4 +1,4 @@
-package com.example.stock.core.data.model
+package com.example.stock.core.domain.model
 
 data class HomeSort(
     val order: HomeSortOrder = HomeSortOrder.DEFAULT,

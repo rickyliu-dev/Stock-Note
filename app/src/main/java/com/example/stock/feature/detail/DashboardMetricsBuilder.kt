@@ -1,8 +1,8 @@
 package com.example.stock.feature.detail
 
 import androidx.compose.ui.graphics.Color
-import com.example.stock.core.data.model.DashboardIds
-import com.example.stock.core.data.model.DashboardSettingItem
+import com.example.stock.core.domain.model.DashboardIds
+import com.example.stock.core.domain.model.DashboardSettingItem
 import com.example.stock.core.domain.model.StockPosition
 import com.example.stock.core.ui.component.toCurrencyString
 import com.example.stock.core.ui.theme.LossColor

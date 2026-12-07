@@ -1,7 +1,7 @@
-package com.example.stock.core.data.repository
+package com.example.stock.core.domain.repository
 
-import com.example.stock.core.data.model.StockDetail
-import com.example.stock.core.data.model.SearchRegion
+import com.example.stock.core.domain.model.StockDetail
+import com.example.stock.core.domain.model.SearchRegion
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn

@@ -1,4 +1,4 @@
-package com.example.stock.core.data.model
+package com.example.stock.core.domain.model
 
 import kotlinx.serialization.Serializable
 import kotlinx.datetime.LocalDate

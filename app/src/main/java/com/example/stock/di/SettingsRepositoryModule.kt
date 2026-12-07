@@ -1,6 +1,6 @@
 package com.example.stock.di
 
-import com.example.stock.core.data.repository.SettingsRepository
+import com.example.stock.core.domain.repository.SettingsRepository
 import com.example.stock.core.data.repository.SettingsRepositoryImpl
 import dagger.Binds
 import dagger.Module

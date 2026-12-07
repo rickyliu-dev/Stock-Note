@@ -5,8 +5,8 @@ import com.example.stock.core.data.model.Account
 import com.example.stock.core.data.model.StockPriceEntity
 import com.example.stock.core.data.model.Transaction
 import com.example.stock.core.data.model.TransactionDao
-import com.example.stock.core.data.model.TransactionItem
-import com.example.stock.core.data.model.TransactionType
+import com.example.stock.core.domain.model.TransactionItem
+import com.example.stock.core.domain.model.TransactionType
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every

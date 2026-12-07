@@ -1,7 +1,7 @@
 package com.example.stock.core.data.model
 
-import com.example.stock.core.data.MarketConstants
-import com.example.stock.core.data.repository.SettingsRepository
+import com.example.stock.core.domain.model.MarketConstants
+import com.example.stock.core.domain.repository.SettingsRepository
 import kotlin.math.roundToInt
 
 fun calculateNetValue(marketValue: Double, settings: SettingsRepository.TwSettings): Double {

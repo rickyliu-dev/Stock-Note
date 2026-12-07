@@ -4,7 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.stock.core.data.model.Account
 import com.example.stock.core.data.repository.AssetHistoryRepository
-import com.example.stock.core.data.repository.SettingsRepository
+import com.example.stock.core.domain.repository.SettingsRepository
 import com.example.stock.core.data.repository.TransactionRepository
 import com.example.stock.core.domain.DeleteAccountUseCase
 import com.example.stock.core.domain.asset.MissingSnapshotDates

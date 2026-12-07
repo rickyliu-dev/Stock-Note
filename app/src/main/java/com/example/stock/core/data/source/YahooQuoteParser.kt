@@ -1,6 +1,6 @@
 package com.example.stock.core.data.source
 
-import com.example.stock.core.data.model.StockDetail
+import com.example.stock.core.domain.model.StockDetail
 import org.json.JSONObject
 
 object YahooQuoteParser {

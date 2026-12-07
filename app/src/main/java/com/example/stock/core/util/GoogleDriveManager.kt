@@ -4,7 +4,7 @@ import android.accounts.Account
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
-import com.example.stock.core.data.model.GoogleDriveAccount
+import com.example.stock.core.domain.model.GoogleDriveAccount
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.AuthorizationResult
 import com.google.android.gms.auth.api.identity.Identity

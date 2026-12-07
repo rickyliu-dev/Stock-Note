@@ -8,8 +8,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.stock.core.data.model.Account
-import com.example.stock.core.data.model.TransactionItem
-import com.example.stock.core.data.repository.SettingsRepository
+import com.example.stock.core.domain.model.TransactionItem
+import com.example.stock.core.domain.repository.SettingsRepository
 import com.example.stock.core.data.repository.TransactionRepository
 import com.example.stock.core.domain.GetStockInventoryUseCase
 import com.example.stock.core.domain.HoldingDaysCalculator

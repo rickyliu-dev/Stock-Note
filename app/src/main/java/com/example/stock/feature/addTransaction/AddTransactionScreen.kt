@@ -60,12 +60,13 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.example.stock.core.data.model.TransactionType
+import com.example.stock.core.domain.model.TransactionType
 import com.example.stock.core.ui.component.dialog.DeleteTransactionDialog
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.toInstant
+import com.example.stock.core.ui.component.getColor
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

@@ -1,9 +1,9 @@
 package com.example.stock.core.domain.dataimport
 
 import com.example.stock.core.data.TaiwanFinancialCalculator
-import com.example.stock.core.data.model.CostBasisMethod
-import com.example.stock.core.data.model.TransactionItem
-import com.example.stock.core.data.model.TransactionType
+import com.example.stock.core.domain.model.CostBasisMethod
+import com.example.stock.core.domain.model.TransactionItem
+import com.example.stock.core.domain.model.TransactionType
 import com.example.stock.core.domain.GetStockInventoryUseCase
 import com.example.stock.feature.setting.dataimport.ImportPreviewUiState
 import kotlinx.datetime.LocalDate

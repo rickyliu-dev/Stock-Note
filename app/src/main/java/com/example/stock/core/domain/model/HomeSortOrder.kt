@@ -1,4 +1,4 @@
-package com.example.stock.core.data.model
+package com.example.stock.core.domain.model
 
 // 首頁股票清單的排序依據 (DEFAULT 維持原本的順序)
 enum class HomeSortOrder(val label: String) {

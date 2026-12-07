@@ -1,10 +1,12 @@
 package com.example.stock.core.data
 
-import com.example.stock.core.data.repository.SettingsRepository
+import com.example.stock.core.domain.repository.SettingsRepository
 import com.example.stock.core.domain.dataimport.ImportFeeEstimator
 import com.example.stock.core.domain.dataimport.ImportFeeEstimatorFactory
 import kotlinx.coroutines.flow.first
 import javax.inject.Inject
+import com.example.stock.core.domain.FinancialCalculator
+import com.example.stock.core.domain.model.MarketConstants
 
 /**
  * 用目前的台股設定（手續費率、折扣、最低手續費）與 FinancialCalculator 補算手續費與證交稅（卡 2a）。

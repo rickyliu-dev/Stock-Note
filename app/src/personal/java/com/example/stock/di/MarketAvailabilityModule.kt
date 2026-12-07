@@ -1,6 +1,6 @@
 package com.example.stock.di
 
-import com.example.stock.core.data.model.MarketAvailability
+import com.example.stock.core.domain.model.MarketAvailability
 import com.example.stock.core.data.model.PersonalMarketAvailability
 import dagger.Binds
 import dagger.Module

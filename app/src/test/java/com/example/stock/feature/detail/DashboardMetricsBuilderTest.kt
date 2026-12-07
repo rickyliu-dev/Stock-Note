@@ -1,8 +1,8 @@
 package com.example.stock.feature.detail
 
-import com.example.stock.core.data.model.DashboardIds
+import com.example.stock.core.domain.model.DashboardIds
 import com.example.stock.core.data.model.DashboardLayout
-import com.example.stock.core.data.model.DashboardSettingItem
+import com.example.stock.core.domain.model.DashboardSettingItem
 import com.example.stock.feature.setting.DashboardPreviewSample
 import org.junit.Assert.assertEquals
 import org.junit.Test

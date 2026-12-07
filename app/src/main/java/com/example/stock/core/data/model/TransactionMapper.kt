@@ -1,6 +1,7 @@
 package com.example.stock.core.data.model
 
 import kotlinx.datetime.LocalDate
+import com.example.stock.core.domain.model.TransactionItem
 
 /**
  * 將資料庫 Entity 轉換為 UI Model，以及反向轉換

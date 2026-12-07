@@ -1,8 +1,8 @@
 package com.example.stock.core.domain
 
 import android.util.Log
-import com.example.stock.core.data.model.TransactionItem
-import com.example.stock.core.data.model.TransactionType
+import com.example.stock.core.domain.model.TransactionItem
+import com.example.stock.core.domain.model.TransactionType
 import kotlinx.datetime.toLocalDate
 import org.apache.poi.ss.usermodel.Cell
 import org.apache.poi.ss.usermodel.CellType

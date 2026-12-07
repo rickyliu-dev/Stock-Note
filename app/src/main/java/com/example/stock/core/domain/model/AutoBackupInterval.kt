@@ -1,4 +1,4 @@
-package com.example.stock.core.data.model
+package com.example.stock.core.domain.model
 
 // 自動備份頻率 (days 為 0 代表關閉)
 enum class AutoBackupInterval(val label: String, val days: Int) {

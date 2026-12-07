@@ -1,8 +1,8 @@
 package com.example.stock.core.data.repository
 
-import com.example.stock.core.data.model.MarketAvailability
-import com.example.stock.core.data.model.StockDetail
-import com.example.stock.core.data.model.SearchRegion
+import com.example.stock.core.domain.model.MarketAvailability
+import com.example.stock.core.domain.model.StockDetail
+import com.example.stock.core.domain.model.SearchRegion
 import com.example.stock.core.data.source.TwStockLocalDataSource
 import com.example.stock.core.data.source.TwStockRemoteDataSource
 import com.example.stock.core.data.source.YahooRemoteDataSource
@@ -16,6 +16,7 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
 import javax.inject.Inject
 import javax.inject.Singleton
+import com.example.stock.core.domain.repository.StockRepository
 
 @Singleton
 class StockRepositoryImpl @Inject constructor(

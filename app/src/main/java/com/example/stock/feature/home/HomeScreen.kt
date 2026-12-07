@@ -83,8 +83,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.stock.core.ui.component.item.StockRowItem
 import com.example.stock.feature.home.component.DashboardHeader
 import com.example.stock.core.data.model.Account
-import com.example.stock.core.data.model.HomeSortOrder
-import com.example.stock.core.data.model.TransactionItem
+import com.example.stock.core.domain.model.HomeSortOrder
+import com.example.stock.core.domain.model.TransactionItem
 import com.example.stock.feature.home.component.PortfolioSummary
 import com.example.stock.feature.home.component.StockDisplayItem
 import kotlinx.coroutines.flow.collectLatest

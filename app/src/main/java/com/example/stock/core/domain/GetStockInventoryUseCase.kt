@@ -1,12 +1,11 @@
 package com.example.stock.core.domain
 
-import com.example.stock.core.data.FinancialCalculator
-import com.example.stock.core.data.MarketConstants
+import com.example.stock.core.domain.model.MarketConstants
 import com.example.stock.core.domain.quote.StockQuote
-import com.example.stock.core.data.model.CostBasisMethod
-import com.example.stock.core.data.model.TransactionItem
-import com.example.stock.core.data.model.TransactionType
-import com.example.stock.core.data.repository.SettingsRepository
+import com.example.stock.core.domain.model.CostBasisMethod
+import com.example.stock.core.domain.model.TransactionItem
+import com.example.stock.core.domain.model.TransactionType
+import com.example.stock.core.domain.repository.SettingsRepository
 import com.example.stock.core.domain.model.StockPosition
 import kotlinx.datetime.LocalDate
 import javax.inject.Inject

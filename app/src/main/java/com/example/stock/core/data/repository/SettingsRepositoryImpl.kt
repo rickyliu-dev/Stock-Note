@@ -8,14 +8,14 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
-import com.example.stock.core.data.MarketConstants
-import com.example.stock.core.data.model.AutoBackupInterval
-import com.example.stock.core.data.model.CostBasisMethod
+import com.example.stock.core.domain.model.MarketConstants
+import com.example.stock.core.domain.model.AutoBackupInterval
+import com.example.stock.core.domain.model.CostBasisMethod
 import com.example.stock.core.data.model.DashboardLayout
-import com.example.stock.core.data.model.DashboardSettingItem
-import com.example.stock.core.data.model.GoogleDriveAccount
-import com.example.stock.core.data.model.HomeSort
-import com.example.stock.core.data.model.HomeSortOrder
+import com.example.stock.core.domain.model.DashboardSettingItem
+import com.example.stock.core.domain.model.GoogleDriveAccount
+import com.example.stock.core.domain.model.HomeSort
+import com.example.stock.core.domain.model.HomeSortOrder
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -23,6 +23,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import javax.inject.Inject
 import javax.inject.Singleton
+import com.example.stock.core.domain.repository.SettingsRepository
 
 private val Context.dataStore by preferencesDataStore(name = "settings")
 

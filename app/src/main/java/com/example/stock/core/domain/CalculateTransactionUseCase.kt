@@ -1,7 +1,6 @@
 package com.example.stock.core.domain
 
-import com.example.stock.core.data.FinancialCalculator
-import com.example.stock.core.data.model.TransactionType
+import com.example.stock.core.domain.model.TransactionType
 import javax.inject.Inject
 import kotlin.math.floor
 

@@ -1,4 +1,4 @@
-package com.example.stock.core.data
+package com.example.stock.core.domain.model
 
 object MarketConstants {
 

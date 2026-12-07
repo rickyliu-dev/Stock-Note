@@ -2,9 +2,9 @@ package com.example.stock.core.data.repository
 
 import com.example.stock.core.domain.quote.StockQuote
 import com.example.stock.core.data.model.Account
-import com.example.stock.core.data.model.StockDetail
-import com.example.stock.core.data.model.TransactionItem
-import com.example.stock.core.data.model.SearchRegion
+import com.example.stock.core.domain.model.StockDetail
+import com.example.stock.core.domain.model.TransactionItem
+import com.example.stock.core.domain.model.SearchRegion
 import kotlinx.coroutines.flow.Flow
 
 interface TransactionRepository {

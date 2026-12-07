@@ -2,7 +2,7 @@ package com.example.stock.feature.addTransaction
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
-import com.example.stock.core.data.model.TransactionType
+import com.example.stock.core.domain.model.TransactionType
 
 data class AddTransactionUiState(
     val isLoading: Boolean = true,

@@ -1,11 +1,11 @@
-package com.example.stock.core.data.repository
+package com.example.stock.core.domain.repository
 
-import com.example.stock.core.data.MarketConstants
-import com.example.stock.core.data.model.AutoBackupInterval
-import com.example.stock.core.data.model.CostBasisMethod
-import com.example.stock.core.data.model.DashboardSettingItem
-import com.example.stock.core.data.model.GoogleDriveAccount
-import com.example.stock.core.data.model.HomeSort
+import com.example.stock.core.domain.model.MarketConstants
+import com.example.stock.core.domain.model.AutoBackupInterval
+import com.example.stock.core.domain.model.CostBasisMethod
+import com.example.stock.core.domain.model.DashboardSettingItem
+import com.example.stock.core.domain.model.GoogleDriveAccount
+import com.example.stock.core.domain.model.HomeSort
 import kotlinx.coroutines.flow.Flow
 
 interface SettingsRepository {

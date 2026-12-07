@@ -1,6 +1,6 @@
 package com.example.stock.core.domain.dataimport
 
-import com.example.stock.core.data.model.TransactionItem
+import com.example.stock.core.domain.model.TransactionItem
 
 /**
  * 決定要寫入哪些交易（卡 2a）：成功的列、沒被排除的，依檔案順序，帳戶設成匯入畫面選的帳戶。

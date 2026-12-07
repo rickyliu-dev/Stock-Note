@@ -1,5 +1,8 @@
 package com.example.stock.core.data.model
 
+import com.example.stock.core.domain.model.DashboardIds
+import com.example.stock.core.domain.model.DashboardSettingItem
+
 
 /**
  * 個股詳情頁看板的版面：預設項目、設定頁顯示的名稱，以及舊版面的補齊

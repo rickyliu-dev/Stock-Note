@@ -1,6 +1,6 @@
 package com.example.stock.core.data.quote
 
-import com.example.stock.core.data.repository.StockRepository
+import com.example.stock.core.domain.repository.StockRepository
 import com.example.stock.core.domain.quote.FallbackQuoteSource
 import com.example.stock.core.domain.quote.PriceQuote
 import javax.inject.Inject

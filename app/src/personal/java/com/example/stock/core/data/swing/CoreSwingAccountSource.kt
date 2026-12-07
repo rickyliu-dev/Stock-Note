@@ -1,8 +1,8 @@
 package com.example.stock.core.data.swing
 
 import android.util.Log
-import com.example.stock.core.data.model.TransactionItem
-import com.example.stock.core.data.model.TransactionType
+import com.example.stock.core.domain.model.TransactionItem
+import com.example.stock.core.domain.model.TransactionType
 import com.example.stock.core.data.repository.AssetHistoryRepository
 import com.example.stock.core.data.repository.TransactionRepository
 import com.example.stock.core.domain.GetStockInventoryUseCase

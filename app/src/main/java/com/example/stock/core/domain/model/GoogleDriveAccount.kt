@@ -1,4 +1,4 @@
-package com.example.stock.core.data.model
+package com.example.stock.core.domain.model
 
 /**
  * 已授權雲端備份的 Google 帳號（由 Drive about.get 取得）。

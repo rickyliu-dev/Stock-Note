@@ -1,6 +1,6 @@
-package com.example.stock.core.data
+package com.example.stock.core.domain
 
-import com.example.stock.core.data.model.TransactionType
+import com.example.stock.core.domain.model.TransactionType
 
 /**
  * 負責處理各種交易相關的財務計算

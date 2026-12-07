@@ -1,7 +1,7 @@
 package com.example.stock.core.domain
 
-import com.example.stock.core.data.model.TransactionItem
-import com.example.stock.core.data.model.TransactionType
+import com.example.stock.core.domain.model.TransactionItem
+import com.example.stock.core.domain.model.TransactionType
 
 /**
  * 股息統計：依年 / 月 / 股票彙總實收的現金股息

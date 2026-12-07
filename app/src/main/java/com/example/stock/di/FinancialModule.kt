@@ -2,7 +2,7 @@ package com.example.stock.di
 
 import com.example.stock.core.data.DateProvider
 import com.example.stock.core.data.DefaultDateProvider
-import com.example.stock.core.data.FinancialCalculator
+import com.example.stock.core.domain.FinancialCalculator
 import com.example.stock.core.data.TaiwanFinancialCalculator
 import dagger.Module
 import dagger.Provides

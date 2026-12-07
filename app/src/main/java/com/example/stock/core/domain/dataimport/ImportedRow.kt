@@ -1,6 +1,6 @@
 package com.example.stock.core.domain.dataimport
 
-import com.example.stock.core.data.model.TransactionItem
+import com.example.stock.core.domain.model.TransactionItem
 
 /**
  * CSV 的一列解析結果（卡 2a）：不是「可以匯入的交易」就是「錯誤原因」，不會默默略過。

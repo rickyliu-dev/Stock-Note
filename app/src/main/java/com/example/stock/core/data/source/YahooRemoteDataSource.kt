@@ -1,6 +1,6 @@
 package com.example.stock.core.data.source
 
-import com.example.stock.core.data.model.StockDetail
+import com.example.stock.core.domain.model.StockDetail
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
