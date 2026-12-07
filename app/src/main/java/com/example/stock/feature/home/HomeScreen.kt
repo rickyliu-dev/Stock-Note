@@ -1,7 +1,5 @@
 package com.example.stock.feature.home
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -74,7 +72,6 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -174,13 +171,6 @@ fun HomeScreen(
     val isSearching = searchQuery.isNotBlank()
     val activeCountText = if (isSearching) "${activeList.size}/$activeTotalCount" else "$activeTotalCount"
     val closedCountText = if (isSearching) "${closedList.size}/$closedTotalCount" else "$closedTotalCount"
-
-    val context = LocalContext.current
-    val excelPickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
-    ) { uri ->
-        uri?.let { viewModel.importFromExcel(context, it) }
-    }
 
     // 帳戶相關
     val allAccounts by viewModel.allAccounts.collectAsStateWithLifecycle()

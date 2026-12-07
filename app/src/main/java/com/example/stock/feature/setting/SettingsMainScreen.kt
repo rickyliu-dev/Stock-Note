@@ -118,30 +118,6 @@ fun SettingsMainScreen(
         )
     }
 
-    // --- 匯入 CSV 的 Launcher ---
-    val importLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
-    ) { uri: Uri? ->
-        uri?.let {
-            viewModel.prepareCsvImport(it, context)
-        }
-    }
-
-    // --- CSV 欄位對應對話框 ---
-    viewModel.csvHeader?.let { header ->
-        CsvImportDialog(
-            header = header,
-            onDismiss = { viewModel.clearCsvImport() },
-            onConfirm = { mapping, customValues ->
-                viewModel.executeCsvImport(context, mapping, customValues) { success, message ->
-                    Toast.makeText(context, message, Toast.LENGTH_LONG).show()
-                    if (success) {
-                        onBack() // 匯入成功後返回上一頁 (首頁)
-                    }
-                }
-            }
-        )
-    }
 
     // --- 匯出 CSV 的 Launcher ---
     val exportLauncher = rememberLauncherForActivityResult(
@@ -431,13 +407,6 @@ fun SettingsMainScreen(
                             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary)
                         ) {
                             Text("📋 複製 AI 圖片轉 CSV 指令")
-                        }
-
-                        Button(
-                            onClick = { importLauncher.launch("text/*") },
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
-                        ) {
-                            Text("📥 匯入測試 CSV")
                         }
 
                         Button(

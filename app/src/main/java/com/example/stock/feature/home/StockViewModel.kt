@@ -55,29 +55,9 @@ class StockViewModel @Inject constructor(
     quoteOriginStore: QuoteOriginStore,
     private val clock: Clock,
     private val getStockInventoryUseCase: GetStockInventoryUseCase,
-    private val importExcelUseCase: com.example.stock.core.domain.ImportExcelUseCase,
     private val assetHistoryRepository: AssetHistoryRepository,
     private val quoteRefreshHooks: Set<@JvmSuppressWildcards QuoteRefreshHook>
 ) : ViewModel() {
-
-    fun importFromExcel(context: android.content.Context, uri: android.net.Uri) {
-        viewModelScope.launch {
-            try {
-                val items = context.contentResolver.openInputStream(uri)?.let { importExcelUseCase.execute(it) } ?: emptyList()
-                if (items.isNotEmpty()) {
-                    val timestamp = System.currentTimeMillis()
-                    val accountName = "匯入帳戶_$timestamp"
-                    val newId = repository.importTransactionsToNewAccount(accountName, items)
-                    settingsRepository.setCurrentAccountId(newId)
-                    toastMessage.emit("成功匯入 ${items.size} 筆資料至新帳戶")
-                } else {
-                    toastMessage.emit("Excel 檔案中無有效資料")
-                }
-            } catch (e: Exception) {
-                toastMessage.emit("匯入失敗: ${e.message}")
-            }
-        }
-    }
 
     private val _uiState = MutableStateFlow(HomeUiState())
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()

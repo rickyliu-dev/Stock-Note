@@ -18,7 +18,6 @@ import com.example.stock.core.domain.repository.TransactionRepository
 import com.example.stock.core.util.AutoBackupScheduler
 import com.example.stock.core.util.BackupInspection
 import com.example.stock.core.util.CloudBackupInspection
-import com.example.stock.core.util.CsvManager
 import com.example.stock.core.util.DriveAuthResult
 import com.example.stock.core.util.GoogleDriveManager
 import com.example.stock.core.util.LocalBackupManager
@@ -51,7 +50,6 @@ class SettingsViewModel @Inject constructor(
     private val localBackupManager: LocalBackupManager,
     private val preRestoreBackup: PreRestoreBackup,
     private val autoBackupScheduler: AutoBackupScheduler,
-    private val importExcelUseCase: com.example.stock.core.domain.ImportExcelUseCase,
     settingsEntries: Set<@JvmSuppressWildcards SettingsEntry>
 ) : ViewModel() {
     private var saveJob: Job? = null
@@ -364,85 +362,6 @@ class SettingsViewModel @Inject constructor(
     /** 確認框按「取消」：什麼都不做 */
     fun cancelLocalRestore() {
         _pendingLocalRestore.value = null
-    }
-
-    fun importExcel(context: android.content.Context, uri: Uri, onResult: (Boolean, String) -> Unit) {
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
-                val importedItems = context.contentResolver.openInputStream(uri)?.let { importExcelUseCase.execute(it) } ?: emptyList()
-                if (importedItems.isNotEmpty()) {
-                    transactionRepository.upsertTransactions(importedItems)
-                    withContext(Dispatchers.Main) {
-                        onResult(true, "成功匯入 ${importedItems.size} 筆 Excel 資料")
-                    }
-                } else {
-                    withContext(Dispatchers.Main) {
-                        onResult(false, "找不到有效的 Excel 資料內容")
-                    }
-                }
-            } catch (e: Exception) {
-                withContext(Dispatchers.Main) {
-                    onResult(false, "Excel 匯入出錯：${e.localizedMessage}")
-                }
-            }
-        }
-    }
-
-
-    // --- 新增：CSV 匯入暫存狀態 ---
-    var csvHeader by mutableStateOf<List<String>?>(null)
-    var pendingCsvUri by mutableStateOf<Uri?>(null)
-
-    fun prepareCsvImport(uri: Uri, context: android.content.Context) {
-        viewModelScope.launch(Dispatchers.IO) {
-            context.contentResolver.openInputStream(uri)?.use { inputStream ->
-                val header = CsvManager.readHeader(inputStream)
-                if (header != null) {
-                    withContext(Dispatchers.Main) {
-                        csvHeader = header
-                        pendingCsvUri = uri
-                    }
-                } else {
-                    // 處理讀取標頭失敗
-                }
-            }
-        }
-    }
-
-    fun clearCsvImport() {
-        csvHeader = null
-        pendingCsvUri = null
-    }
-
-    fun executeCsvImport(
-        context: android.content.Context,
-        mapping: Map<String, Int>,
-        customValues: Map<String, String>,
-        onResult: (Boolean, String) -> Unit
-    ) {
-        val uri = pendingCsvUri ?: return
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
-                context.contentResolver.openInputStream(uri)?.use { inputStream ->
-                    val importedItems = CsvManager.parseCsv(inputStream, mapping, customValues)
-                    if (importedItems.isNotEmpty()) {
-                        transactionRepository.upsertTransactions(importedItems)
-                        withContext(Dispatchers.Main) {
-                            onResult(true, "成功匯入 ${importedItems.size} 筆資料")
-                            clearCsvImport()
-                        }
-                    } else {
-                        withContext(Dispatchers.Main) {
-                            onResult(false, "找不到有效的資料內容，請檢查對應欄位是否正確")
-                        }
-                    }
-                }
-            } catch (e: Exception) {
-                withContext(Dispatchers.Main) {
-                    onResult(false, "匯入出錯：${e.localizedMessage}")
-                }
-            }
-        }
     }
 
     suspend fun getAllTransactionsForExport(): List<TransactionItem> {

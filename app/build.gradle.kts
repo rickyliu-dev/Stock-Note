@@ -46,8 +46,8 @@ android {
         applicationId = "com.example.stock"
         minSdk = 26
         targetSdk = 36
-        versionCode = 17
-        versionName = "0.4.7"
+        versionCode = 18
+        versionName = "0.4.8"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -201,7 +201,6 @@ dependencies {
     implementation(libs.guava)
     implementation(libs.firebase.auth)
     implementation(libs.okhttp)
-    implementation(libs.poi.ooxml)
 
     // --- Testing ---
     testImplementation(libs.junit)
