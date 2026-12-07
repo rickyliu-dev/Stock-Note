@@ -17,12 +17,14 @@ import com.example.stock.core.domain.hedge.repository.HedgeCashAccountConfigRepo
 import com.example.stock.core.domain.hedge.repository.FuturesMarginFetcher
 import com.example.stock.core.domain.hedge.repository.HedgeCashBalanceRepository
 import com.example.stock.core.data.hedge.HedgeAccountDeletionHook
+import com.example.stock.core.data.hedge.HedgeQuoteRefreshHook
 import com.example.stock.core.data.hedge.HedgeRulesRepositoryImpl
 import com.example.stock.core.data.hedge.HedgeSnapshotRepositoryImpl
 import com.example.stock.core.data.hedge.MarginRecordRepositoryImpl
 import com.example.stock.core.data.hedge.RebalanceRecordRepositoryImpl
 import com.example.stock.core.data.hedge.SystemHedgeClock
 import com.example.stock.core.domain.AccountDeletionHook
+import com.example.stock.core.domain.QuoteRefreshHook
 import com.example.stock.core.domain.hedge.repository.FuturesContractSpecRepository
 import com.example.stock.core.domain.hedge.repository.FuturesManualPriceRepository
 import com.example.stock.core.domain.hedge.repository.FuturesPositionRepository
@@ -95,4 +97,9 @@ abstract class HedgeRepositoryModule {
     @Binds
     @IntoSet
     abstract fun bindHedgeAccountDeletionHook(impl: HedgeAccountDeletionHook): AccountDeletionHook
+
+    // 雜項 24：首頁「更新」時順便更新期貨價格與原始保證金
+    @Binds
+    @IntoSet
+    abstract fun bindHedgeQuoteRefreshHook(impl: HedgeQuoteRefreshHook): QuoteRefreshHook
 }

@@ -13,14 +13,14 @@ import com.example.stock.core.domain.hedge.usecase.AddMarginRecordUseCase
 import com.example.stock.core.domain.hedge.usecase.ObserveHedgeOverviewUseCase
 import com.example.stock.core.domain.hedge.usecase.ObserveSuffixedSymbolConflictsUseCase
 import com.example.stock.core.domain.hedge.usecase.RecordRebalanceUseCase
-import com.example.stock.core.domain.hedge.usecase.RefreshFuturesMarginsUseCase
-import com.example.stock.core.domain.hedge.usecase.RefreshFuturesQuotesUseCase
+import com.example.stock.core.domain.hedge.usecase.RefreshFuturesDataUseCase
 import com.example.stock.core.domain.hedge.usecase.RefreshHedgeQuotesUseCase
 import com.example.stock.core.domain.hedge.usecase.ResolveSuffixedSymbolConflictUseCase
 import com.example.stock.core.domain.hedge.usecase.SaveHedgeSnapshotUseCase
 import com.example.stock.feature.hedge.common.HedgeInputParser
 import com.example.stock.feature.hedge.common.launchHedgeInput
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -37,8 +37,7 @@ class HedgeOverviewViewModel @Inject constructor(
     private val recordRebalanceUseCase: RecordRebalanceUseCase,
     private val saveHedgeSnapshot: SaveHedgeSnapshotUseCase,
     private val refreshHedgeQuotes: RefreshHedgeQuotesUseCase,
-    private val refreshFuturesQuotes: RefreshFuturesQuotesUseCase,
-    private val refreshFuturesMargins: RefreshFuturesMarginsUseCase,
+    private val refreshFuturesData: RefreshFuturesDataUseCase,
     quoteRefresher: SpotQuoteRefresher,
     observeSymbolConflicts: ObserveSuffixedSymbolConflictsUseCase,
     private val resolveSymbolConflict: ResolveSuffixedSymbolConflictUseCase
@@ -84,21 +83,48 @@ class HedgeOverviewViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 val spot = refreshHedgeQuotes()
-                // 卡 3-6：一起從期交所抓有未平倉部位的期貨價格（不抓選擇權）
-                val futures = refreshFuturesQuotes()
-                // 卡 30：一起更新契約設定的原始保證金；期貨價格 1 小時內已抓過時保證金也不抓
-                val margins = refreshFuturesMargins(skip = futures.skippedAsFresh)
+                // 卡 3-6、卡 30：一起從期交所抓期貨價格與原始保證金（1 小時內已抓過就不送請求）
+                val (futures, margins) = refreshFuturesData()
                 failedQuoteSymbols.value = spot.failedSymbols + futures.failed
-                val marginNotFound = if (margins.error == null && margins.failed.isNotEmpty()) {
-                    "期交所保證金表裡找不到：${margins.failed.joinToString("、")}（原始保證金維持原值）"
-                } else null
-                futuresQuoteError.value = listOfNotNull(futures.error, margins.error, marginNotFound)
-                    .joinToString("\n").ifEmpty { null }
+                futuresQuoteError.value = futuresErrorText(futures, margins)
                 onDone(spot, futures, margins)
             } finally {
                 isRefreshingQuotes.value = false
             }
         }
+    }
+
+    init {
+        autoRefreshFutures()
+    }
+
+    /**
+     * 雜項 24：打開週檢視頁時自動更新一次期貨價格與原始保證金（不更新現貨、不跳訊息；1 小時內已抓過就不送請求）。
+     * 失敗原因顯示在報價區，和按鈕更新一樣。
+     */
+    private fun autoRefreshFutures() {
+        viewModelScope.launch {
+            val (futures, margins) = try {
+                refreshFuturesData()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                futuresQuoteError.value = "自動更新期貨價格失敗：${e.message ?: e.javaClass.simpleName}"
+                return@launch
+            }
+            // 按鈕更新正在跑時，以按鈕的結果為準
+            if (!isRefreshingQuotes.value) {
+                failedQuoteSymbols.value = futures.failed
+                futuresQuoteError.value = futuresErrorText(futures, margins)
+            }
+        }
+    }
+
+    private fun futuresErrorText(futures: FuturesQuoteRefreshResult, margins: FuturesMarginRefreshResult): String? {
+        val marginNotFound = if (margins.error == null && margins.failed.isNotEmpty()) {
+            "期交所保證金表裡找不到：${margins.failed.joinToString("、")}（原始保證金維持原值）"
+        } else null
+        return listOfNotNull(futures.error, margins.error, marginNotFound).joinToString("\n").ifEmpty { null }
     }
 
     /** 輸入本週維持率 */

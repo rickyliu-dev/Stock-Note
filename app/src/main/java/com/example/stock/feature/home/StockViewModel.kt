@@ -18,6 +18,7 @@ import com.example.stock.core.data.model.TransactionItem
 import com.example.stock.core.data.repository.SettingsRepository
 import com.example.stock.core.data.repository.TransactionRepository
 import com.example.stock.core.domain.GetStockInventoryUseCase
+import com.example.stock.core.domain.QuoteRefreshHook
 import com.example.stock.core.domain.TwMarketHours
 import com.example.stock.core.domain.asset.AssetChartMode
 import com.example.stock.core.domain.asset.AssetHistoryPoint
@@ -55,7 +56,8 @@ class StockViewModel @Inject constructor(
     private val clock: Clock,
     private val getStockInventoryUseCase: GetStockInventoryUseCase,
     private val importExcelUseCase: com.example.stock.core.domain.ImportExcelUseCase,
-    private val assetHistoryRepository: AssetHistoryRepository
+    private val assetHistoryRepository: AssetHistoryRepository,
+    private val quoteRefreshHooks: Set<@JvmSuppressWildcards QuoteRefreshHook>
 ) : ViewModel() {
 
     fun importFromExcel(context: android.content.Context, uri: android.net.Uri) {
@@ -379,13 +381,23 @@ class StockViewModel @Inject constructor(
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val symbols = _uiState.value.heldSymbols
-                if (symbols.isEmpty()) return@launch
-
-                // 抓到的價格由 use case 寫進快取，畫面透過 stockPricesFlow 更新
-                refreshQuotes(symbols)
-                val now = System.currentTimeMillis()
-                lastFullUpdate = now
-                lastUpdateTimestamp.value = now
+                if (symbols.isNotEmpty()) {
+                    // 抓到的價格由 use case 寫進快取，畫面透過 stockPricesFlow 更新
+                    refreshQuotes(symbols)
+                    val now = System.currentTimeMillis()
+                    lastFullUpdate = now
+                    lastUpdateTimestamp.value = now
+                }
+                // 雜項 24：flavor 順便更新自己的資料（personal：期貨價格與原始保證金，1 小時內不重抓）
+                quoteRefreshHooks.forEach { hook ->
+                    try {
+                        hook.onQuotesRefreshed()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        android.util.Log.w("StockViewModel", "報價更新插入點失敗", e)
+                    }
+                }
             } finally {
                 isUpdating.value = false
             }

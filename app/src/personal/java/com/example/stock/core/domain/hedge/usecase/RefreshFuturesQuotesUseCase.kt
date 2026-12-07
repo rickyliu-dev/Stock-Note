@@ -24,7 +24,7 @@ import kotlin.time.Duration.Companion.hours
  * 從期交所日行情更新期貨價格（卡 3-6）。只抓有未平倉部位的「契約＋月份」，不抓選擇權；
  * 已過預估結算日的月份不抓，另外列在 expired（雜項 21）。
  * 有送請求時，順便存下每個契約的近月價格（雜項 23，組合建議用），列在 nearMonth。
- * 和「更新所有帳戶的報價」一起執行，不自動、不背景排程。抓不到的不覆蓋舊價格。
+ * 由 RefreshFuturesDataUseCase 執行：週檢視頁按鈕、打開週檢視頁、首頁「更新」（雜項 24）；不背景排程。抓不到的不覆蓋舊價格。
  * 每個要抓的契約月份在 1 小時內都已經抓過時不送請求（2026-11-21 決定，避免頻繁存取期交所）。
  */
 class RefreshFuturesQuotesUseCase @Inject constructor(
