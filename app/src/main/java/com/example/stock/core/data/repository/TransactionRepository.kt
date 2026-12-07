@@ -1,6 +1,6 @@
 package com.example.stock.core.data.repository
 
-import com.example.stock.core.data.dataClass.StockQuote
+import com.example.stock.core.domain.quote.StockQuote
 import com.example.stock.core.data.model.Account
 import com.example.stock.core.data.model.StockDetail
 import com.example.stock.core.data.model.TransactionItem

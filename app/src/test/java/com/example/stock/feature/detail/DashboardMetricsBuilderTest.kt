@@ -1,6 +1,6 @@
 package com.example.stock.feature.detail
 
-import com.example.stock.core.data.enumClass.DashboardIds
+import com.example.stock.core.data.model.DashboardIds
 import com.example.stock.core.data.model.DashboardLayout
 import com.example.stock.core.data.model.DashboardSettingItem
 import com.example.stock.feature.setting.DashboardPreviewSample

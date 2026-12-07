@@ -9,7 +9,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.stock.core.data.EnterConstants
 import com.example.stock.core.data.MarketConstants
-import com.example.stock.core.data.enumClass.DashboardIds
+import com.example.stock.core.data.model.DashboardIds
 import com.example.stock.core.data.model.AutoBackupInterval
 import com.example.stock.core.data.model.DashboardSettingItem
 import com.example.stock.core.data.model.TransactionItem

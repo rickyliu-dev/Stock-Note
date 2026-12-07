@@ -1,6 +1,5 @@
 package com.example.stock.core.data.model
 
-import com.example.stock.core.data.enumClass.DashboardIds
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

@@ -1,4 +1,4 @@
-package com.example.stock.core.data.dataClass
+package com.example.stock.core.domain.quote
 
 
 data class StockQuote(

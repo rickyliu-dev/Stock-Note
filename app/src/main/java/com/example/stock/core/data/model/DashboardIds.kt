@@ -1,4 +1,4 @@
-package com.example.stock.core.data.enumClass
+package com.example.stock.core.data.model
 
 enum class DashboardIds(val key: String) {
     /** 平均成本 */

@@ -1,6 +1,6 @@
 package com.example.stock.core.data.hedge
 
-import com.example.stock.core.data.dataClass.StockQuote
+import com.example.stock.core.domain.quote.StockQuote
 import com.example.stock.core.data.repository.StockRepository
 import com.example.stock.core.data.repository.TransactionRepository
 import com.example.stock.core.domain.hedge.repository.HedgeClock

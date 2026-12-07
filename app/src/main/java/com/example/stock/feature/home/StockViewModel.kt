@@ -8,7 +8,7 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewModelScope
-import com.example.stock.core.data.dataClass.StockQuote
+import com.example.stock.core.domain.quote.StockQuote
 import com.example.stock.core.data.model.Account
 import com.example.stock.core.data.model.AssetHistoryRange
 import com.example.stock.core.data.repository.AssetHistoryRepository
