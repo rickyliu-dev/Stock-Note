@@ -2,6 +2,7 @@ package com.example.stock.core.domain.hedge.repository
 
 import com.example.stock.core.domain.hedge.model.SpotAccount
 import com.example.stock.core.domain.hedge.model.SpotHolding
+import com.example.stock.core.domain.hedge.model.SpotTrade
 import java.math.BigDecimal
 import kotlinx.coroutines.flow.Flow
 
@@ -25,4 +26,10 @@ interface SpotHoldingsSource {
 
     /** 現貨報價（代號 → 現價），只有核心已經抓過報價的代號；SRF 用 0050 概估時讀這裡 */
     fun observeQuotePrices(): Flow<Map<String, BigDecimal>>
+
+    /**
+     * 所有帳戶的現貨買進、賣出、減資（卡 55，算檢查點的期間買賣）。
+     * 金額和核心算現金餘額的公式相同；現金股息、股票股利、分割、入金、出金、調整不列。
+     */
+    fun observeTrades(): Flow<List<SpotTrade>>
 }

@@ -24,5 +24,10 @@ data class RebalanceRecordEntity(
     val ratioBeforeBp: Long?,
     /** 調整後的比例（bp） */
     val ratioAfterBp: Long,
-    val note: String
+    val note: String,
+    // v13（卡 55）：舊紀錄是 null
+    /** 當時的現貨實際市值（元，不乘權重，範圍同避險基礎） */
+    val actualMarketValue: Long? = null,
+    /** 參考契約當下的現價 ×100；多種契約的空單並存或沒有空單時 null */
+    val shortPriceTimes100: Long? = null
 )

@@ -38,7 +38,11 @@ private fun HedgeRulesEntity.toDomain() = HedgeRules(
     sellSymbol = sellSymbol,
     optionThreeMaxBp = optionThreeMaxBp,
     defaultBuySymbol = defaultBuySymbol,
-    reserveMultipleTimes100 = reserveMultipleTimes100
+    reserveMultipleTimes100 = reserveMultipleTimes100,
+    reserveTargetBp = reserveTargetBp,
+    withdrawTriggerPct = withdrawTriggerPct,
+    resetSellBelowTargetBp = resetSellBelowTargetBp,
+    resetSellAtTargetBp = resetSellAtTargetBp
 )
 
 private fun HedgeRules.toEntity() = HedgeRulesEntity(
@@ -55,5 +59,9 @@ private fun HedgeRules.toEntity() = HedgeRulesEntity(
     sellSymbol = sellSymbol,
     optionThreeMaxBp = optionThreeMaxBp,
     defaultBuySymbol = defaultBuySymbol,
-    reserveMultipleTimes100 = reserveMultipleTimes100
+    reserveMultipleTimes100 = reserveMultipleTimes100,
+    reserveTargetBp = reserveTargetBp,
+    withdrawTriggerPct = withdrawTriggerPct,
+    resetSellBelowTargetBp = resetSellBelowTargetBp,
+    resetSellAtTargetBp = resetSellAtTargetBp
 )

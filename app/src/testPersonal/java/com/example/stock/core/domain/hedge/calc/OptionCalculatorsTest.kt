@@ -151,6 +151,7 @@ class OptionCalculatorsTest {
     /** 卡 29：simulate 改收備用金池；權益 = 原始保證金 30,000 × 3 ＋ 可出金，現金 0，只為了帶出同樣的可出金金額 */
     private fun poolWithWithdrawable(withdrawable: Long) = ReservePoolCalculator.calculate(
         cashTotal = 0L,
+        baseValue = 0L,
         latestMargin = MarginRecord(date = LocalDate(2026, 11, 16), equity = 90_000L + withdrawable, originalMarginTotal = 30_000L),
         netShortNotional = 307_500L,
         holdings = emptyList(),

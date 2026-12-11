@@ -147,6 +147,8 @@ private fun RebalanceRecordCard(record: RebalanceRecord, onDelete: () -> Unit) {
                     style = MaterialTheme.typography.titleSmall
                 )
                 HedgeLabelValue("避險基礎", HedgeFormat.money(record.weightedBaseValue))
+                // 卡 55：舊紀錄沒有實際市值
+                HedgeLabelValue("實際市值", record.actualMarketValue?.let { HedgeFormat.money(it) } ?: "—")
                 HedgeLabelValue("淨空單名目", HedgeFormat.money(record.shortNotional))
                 HedgeLabelValue(
                     "口數",

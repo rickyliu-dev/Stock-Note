@@ -22,7 +22,7 @@ class SimulateOptionTwoUseCase @Inject constructor() {
             if (purchase.amount <= 0L) throw HedgeInputException("${purchase.symbol} 的買進金額要大於 0")
         }
         // 卡 29（架構 6.8 v1.9，說明書 v0.6）：上限改成「總池 − T」，取代 2026-11-18 的「出金合計 ≤ 可出金金額」。
-        // 沒有維持率紀錄時期貨權益與 T 都當 0，上限就是現金合計
+        // 卡 53：T = 避險基礎 × 比例。沒有維持率紀錄時期貨權益當 0，T 照算，上限 = 現金合計 − T
         val pool = overview.reservePool ?: throw HedgeInputException("備用金池還沒算好，請稍後再試")
         if (pool.difference <= 0L) {
             throw HedgeInputException("總池低於目標值 T，不能試算買進（缺口 ${pool.gap} 元）")

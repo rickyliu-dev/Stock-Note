@@ -34,7 +34,9 @@ private fun RebalanceRecordEntity.toDomain() = RebalanceRecord(
     lotsAfter = lotsAfter,
     ratioBeforeBp = ratioBeforeBp,
     ratioAfterBp = ratioAfterBp,
-    note = note
+    note = note,
+    actualMarketValue = actualMarketValue,
+    shortPriceTimes100 = shortPriceTimes100
 )
 
 private fun RebalanceRecord.toEntity() = RebalanceRecordEntity(
@@ -47,5 +49,7 @@ private fun RebalanceRecord.toEntity() = RebalanceRecordEntity(
     lotsAfter = lotsAfter,
     ratioBeforeBp = ratioBeforeBp,
     ratioAfterBp = ratioAfterBp,
-    note = note
+    note = note,
+    actualMarketValue = actualMarketValue,
+    shortPriceTimes100 = shortPriceTimes100
 )

@@ -58,6 +58,8 @@ fun RebalanceDialog(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 HedgeHint("請先到「期貨部位」把部位改好，再回來記錄。這裡會把現在的數字存起來，之後的市值變動從這個基礎重新起算。檢查後決定不動也可以記錄。")
+                // 卡 55 已確認 2：紀錄當天的交易算進這一次的實際市值
+                HedgeHint("先把今天的買賣記帳，再記錄再平衡。今天的交易會算在這一次，不算進下一期。")
                 HedgeLabelValue("避險基礎", HedgeFormat.money(overview.baseValue))
                 HedgeLabelValue("淨空單名目", HedgeFormat.money(overview.notional.net))
                 HedgeLabelValue("比例", overview.ratio.ratio?.let { HedgeFormat.percent(it) } ?: "—")

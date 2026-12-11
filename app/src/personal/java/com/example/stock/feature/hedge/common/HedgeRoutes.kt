@@ -11,4 +11,5 @@ object HedgeRoutes {
     const val CONTRACTS = "hedge/contracts"
     const val SIMULATION = "hedge/simulation"
     const val CASH_ACCOUNTS = "hedge/cash-accounts"
+    const val TRANSFERS = "hedge/transfers"
 }

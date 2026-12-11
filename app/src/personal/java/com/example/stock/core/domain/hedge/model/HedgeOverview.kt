@@ -18,6 +18,7 @@ import kotlinx.datetime.LocalDate
  * @param hasMultipleContracts 未平倉的空單有多種契約並存（此時不給建議口數）；多單不算
  * @param latestMargin 最新一筆維持率紀錄；沒有時為 null
  * @param maintenance latestMargin 的維持率計算結果；沒有紀錄時為 null
+ * @param maintenanceAction 維持率的參考動作（卡 54）：出金／不動／補回；沒有紀錄或原始保證金為 0 時 null
  * @param defaultOriginalMarginTotal 新增維持率紀錄時預設帶入的原始保證金合計（Σ 口數 × 每口原始保證金）；
  *        沒有部位或有契約的每口原始保證金還是 0 時為 null（不帶入）
  * @param targetLots 建議口數；只有「到檢查點、比例在區間外、只有一種契約、有現價」才有值
@@ -28,6 +29,9 @@ import kotlinx.datetime.LocalDate
  * @param comboContracts 參與組合的契約與每口名目（契約設定裡有價格的契約；沒價格的不列）
  * @param otherNetNotional 其他淨名目 = 淨名目（空 − 多，不截斷）− 口數 × 每口名目，可為負數；
  *        notionalPerLot 為 null 時也是 null。再平衡紀錄反推調整前比例用
+ * @param actualMarketValue 現貨實際市值（卡 55）：範圍同避險基礎、不乘權重；記錄再平衡時存起來
+ * @param referenceShortPriceTimes100 參考契約當下的現價 ×100（卡 55）；多種契約的空單並存或沒有空單時 null
+ * @param checkpointReset 到檢查點時的增加金額與建議賣出（卡 55）；未到檢查點或沒有再平衡紀錄時 null
  */
 data class HedgeOverview(
     val today: LocalDate,
@@ -44,6 +48,7 @@ data class HedgeOverview(
     val hasMultipleContracts: Boolean,
     val latestMargin: MarginRecord?,
     val maintenance: Maintenance?,
+    val maintenanceAction: MaintenanceAction? = null,
     val defaultOriginalMarginTotal: Long?,
     val latestRebalance: RebalanceRecord?,
     val checkpoint: Checkpoint,
@@ -53,5 +58,8 @@ data class HedgeOverview(
     val referenceContractCode: String? = null,
     val combos: List<HedgeCombo> = emptyList(),
     val comboContracts: List<ComboContract> = emptyList(),
-    val otherNetNotional: BigDecimal? = null
+    val otherNetNotional: BigDecimal? = null,
+    val actualMarketValue: Long = 0L,
+    val referenceShortPriceTimes100: Long? = null,
+    val checkpointReset: CheckpointReset? = null
 )

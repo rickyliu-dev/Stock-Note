@@ -33,14 +33,17 @@ fun ReservePoolSection(
         if (!pool.hasCashAccount) HedgeHint("尚未選擇現金帳戶，現金當作 0。")
         HedgeLabelValue("期貨權益", HedgeFormat.money(pool.equity))
         HedgeLabelValue("總池", HedgeFormat.money(pool.pool), emphasized = true)
-        HedgeLabelValue(
-            "目標值 T",
-            "${HedgeFormat.money(pool.reserveTarget)}（原始保證金 ${HedgeFormat.money(pool.originalMarginTotal)} × ${HedgeFormat.weight(rules.reserveMultipleTimes100)}）"
-        )
+        // 卡 53：T = 避險基礎 × 比例
+        HedgeLabelValue("目標（避險基礎 ${HedgeFormat.bp(rules.reserveTargetBp)}）", HedgeFormat.money(pool.reserveTarget))
+        HedgeLabelValue("達成率", pool.achievementRate?.let { HedgeFormat.percent(it, decimals = 2) } ?: "—")
 
         if (!pool.hasMarginRecord) {
             HedgeHint("尚未輸入維持率，期貨權益與原始保證金當作 0，不給建議。")
-        } else {
+        }
+        if (!pool.hasBaseValue) {
+            HedgeHint("沒有勾選避險標的，目標當作 0，不給建議。")
+        }
+        if (pool.hasAdvice) {
             if (pool.difference >= 0L) {
                 HedgeLabelValue("差額（可買現貨）", HedgeFormat.signedMoney(pool.difference))
             } else {
@@ -84,15 +87,6 @@ private fun AdviceLines(pool: ReservePool, rules: HedgeRules) {
 
         else -> Text("參考：總池剛好等於目標值。")
     }
-    if (pool.topUpToBase > 0L) {
-        Text(
-            "參考：補回 ${rules.maintenanceBasePct}% 需轉入 ${HedgeFormat.money(pool.topUpToBase)}",
-            fontWeight = FontWeight.Bold
-        )
-        if (pool.topUpCashShort > 0L) {
-            HedgeHint("現金不足 ${HedgeFormat.money(pool.topUpCashShort)}。", isError = true)
-        }
-    }
 }
 
 /** 加空資金（架構 6.9「加空」各列）；沿用輔助 A 的「少加一口」 */
@@ -132,12 +126,6 @@ private fun AddShortLines(add: AddShortFunding, pool: ReservePool, rules: HedgeR
         else -> {
             Text("參考：資金不足，本次連 1 口都不夠，下個檢查點再補", color = MaterialTheme.colorScheme.error)
             HedgeHint("加滿 ${add.suggestedAddLots} 口還差 ${HedgeFormat.money(add.shortfall)}")
-        }
-    }
-    if (add.affordableAddLots > 0L) {
-        HedgeLabelValue("加空後的 T", HedgeFormat.money(add.reserveTargetAfter))
-        if (pool.pool < add.reserveTargetAfter) {
-            HedgeHint("加空只是把現金搬進期貨，總池不變；加空後總池低於新的 T，缺口 ${HedgeFormat.money(add.reserveTargetAfter - pool.pool)}。")
         }
     }
 }

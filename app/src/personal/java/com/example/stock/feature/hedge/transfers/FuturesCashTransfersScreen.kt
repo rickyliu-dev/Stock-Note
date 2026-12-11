@@ -1,0 +1,186 @@
+package com.example.stock.feature.hedge.transfers
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.stock.core.domain.hedge.model.FuturesCashTransferDirection
+import com.example.stock.core.domain.hedge.model.FuturesCashTransferRow
+import com.example.stock.core.domain.hedge.model.MarginPrefill
+import com.example.stock.feature.hedge.common.HedgeConfirmDialog
+import com.example.stock.feature.hedge.common.HedgeFormat
+import com.example.stock.feature.hedge.common.HedgeHint
+import com.example.stock.feature.hedge.common.HedgeScaffold
+
+/**
+ * 期貨出入金頁（卡 56，架構 8.x）：清單、新增、點一筆修改或刪除。
+ * 每一筆都和核心現金帳戶的入金／出金成對；刪除會一起刪核心那筆。推估權益數與對帳留給卡 42。
+ */
+@Composable
+fun FuturesCashTransfersScreen(
+    onBack: () -> Unit,
+    viewModel: FuturesCashTransfersViewModel = hiltViewModel()
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    var adding by remember { mutableStateOf(false) }
+    var addDefaultAccount by remember { mutableStateOf<Long?>(null) }
+    var editing by remember { mutableStateOf<FuturesCashTransferRow?>(null) }
+    var confirmDelete by remember { mutableStateOf<FuturesCashTransferRow?>(null) }
+    var prefill by remember { mutableStateOf<MarginPrefill?>(null) }
+
+    HedgeScaffold(
+        title = "期貨出入金",
+        onBack = onBack,
+        floatingActionButton = {
+            FloatingActionButton(onClick = {
+                viewModel.loadDefaultAccount { id ->
+                    addDefaultAccount = id
+                    adding = true
+                }
+            }) {
+                Icon(Icons.Default.Add, contentDescription = "新增出入金")
+            }
+        }
+    ) { padding ->
+        val rows = uiState.rows
+        when {
+            rows == null -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
+
+            rows.isEmpty() -> Box(Modifier.fillMaxSize().padding(padding).padding(16.dp), contentAlignment = Alignment.Center) {
+                HedgeHint("還沒有期貨出入金紀錄。可以從週檢視頁維持率區的「記錄出金／記錄補回」，或按右下角新增。")
+            }
+
+            else -> LazyColumn(modifier = Modifier.fillMaxSize().padding(padding)) {
+                item {
+                    HedgeHint(
+                        "每一筆都和現金帳戶的入金／出金成對記錄；點一筆可以修改或刪除（現金帳戶那筆會一起改、一起刪）。",
+                        modifier = Modifier.padding(16.dp)
+                    )
+                }
+                // 底部留白，最後一筆不被新增鈕擋住
+                items(rows, key = { it.transfer.id }) { row ->
+                    TransferRowItem(row = row, onClick = { editing = row })
+                    HorizontalDivider()
+                }
+                item { Box(Modifier.padding(40.dp)) }
+            }
+        }
+    }
+
+    if (adding) {
+        FuturesCashTransferDialog(
+            title = "新增期貨出入金",
+            accounts = uiState.accounts,
+            initialDate = viewModel.today(),
+            initialDirection = FuturesCashTransferDirection.WITHDRAW,
+            initialAmount = null,
+            initialAccountId = addDefaultAccount,
+            initialNote = "",
+            directionEditable = true,
+            onDismiss = { adding = false },
+            onConfirm = { date, direction, amountText, accountId, note, onResult ->
+                viewModel.record(date, direction, amountText, accountId, note, onResult) { newPrefill ->
+                    adding = false
+                    prefill = newPrefill
+                }
+            }
+        )
+    }
+
+    editing?.let { row ->
+        val transfer = row.transfer
+        FuturesCashTransferDialog(
+            title = "修改期貨出入金",
+            accounts = uiState.accounts,
+            initialDate = transfer.date,
+            initialDirection = transfer.direction,
+            initialAmount = transfer.amount,
+            initialAccountId = transfer.cashAccountId,
+            initialNote = transfer.note,
+            directionEditable = false,
+            onDismiss = { editing = null },
+            onDelete = { confirmDelete = row },
+            onConfirm = { date, _, amountText, accountId, note, onResult ->
+                viewModel.update(transfer.id, date, amountText, accountId, note) { error ->
+                    onResult(error)
+                    if (error == null) editing = null
+                }
+            }
+        )
+    }
+
+    confirmDelete?.let { row ->
+        HedgeConfirmDialog(
+            title = "刪除這筆出入金？",
+            message = "${row.transfer.date} ${row.transfer.direction.label} ${HedgeFormat.money(row.transfer.amount)}。" +
+                "現金帳戶那筆${if (row.isCoreTransactionMissing) "已經不存在" else "也會一起刪除"}。",
+            onConfirm = {
+                viewModel.delete(row.transfer.id)
+                confirmDelete = null
+                editing = null
+            },
+            onDismiss = { confirmDelete = null }
+        )
+    }
+
+    prefill?.let { current ->
+        TransferMarginPrefillDialog(
+            prefill = current,
+            onDismiss = { prefill = null },
+            onConfirm = { date, equityText, marginText, note, onResult ->
+                viewModel.addMargin(date, equityText, marginText, note) { error ->
+                    onResult(error)
+                    if (error == null) prefill = null
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun TransferRowItem(row: FuturesCashTransferRow, onClick: () -> Unit) {
+    val transfer = row.transfer
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 10.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("${transfer.date}　${transfer.direction.label}", modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+            Text(HedgeFormat.money(transfer.amount), style = MaterialTheme.typography.titleMedium)
+        }
+        Text(
+            text = row.accountName ?: "帳戶已刪除",
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (row.isAccountDeleted) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        if (transfer.note.isNotBlank()) HedgeHint(transfer.note)
+        if (row.isCoreTransactionMissing) HedgeHint("核心交易已不存在（現金帳戶那筆已被刪除）", isError = true)
+    }
+}

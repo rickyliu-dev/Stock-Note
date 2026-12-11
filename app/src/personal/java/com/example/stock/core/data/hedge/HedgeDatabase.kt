@@ -37,9 +37,10 @@ import com.example.stock.core.data.swing.SwingWithdrawalMarkEntity
         SwingAllocationBucketEntity::class,
         SwingSettlementEntity::class,
         SwingSettlementAllocationEntity::class,
-        SwingWithdrawalMarkEntity::class
+        SwingWithdrawalMarkEntity::class,
+        FuturesCashTransferEntity::class
     ],
-    version = 11,
+    version = 14,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -51,7 +52,13 @@ import com.example.stock.core.data.swing.SwingWithdrawalMarkEntity
         AutoMigration(from = 7, to = 8),
         AutoMigration(from = 8, to = 9),
         // 9 → 10：只改資料（台股代號去後綴），手寫 HedgeMigration9To10，在 HedgeDatabaseModule 加入
-        AutoMigration(from = 10, to = 11)
+        AutoMigration(from = 10, to = 11),
+        // 11 → 12（卡 53）：hedge_rules 加資金規則 v1.0 的四個參數
+        AutoMigration(from = 11, to = 12),
+        // 12 → 13（卡 55）：rebalance_record 加實際市值與空單價位
+        AutoMigration(from = 12, to = 13),
+        // 13 → 14（卡 56）：新增 futures_cash_transfer（期貨出入金紀錄）
+        AutoMigration(from = 13, to = 14)
     ]
 )
 abstract class HedgeDatabase : RoomDatabase() {
@@ -70,6 +77,7 @@ abstract class HedgeDatabase : RoomDatabase() {
     abstract fun swingAllocationBucketDao(): SwingAllocationBucketDao
     abstract fun swingSettlementDao(): SwingSettlementDao
     abstract fun swingWithdrawalMarkDao(): SwingWithdrawalMarkDao
+    abstract fun futuresCashTransferDao(): FuturesCashTransferDao
 
     companion object {
         const val DATABASE_NAME = "hedge_database"

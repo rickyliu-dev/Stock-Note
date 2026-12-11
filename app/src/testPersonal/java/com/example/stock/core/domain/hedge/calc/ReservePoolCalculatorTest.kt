@@ -13,7 +13,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 預期值來自 docs/避險功能架構.md 10.6b（卡 29）。T 倍數 4.5、基準 300%、下限 200%、賣出上限 20% */
+/** 預期值來自 docs/避險功能架構.md 10.6b（卡 29；卡 53 改 T 公式）。T 比例 33.33%、基準 300%、下限 200%、賣出上限 20% */
 class ReservePoolCalculatorTest {
 
     private val rules = HedgeRules.DEFAULT
@@ -27,12 +27,13 @@ class ReservePoolCalculatorTest {
     private fun pool(
         cash: Long,
         margin: MarginRecord?,
+        base: Long = 0L,
         notional: Long = 0L,
         holdings: List<SpotHolding> = emptyList(),
         rules: HedgeRules = this.rules,
         addLots: Long = 0L,
         marginPerLot: Long = 0L
-    ) = ReservePoolCalculator.calculate(cash, margin, notional, holdings, rules, hasCashAccount = true, addLots, marginPerLot)
+    ) = ReservePoolCalculator.calculate(cash, base, margin, notional, holdings, rules, hasCashAccount = true, addLots, marginPerLot)
 
     @Test
     fun `現金合計 只算勾選的新台幣且開現金管理的帳戶`() {
@@ -65,45 +66,76 @@ class ReservePoolCalculatorTest {
         assertEquals(0L, HedgeCashAccountCalculator.cashTotal(rows))
     }
 
+    // ---------- 卡 53：T = 避險基礎 × 33.33% ----------
+
     @Test
-    fun `可買 全用現金`() {
-        val result = pool(cash = 50_000L, margin = margin(95_000L, 30_000L))
+    fun `T 與達成率 避險基礎 1070000 總池 145000`() {
+        val result = pool(cash = 50_000L, margin = margin(95_000L, 30_000L), base = 1_070_000L)
 
         assertEquals(145_000L, result.pool)
-        assertEquals(135_000L, result.reserveTarget)
-        assertEquals(10_000L, result.buyable)
-        assertEquals(10_000L, result.buyFromCash)
+        assertEquals(356_631L, result.reserveTarget)
+        assertEquals(BigDecimal("40.66"), result.achievementRate!!.movePointRight(2).setScale(2, java.math.RoundingMode.HALF_UP))
+        assertEquals(211_631L, result.gap)
+        assertFalse(result.reachedTarget)
+    }
+
+    @Test
+    fun `總池剛好等於 T 差額 0 已達 T`() {
+        val result = pool(cash = 4_990L, margin = margin(95_000L, 30_000L), base = 300_000L)
+
+        assertEquals(99_990L, result.pool)
+        assertEquals(99_990L, result.reserveTarget)
+        assertEquals(0L, result.difference)
+        assertEquals(0L, result.buyable)
+        assertEquals(0L, result.gap)
+        assertTrue(result.reachedTarget)
+    }
+
+    @Test
+    fun `沒有勾選避險標的 T 為 0 達成率 null 不給建議`() {
+        val result = pool(cash = 50_000L, margin = margin(95_000L, 30_000L), base = 0L)
+
+        assertEquals(0L, result.reserveTarget)
+        assertNull(result.achievementRate)
+        assertFalse(result.hasBaseValue)
+        assertFalse(result.hasAdvice)
+    }
+
+    @Test
+    fun `可買 全用現金`() {
+        val result = pool(cash = 50_000L, margin = margin(95_000L, 30_000L), base = 300_000L)
+
+        assertEquals(145_000L, result.pool)
+        assertEquals(99_990L, result.reserveTarget)
+        assertEquals(45_010L, result.buyable)
+        assertEquals(45_010L, result.buyFromCash)
         assertEquals(0L, result.buyFromWithdraw)
     }
 
     @Test
     fun `可買 要出金 不超過可出金不加註`() {
-        val result = pool(cash = 10_000L, margin = margin(150_000L, 30_000L))
+        val result = pool(cash = 10_000L, margin = margin(150_000L, 30_000L), base = 300_000L)
 
         assertEquals(160_000L, result.pool)
-        assertEquals(25_000L, result.buyable)
+        assertEquals(60_010L, result.buyable)
         assertEquals(10_000L, result.buyFromCash)
-        assertEquals(15_000L, result.buyFromWithdraw)
+        assertEquals(50_010L, result.buyFromWithdraw)
         assertEquals(60_000L, result.withdrawable)
         assertFalse(result.withdrawExceedsBase)
     }
 
     @Test
     fun `缺口 賣出參考取賣出上限與缺口較小者`() {
-        val result = pool(cash = 5_000L, margin = margin(95_000L, 30_000L), holdings = listOf(holding("00685L", 100_000L)))
+        val result = pool(
+            cash = 5_000L, margin = margin(95_000L, 30_000L), base = 400_000L,
+            holdings = listOf(holding("00685L", 100_000L))
+        )
 
         assertEquals(100_000L, result.pool)
-        assertEquals(35_000L, result.gap)
+        assertEquals(133_320L, result.reserveTarget)
+        assertEquals(33_320L, result.gap)
         assertEquals(20_000L, result.sellReference)
         assertEquals(0L, result.buyable)
-    }
-
-    @Test
-    fun `補回基準 現金不足`() {
-        val result = pool(cash = 10_000L, margin = margin(75_000L, 30_000L))
-
-        assertEquals(15_000L, result.topUpToBase)
-        assertEquals(5_000L, result.topUpCashShort)
     }
 
     @Test
@@ -143,28 +175,23 @@ class ReservePoolCalculatorTest {
     }
 
     @Test
-    fun `加空後的 T`() {
+    fun `改比例 25 趴 T 跟著變`() {
         val result = pool(
-            cash = 100_000L, margin = margin(95_000L, 30_000L), addLots = 1L, marginPerLot = 10_000L
+            cash = 0L, margin = margin(95_000L, 30_000L), base = 1_070_000L,
+            rules = rules.copy(reserveTargetBp = 2_500L)
         )
 
-        assertEquals(180_000L, result.addShort!!.reserveTargetAfter)
+        assertEquals(267_500L, result.reserveTarget)
     }
 
     @Test
-    fun `改倍數 5_0 倍 T 跟著變`() {
-        val result = pool(cash = 0L, margin = margin(95_000L, 30_000L), rules = rules.copy(reserveMultipleTimes100 = 500L))
-
-        assertEquals(150_000L, result.reserveTarget)
-    }
-
-    @Test
-    fun `沒有維持率紀錄 總池只有現金 T 為 0 標示沒有紀錄`() {
-        val result = pool(cash = 50_000L, margin = null)
+    fun `沒有維持率紀錄 總池只有現金 T 照避險基礎算 標示沒有紀錄`() {
+        val result = pool(cash = 50_000L, margin = null, base = 300_000L)
 
         assertEquals(50_000L, result.pool)
-        assertEquals(0L, result.reserveTarget)
+        assertEquals(99_990L, result.reserveTarget)
         assertFalse(result.hasMarginRecord)
+        assertFalse(result.hasAdvice)
         assertNull(result.distanceToFloor)
     }
 

@@ -35,9 +35,17 @@ class SimulateOptionsUseCaseTest {
             e
         }
 
-    /** 基礎 1,070,000、空 3 口 SRF 現價 102.50（307,500）、可出金 200,000 */
-    private suspend fun overview(withMargin: Boolean = true): HedgeOverview {
+    /**
+     * 基礎 1,070,000、空 3 口 SRF 現價 102.50（307,500）、可出金 200,000。
+     * 有 [cash] 時帳戶 1 開現金管理、勾選參與避險（卡 53：T = 356,631，選擇 2 要有現金總池才高於 T）
+     */
+    private suspend fun overview(withMargin: Boolean = true, cash: Long? = null): HedgeOverview {
         env.setBaseValue(1_070_000L)
+        cash?.let {
+            env.spot.accounts.value = listOf(SpotAccount(1L, "長期", "TWD", cashManagementEnabled = true))
+            env.spot.cashBalances.value = mapOf(1L to java.math.BigDecimal(it))
+            env.cashAccountConfigs.configs.value = listOf(HedgeCashAccountConfig(1L, true))
+        }
         env.addOpenPosition(lots = 3L)
         env.setManualPrice(10_250L)
         if (withMargin) {
@@ -49,38 +57,41 @@ class SimulateOptionsUseCaseTest {
 
     @Test
     fun `選擇 2 經過週檢視資料 出金 100000 新基礎 1170000`() = runTest {
-        val result = optionTwo(overview(), listOf(purchase(100_000L)))
+        // 卡 53：加現金 200,000，總池 490,000 − T 356,631 = 可買 133,369
+        val result = optionTwo(overview(cash = 200_000L), listOf(purchase(100_000L)))
 
+        assertEquals(133_369L, result.buyable)
         assertEquals(1_170_000L, result.baseAfter)
         assertEquals(200_000L, result.withdrawable)
     }
 
     @Test
     fun `選擇 2 出金合計超過可出金金額時拒絕`() = runTest {
-        val current = overview()
+        // 卡 53：同上加現金 200,000；買 210,000 超過可買 133,369
+        val current = overview(cash = 200_000L)
 
         assertNotNull(errorOf { optionTwo(current, listOf(purchase(150_000L), purchase(60_000L))) })
     }
 
     @Test
     fun `選擇 2 買進合計剛好等於可買金額可以`() = runTest {
-        // 卡 29 改：原本是「剛好等於可出金金額 200,000」。上限改成總池 − T：
-        // 總池 290,000（沒勾現金帳戶）− T 135,000 = 155,000
-        val current = overview()
+        // 卡 29 改：原本是「剛好等於可出金金額 200,000」。上限改成總池 − T。
+        // 卡 53 改：T = 1,070,000 × 33.33% = 356,631；加現金 200,000，總池 490,000 − T = 133,369，全部用現金
+        val current = overview(cash = 200_000L)
 
-        val result = optionTwo(current, listOf(purchase(100_000L), purchase(55_000L)))
+        val result = optionTwo(current, listOf(purchase(100_000L), purchase(33_369L)))
 
-        assertEquals(155_000L, result.totalAmount)
-        assertEquals(0L, result.fromCash)
-        assertEquals(155_000L, result.fromWithdraw)
+        assertEquals(133_369L, result.totalAmount)
+        assertEquals(133_369L, result.fromCash)
+        assertEquals(0L, result.fromWithdraw)
         assertFalse(result.withdrawExceedsBase)
     }
 
-    // ---------- 卡 29：選擇 2 上限 = 總池 − T（架構 10.6b v1.9 四列） ----------
+    // ---------- 卡 29：選擇 2 上限 = 總池 − T（架構 10.6b 四列；卡 53 改 T = 避險基礎 × 33.33%） ----------
 
-    /** 帳戶 1 開現金管理、現金 [cash]、勾選參與避險；有 [margin] 時加一筆維持率紀錄 */
-    private suspend fun poolOverview(cash: Long, margin: Pair<Long, Long>?): HedgeOverview {
-        env.setBaseValue(1_070_000L)
+    /** 避險基礎 [base]；帳戶 1 開現金管理、現金 [cash]、勾選參與避險；有 [margin] 時加一筆維持率紀錄 */
+    private suspend fun poolOverview(cash: Long, margin: Pair<Long, Long>?, base: Long): HedgeOverview {
+        env.setBaseValue(base)
         env.spot.accounts.value = listOf(SpotAccount(1L, "長期", "TWD", cashManagementEnabled = true))
         env.spot.cashBalances.value = mapOf(1L to java.math.BigDecimal(cash))
         env.cashAccountConfigs.configs.value = listOf(HedgeCashAccountConfig(1L, true))
@@ -92,33 +103,39 @@ class SimulateOptionsUseCaseTest {
 
     @Test
     fun `選擇 2 上限 先用現金 不夠才出金`() = runTest {
-        val result = optionTwo(poolOverview(cash = 10_000L, margin = 150_000L to 30_000L), listOf(purchase(20_000L)))
+        val result = optionTwo(
+            poolOverview(cash = 10_000L, margin = 150_000L to 30_000L, base = 300_000L),
+            listOf(purchase(20_000L))
+        )
 
-        assertEquals(25_000L, result.buyable)
+        assertEquals(60_010L, result.buyable)
         assertEquals(10_000L, result.fromCash)
         assertEquals(10_000L, result.fromWithdraw)
     }
 
     @Test
     fun `選擇 2 超過可買金額時拒絕`() = runTest {
-        val current = poolOverview(cash = 10_000L, margin = 150_000L to 30_000L)
+        val current = poolOverview(cash = 10_000L, margin = 150_000L to 30_000L, base = 300_000L)
 
-        assertNotNull(errorOf { optionTwo(current, listOf(purchase(30_000L))) })
+        val error = errorOf { optionTwo(current, listOf(purchase(70_000L))) }
+        assertTrue(error!!.message!!.contains("超過可買金額 60010"))
     }
 
     @Test
     fun `選擇 2 總池低於 T 有缺口時不能試算買進`() = runTest {
-        val current = poolOverview(cash = 5_000L, margin = 95_000L to 30_000L)
+        val current = poolOverview(cash = 5_000L, margin = 95_000L to 30_000L, base = 400_000L)
 
-        assertEquals(35_000L, current.reservePool!!.gap)
+        assertEquals(133_320L, current.reservePool!!.reserveTarget)
+        assertEquals(33_320L, current.reservePool!!.gap)
         assertNotNull(errorOf { optionTwo(current, listOf(purchase(1_000L))) })
     }
 
     @Test
-    fun `選擇 2 沒有維持率紀錄時上限只算現金帳戶`() = runTest {
-        val result = optionTwo(poolOverview(cash = 50_000L, margin = null), listOf(purchase(20_000L)))
+    fun `選擇 2 沒有維持率紀錄時 上限是現金減 T`() = runTest {
+        // 卡 53（使用者選 A）：沒有維持率紀錄時 T 照算；現金 150,000 − T 99,990 = 50,010
+        val result = optionTwo(poolOverview(cash = 150_000L, margin = null, base = 300_000L), listOf(purchase(20_000L)))
 
-        assertEquals(50_000L, result.buyable)
+        assertEquals(50_010L, result.buyable)
         assertEquals(20_000L, result.fromCash)
         assertEquals(0L, result.fromWithdraw)
         assertFalse(result.hasMarginRecord)

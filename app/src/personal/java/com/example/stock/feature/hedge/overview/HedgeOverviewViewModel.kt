@@ -3,17 +3,22 @@ package com.example.stock.feature.hedge.overview
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.stock.core.domain.hedge.HedgeSymbolConfig
+import com.example.stock.core.domain.hedge.model.FuturesCashTransferDirection
 import com.example.stock.core.domain.hedge.model.FuturesMarginRefreshResult
+import com.example.stock.core.domain.hedge.model.MarginPrefill
 import com.example.stock.core.domain.hedge.model.FuturesQuoteRefreshResult
 import com.example.stock.core.domain.hedge.model.QuoteRefreshResult
 import com.example.stock.core.domain.hedge.model.RebalanceReason
 import com.example.stock.core.domain.hedge.model.SuffixedSymbolConflict
 import com.example.stock.core.domain.hedge.repository.SpotQuoteRefresher
 import com.example.stock.core.domain.hedge.usecase.AddMarginRecordUseCase
+import com.example.stock.core.domain.hedge.usecase.GetDefaultTransferAccountUseCase
+import com.example.stock.core.domain.hedge.usecase.GetTransferMarginPrefillUseCase
+import com.example.stock.core.domain.hedge.usecase.ObserveHedgeCashAccountsUseCase
 import com.example.stock.core.domain.hedge.usecase.ObserveHedgeOverviewUseCase
+import com.example.stock.core.domain.hedge.usecase.RecordFuturesCashTransferUseCase
 import com.example.stock.core.domain.hedge.usecase.ObserveSuffixedSymbolConflictsUseCase
 import com.example.stock.core.domain.hedge.usecase.RecordRebalanceUseCase
-import com.example.stock.core.domain.hedge.model.FuturesDataRefreshResult
 import com.example.stock.core.domain.hedge.usecase.RefreshFuturesDataUseCase
 import com.example.stock.core.domain.hedge.usecase.PollFuturesIntradayUseCase
 import com.example.stock.core.domain.hedge.usecase.RefreshHedgeQuotesUseCase
@@ -21,6 +26,7 @@ import com.example.stock.core.domain.hedge.usecase.ResolveSuffixedSymbolConflict
 import com.example.stock.core.domain.hedge.usecase.SaveHedgeSnapshotUseCase
 import com.example.stock.feature.hedge.common.HedgeInputParser
 import com.example.stock.feature.hedge.common.launchHedgeInput
+import com.example.stock.feature.hedge.transfers.FuturesCashTransferInput
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -43,12 +49,16 @@ class HedgeOverviewViewModel @Inject constructor(
     private val pollIntraday: PollFuturesIntradayUseCase,
     quoteRefresher: SpotQuoteRefresher,
     observeSymbolConflicts: ObserveSuffixedSymbolConflictsUseCase,
-    private val resolveSymbolConflict: ResolveSuffixedSymbolConflictUseCase
+    private val resolveSymbolConflict: ResolveSuffixedSymbolConflictUseCase,
+    observeCashAccounts: ObserveHedgeCashAccountsUseCase,
+    private val recordTransfer: RecordFuturesCashTransferUseCase,
+    private val getDefaultTransferAccount: GetDefaultTransferAccountUseCase,
+    private val getTransferMarginPrefill: GetTransferMarginPrefillUseCase
 ) : ViewModel() {
 
     private val isRefreshingQuotes = MutableStateFlow(false)
     private val failedQuoteSymbols = MutableStateFlow<List<String>>(emptyList())
-    private val futuresQuoteError = MutableStateFlow<String?>(null)
+    private val futuresMessages = MutableStateFlow(FuturesRefreshMessages.Messages())
 
     /** 按過「稍後再說」的衝突（帳戶 to 代號）；只記在這個 ViewModel，下次進週檢視頁會再問 */
     private val postponedConflicts = MutableStateFlow<Set<Pair<Long, String>>>(emptySet())
@@ -58,20 +68,23 @@ class HedgeOverviewViewModel @Inject constructor(
         isRefreshingQuotes,
         quoteRefresher.lastRefreshedAt,
         failedQuoteSymbols,
-        futuresQuoteError
-    ) { overview, refreshing, refreshedAt, failed, futuresError ->
+        futuresMessages
+    ) { overview, refreshing, refreshedAt, failed, messages ->
         HedgeOverviewUiState(
             overview = overview,
             isRefreshingQuotes = refreshing,
             lastQuotesRefreshedAt = refreshedAt,
             failedQuoteSymbols = failed,
-            futuresQuoteError = futuresError
+            futuresQuoteError = messages.error,
+            futuresIntradayNotice = messages.notice
         )
     }.combine(combine(observeSymbolConflicts(), postponedConflicts, ::Pair)) { state, (conflicts, postponed) ->
         state.copy(
             symbolConflicts = conflicts,
             conflictToAsk = conflicts.firstOrNull { (it.accountId to it.code) !in postponed }
         )
+    }.combine(observeCashAccounts()) { state, accounts ->
+        state.copy(transferAccounts = accounts.filter { it.included })
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), HedgeOverviewUiState())
 
     /**
@@ -90,7 +103,7 @@ class HedgeOverviewViewModel @Inject constructor(
                 val result = refreshFuturesData()
                 val futures = result.mergedFutures()
                 failedQuoteSymbols.value = spot.failedSymbols + futures.failed
-                futuresQuoteError.value = futuresErrorText(result)
+                futuresMessages.value = FuturesRefreshMessages.of(result)
                 onDone(spot, futures, result.margins)
             } finally {
                 isRefreshingQuotes.value = false
@@ -113,13 +126,13 @@ class HedgeOverviewViewModel @Inject constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                futuresQuoteError.value = "自動更新期貨價格失敗：${e.message ?: e.javaClass.simpleName}"
+                futuresMessages.value = FuturesRefreshMessages.Messages(error = "自動更新期貨價格失敗：${e.message ?: e.javaClass.simpleName}")
                 return@launch
             }
             // 按鈕更新正在跑時，以按鈕的結果為準
             if (!isRefreshingQuotes.value) {
                 failedQuoteSymbols.value = result.mergedFutures().failed
-                futuresQuoteError.value = futuresErrorText(result)
+                futuresMessages.value = FuturesRefreshMessages.of(result)
             }
         }
     }
@@ -130,17 +143,6 @@ class HedgeOverviewViewModel @Inject constructor(
      */
     suspend fun pollFuturesIntraday() {
         pollIntraday(skip = { isRefreshingQuotes.value })
-    }
-
-    private fun futuresErrorText(result: FuturesDataRefreshResult): String? {
-        val margins = result.margins
-        val marginNotFound = if (margins.error == null && margins.failed.isNotEmpty()) {
-            "期交所保證金表裡找不到：${margins.failed.joinToString("、")}（原始保證金維持原值）"
-        } else null
-        // MIS 抓到了就不顯示日行情的錯誤（日行情只是備援）；兩邊都失敗才顯示原因
-        val dailyError = result.futures.error?.takeIf { result.intraday.updated.isEmpty() }
-        val intradayError = result.intraday.error?.takeIf { result.futures.updated.isEmpty() }
-        return listOfNotNull(dailyError, intradayError, margins.error, marginNotFound).joinToString("\n").ifEmpty { null }
     }
 
     /** 輸入本週維持率 */
@@ -169,6 +171,35 @@ class HedgeOverviewViewModel @Inject constructor(
                 lotsBefore = HedgeInputParser.wholeNumber(lotsBeforeText, "調整前口數"),
                 note = note
             )
+        }
+    }
+
+    /** 卡 56：記錄出入金時預設帶入的帳戶（已確認 3） */
+    fun loadDefaultTransferAccount(onLoaded: (Long?) -> Unit) {
+        viewModelScope.launch { onLoaded(getDefaultTransferAccount()) }
+    }
+
+    /**
+     * 卡 56：從維持率區的「記錄出金／記錄補回」記錄一筆期貨出入金（核心現金帳戶那筆一起寫）。
+     * 成功後用 onPrefill 交出「同時更新維持率紀錄？」的預設值（沒有維持率紀錄時 null）。
+     */
+    fun recordTransfer(
+        date: LocalDate,
+        direction: FuturesCashTransferDirection,
+        amountText: String,
+        accountId: Long?,
+        note: String,
+        onResult: (String?) -> Unit,
+        onPrefill: (MarginPrefill?) -> Unit
+    ) {
+        var prefill: MarginPrefill? = null
+        launchHedgeInput({ error ->
+            onResult(error)
+            if (error == null) onPrefill(prefill)
+        }) {
+            val amount = FuturesCashTransferInput.amount(amountText)
+            recordTransfer(date, direction, amount, FuturesCashTransferInput.account(accountId), note)
+            prefill = getTransferMarginPrefill(direction, amount, date)
         }
     }
 

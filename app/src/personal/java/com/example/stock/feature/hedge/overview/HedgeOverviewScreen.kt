@@ -41,10 +41,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
+import com.example.stock.core.domain.hedge.model.CheckpointReset
 import com.example.stock.core.domain.hedge.model.CheckpointStatus
 import com.example.stock.core.domain.hedge.model.HedgeBandStatus
 import com.example.stock.core.domain.hedge.model.HedgeOverview
+import com.example.stock.core.domain.hedge.model.FuturesCashTransferDirection
 import com.example.stock.core.domain.hedge.model.HedgeRules
+import com.example.stock.core.domain.hedge.model.MarginPrefill
+import com.example.stock.core.domain.hedge.model.MaintenanceAction
 import com.example.stock.feature.hedge.common.HedgeFormat
 import com.example.stock.feature.hedge.common.HedgeHint
 import com.example.stock.feature.hedge.common.HedgeLabelValue
@@ -56,6 +60,8 @@ import com.example.stock.feature.hedge.margin.MarginRecordDialog
 import com.example.stock.feature.hedge.margin.color
 import com.example.stock.feature.hedge.margin.label
 import com.example.stock.feature.hedge.margin.ratioText
+import com.example.stock.feature.hedge.transfers.FuturesCashTransferDialog
+import com.example.stock.feature.hedge.transfers.TransferMarginPrefillDialog
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -85,6 +91,9 @@ fun HedgeOverviewScreen(
     val scope = rememberCoroutineScope()
     var showMarginDialog by remember { mutableStateOf(false) }
     var showRebalanceDialog by remember { mutableStateOf(false) }
+    // 卡 56：從參考動作記錄出入金
+    var transferRequest by remember { mutableStateOf<TransferRequest?>(null) }
+    var transferPrefill by remember { mutableStateOf<MarginPrefill?>(null) }
 
     HedgeScaffold(title = "避險", onBack = onBack, snackbarHostState = snackbarHostState) { padding ->
         val overview = uiState.overview
@@ -103,7 +112,15 @@ fun HedgeOverviewScreen(
                 .padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            MaintenanceSection(overview = overview, onAddMargin = { showMarginDialog = true })
+            MaintenanceSection(
+                overview = overview,
+                onAddMargin = { showMarginDialog = true },
+                onRecordTransfer = { direction, amount ->
+                    viewModel.loadDefaultTransferAccount { accountId ->
+                        transferRequest = TransferRequest(direction, amount, accountId)
+                    }
+                }
+            )
             CheckpointSection(overview = overview)
             QuoteSection(
                 uiState = uiState,
@@ -170,6 +187,8 @@ fun HedgeOverviewScreen(
                     HorizontalDivider()
                     NavigationItem("現金帳戶", "勾選參與避險備用金池的現金帳戶") { onNavigate(HedgeRoutes.CASH_ACCOUNTS) }
                     HorizontalDivider()
+                    NavigationItem("期貨出入金", "出金／補回紀錄，和現金帳戶成對") { onNavigate(HedgeRoutes.TRANSFERS) }
+                    HorizontalDivider()
                     NavigationItem("下跌獲利試算", "選擇 2 買現貨／選擇 3 平倉鎖利") { onNavigate(HedgeRoutes.SIMULATION) }
                     HorizontalDivider()
                     NavigationItem("紀錄", "再平衡紀錄與週快照") { onNavigate(HedgeRoutes.HISTORY) }
@@ -193,6 +212,42 @@ fun HedgeOverviewScreen(
                 viewModel.addMargin(date, equityText, marginText, note) { error ->
                     onResult(error)
                     if (error == null) showMarginDialog = false
+                }
+            }
+        )
+    }
+
+    transferRequest?.let { request ->
+        if (overview != null) {
+            FuturesCashTransferDialog(
+                title = if (request.direction == FuturesCashTransferDirection.WITHDRAW) "記錄出金" else "記錄補回",
+                accounts = uiState.transferAccounts,
+                initialDate = overview.today,
+                initialDirection = request.direction,
+                initialAmount = request.amount,
+                initialAccountId = request.accountId,
+                initialNote = "",
+                directionEditable = false,
+                onDismiss = { transferRequest = null },
+                onConfirm = { date, direction, amountText, accountId, note, onResult ->
+                    viewModel.recordTransfer(date, direction, amountText, accountId, note, onResult) { prefill ->
+                        transferRequest = null
+                        transferPrefill = prefill
+                        scope.launch { snackbarHostState.showSnackbar("已記錄${direction.label}，現金帳戶也多了一筆") }
+                    }
+                }
+            )
+        }
+    }
+
+    transferPrefill?.let { prefill ->
+        TransferMarginPrefillDialog(
+            prefill = prefill,
+            onDismiss = { transferPrefill = null },
+            onConfirm = { date, equityText, marginText, note, onResult ->
+                viewModel.addMargin(date, equityText, marginText, note) { error ->
+                    onResult(error)
+                    if (error == null) transferPrefill = null
                 }
             }
         )
@@ -230,21 +285,30 @@ fun HedgeOverviewScreen(
 
 /** 1. 維持率：最新一筆的維持率、狀態、可出金金額、輸入日期 */
 @Composable
-private fun MaintenanceSection(overview: HedgeOverview, onAddMargin: () -> Unit) {
+private fun MaintenanceSection(
+    overview: HedgeOverview,
+    onAddMargin: () -> Unit,
+    onRecordTransfer: (FuturesCashTransferDirection, Long) -> Unit
+) {
     HedgeSectionCard(title = "維持率") {
         val record = overview.latestMargin
         val maintenance = overview.maintenance
         if (record == null || maintenance == null) {
             HedgeHint("尚未輸入。每週輸入一次期貨帳戶的權益數與原始保證金合計。")
         } else {
+            val action = overview.maintenanceAction
             HedgeLabelValue(
                 label = "維持率",
                 value = maintenance.ratioText(),
-                valueColor = maintenance.status.color(),
+                valueColor = action.color(),
                 emphasized = true
             )
-            HedgeLabelValue("狀態", maintenance.status.label(overview.rules), valueColor = maintenance.status.color())
-            HedgeLabelValue("可出金金額", HedgeFormat.money(maintenance.withdrawable))
+            // 卡 54：狀態照出金門檻／下限分三段；可出金金額只在 ≥ 出金門檻時顯示
+            HedgeLabelValue("狀態", action.label(overview.rules), valueColor = action.color())
+            if (action is MaintenanceAction.Withdraw) {
+                HedgeLabelValue("可出金金額", HedgeFormat.money(action.amount))
+            }
+            action?.let { MaintenanceActionLines(it, overview, onRecordTransfer) }
             HedgeLabelValue("權益數／原始保證金", "${HedgeFormat.money(record.equity)}／${HedgeFormat.money(record.originalMarginTotal)}")
             val daysAgo = daysBetween(record.date, overview)
             HedgeHint("輸入日期 ${record.date}" + if (daysAgo > 0) "（$daysAgo 天前）" else "（今天）")
@@ -254,6 +318,65 @@ private fun MaintenanceSection(overview: HedgeOverview, onAddMargin: () -> Unit)
         }
     }
 }
+
+/** 維持率的參考動作（卡 54，資金規則 v1.0）：只給參考數字，做不做由使用者決定 */
+@Composable
+private fun MaintenanceActionLines(
+    action: MaintenanceAction,
+    overview: HedgeOverview,
+    onRecordTransfer: (FuturesCashTransferDirection, Long) -> Unit
+) {
+    val rules = overview.rules
+    val text = when (action) {
+        is MaintenanceAction.Withdraw -> {
+            val buyable = overview.reservePool?.buyable ?: 0L
+            "出金 ${HedgeFormat.money(action.amount)} 降回 ${rules.maintenanceBasePct}%，錢回現金帳戶；" +
+                if (buyable > 0L) {
+                    "可買現貨約 ${HedgeFormat.money(buyable)}，照目標權重買（見備用金池）"
+                } else {
+                    "總池低於目標，出金後先留在現金帳戶"
+                }
+        }
+
+        MaintenanceAction.Hold -> "不動"
+
+        is MaintenanceAction.TopUp -> {
+            val sell = if (action.toSell > 0L) "再賣 ${rules.sellSymbol} 約 ${HedgeFormat.money(action.toSell)}" else ""
+            if (action.fromCash > 0L) {
+                "從現金帳戶轉入 ${HedgeFormat.money(action.fromCash)} 補回 ${rules.maintenanceBasePct}%" +
+                    if (sell.isNotEmpty()) "；現金不夠，$sell" else ""
+            } else {
+                "補回 ${rules.maintenanceBasePct}% 需 ${HedgeFormat.money(action.required)}；現金帳戶沒有現金，$sell"
+            }
+        }
+    }
+    Text("參考動作：$text")
+    if (action is MaintenanceAction.TopUp && action.overCap > 0L) {
+        HedgeHint(
+            "超過單次賣出上限 ${HedgeFormat.money(action.sellCap)}（多 ${HedgeFormat.money(action.overCap)}），做不做自己決定。",
+            isError = true
+        )
+    }
+    // 卡 56：做了之後在這裡記錄，現金帳戶那筆一起寫
+    when {
+        action is MaintenanceAction.Withdraw && action.amount > 0L ->
+            OutlinedButton(onClick = { onRecordTransfer(FuturesCashTransferDirection.WITHDRAW, action.amount) }) {
+                Text("記錄出金")
+            }
+
+        action is MaintenanceAction.TopUp && action.fromCash > 0L ->
+            OutlinedButton(onClick = { onRecordTransfer(FuturesCashTransferDirection.DEPOSIT, action.fromCash) }) {
+                Text("記錄補回")
+            }
+    }
+}
+
+/** 卡 56：從參考動作記錄出入金時帶入的方向、金額、帳戶 */
+private data class TransferRequest(
+    val direction: FuturesCashTransferDirection,
+    val amount: Long,
+    val accountId: Long?
+)
 
 /** 2. 檢查點：加權市值較上次再平衡的變動、下次結算日、狀態 */
 @Composable
@@ -286,6 +409,8 @@ private fun CheckpointSection(overview: HedgeOverview) {
             }
         }
 
+        overview.checkpointReset?.let { CheckpointResetLines(it, rules) }
+
         val trigger = HedgeFormat.bp(rules.rebalanceTriggerBp)
         val baseChange = checkpoint.baseChange
         if (baseChange != null) {
@@ -308,6 +433,46 @@ private fun CheckpointSection(overview: HedgeOverview) {
     }
 }
 
+/** 檢查點的增加金額與建議賣出（卡 55，資金規則 v1.0）：只在到檢查點時顯示，只是參考 */
+@Composable
+private fun CheckpointResetLines(reset: CheckpointReset, rules: HedgeRules) {
+    HorizontalDivider()
+    Text("增加金額與建議賣出", fontWeight = FontWeight.Bold)
+    if (!reset.hasBaseline) {
+        HedgeHint("上次再平衡紀錄沒有實際市值。先記錄一次再平衡（口數不變也可以），當作實際市值的起點。")
+        HedgeLabelValue("現在實際市值", HedgeFormat.money(reset.actualMarketValue))
+        return
+    }
+    HedgeLabelValue("上次實際市值", HedgeFormat.money(reset.lastActualMarketValue ?: 0L))
+    HedgeLabelValue("現在實際市值", HedgeFormat.money(reset.actualMarketValue))
+    HedgeLabelValue("期間買進／賣出", "${HedgeFormat.money(reset.period.bought)}／${HedgeFormat.money(reset.period.sold)}")
+    val increase = reset.increase ?: 0L
+    HedgeLabelValue("增加金額", HedgeFormat.signedMoney(increase), emphasized = true)
+    if (increase <= 0L) {
+        Text("參考：沒有增加，不賣。")
+        return
+    }
+    val targetText = if (reset.reachedTarget) "已達目標" else "未達目標"
+    HedgeLabelValue("建議賣出", "${HedgeFormat.money(reset.suggestedSell)}（$targetText ${HedgeFormat.bp(reset.sellBp)}）")
+    if (reset.deferred > 0L) {
+        HedgeLabelValue("本次可賣", HedgeFormat.money(reset.sellNow))
+        HedgeHint(
+            "超過單次賣出上限（${rules.sellSymbol} 持股 ${HedgeFormat.bp(rules.sellCapBp)}，${HedgeFormat.money(reset.sellCap)}），" +
+                "其餘 ${HedgeFormat.money(reset.deferred)} 下個檢查點再賣。"
+        )
+    }
+    val topUp = reset.topUpFutures
+    val toCash = reset.toCash
+    when {
+        topUp != null && toCash != null -> {
+            HedgeLabelValue("先補期貨（回到 ${rules.maintenanceBasePct}%）", HedgeFormat.money(topUp))
+            HedgeLabelValue("回到現金帳戶", HedgeFormat.money(toCash))
+        }
+        reset.isMarginPerLotMissing -> HedgeHint("契約設定缺原始保證金，算不出先補期貨多少。", isError = true)
+        else -> HedgeHint("尚未輸入維持率，算不出先補期貨多少。")
+    }
+}
+
 /**
  * 報價（雜項 9）：首頁只更新目前帳戶的報價，這裡一次更新所有帳戶持股與 0050。
  * 不自動更新，維持「每週開一次、手動更新」。
@@ -326,6 +491,7 @@ private fun QuoteSection(uiState: HedgeOverviewUiState, onRefresh: () -> Unit) {
             )
         }
         uiState.futuresQuoteError?.let { HedgeHint(it, isError = true) }
+        uiState.futuresIntradayNotice?.let { HedgeHint(it) }
         if (uiState.failedQuoteSymbols.isNotEmpty()) {
             HedgeHint(
                 "抓不到報價：${uiState.failedQuoteSymbols.joinToString("、")}。這些代號仍用舊報價（沒報價過的用平均成本）。",

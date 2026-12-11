@@ -4,6 +4,7 @@ import com.example.stock.core.domain.hedge.fake.HedgeTestEnvironment
 import com.example.stock.core.domain.hedge.model.HedgeCashAccountConfig
 import com.example.stock.core.domain.hedge.model.HedgeInputException
 import com.example.stock.core.domain.hedge.model.HedgeRules
+import com.example.stock.core.domain.hedge.model.MaintenanceAction
 import com.example.stock.core.domain.hedge.model.MarginRecord
 import com.example.stock.core.domain.hedge.model.RebalanceReason
 import com.example.stock.core.domain.hedge.model.RebalanceRecord
@@ -84,6 +85,19 @@ class HedgeFundingUseCaseTest {
     }
 
     @Test
+    fun `維持率低於下限時週檢視帶出補回動作 現金用勾選的現金帳戶`() = runTest {
+        // 卡 54：權益 50,000、原始保證金 30,000（166.67%）→ 補回 300% 需 40,000，現金 20,000，再賣 20,000
+        env.marginRecords.add(MarginRecord(date = LocalDate(2026, 11, 16), equity = 50_000L, originalMarginTotal = 30_000L))
+        setCash(20_000L)
+
+        val action = env.observeOverview().first().maintenanceAction as MaintenanceAction.TopUp
+
+        assertEquals(40_000L, action.required)
+        assertEquals(20_000L, action.fromCash)
+        assertEquals(20_000L, action.toSell)
+    }
+
+    @Test
     fun `可賣出標的的持股會算進賣出上限`() = runTest {
         setUpNeedOneMoreLot()
         env.spot.holdings.value = env.spot.holdings.value + SpotHolding(
@@ -132,6 +146,15 @@ class HedgeFundingUseCaseTest {
     @Test
     fun `保留水位超過 100 趴時不儲存`() = runTest {
         assertNotNull(errorOf { updateRules(HedgeRules.DEFAULT.copy(reserveRatioBp = 10_001L)) })
+        assertEquals(HedgeRules.DEFAULT, env.rules.rules.value)
+    }
+
+    @Test
+    fun `出金門檻不大於基準時不儲存`() = runTest {
+        // 卡 53：出金門檻 300、基準 300
+        val error = errorOf { updateRules(HedgeRules.DEFAULT.copy(withdrawTriggerPct = 300L)) }
+
+        assertEquals("出金門檻要大於基準", error!!.message)
         assertEquals(HedgeRules.DEFAULT, env.rules.rules.value)
     }
 

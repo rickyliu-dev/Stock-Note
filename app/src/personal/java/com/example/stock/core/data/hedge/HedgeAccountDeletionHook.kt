@@ -8,6 +8,7 @@ import javax.inject.Inject
  *
  * hedge_symbol_config、hedge_cash_account_config 以 accountId 對應核心的帳戶，但兩個資料庫之間無法建外鍵，不會自動刪除。
  * 其他避險的表（期貨部位、規則、維持率、再平衡、快照）是全域的，不分帳戶，所以不用清。
+ * futures_cash_transfer（卡 56）雖然有 cashAccountId，但**不刪**：之後卡 42 推估權益數要用，清單標示「帳戶已刪除」。
  * 由 HedgeRepositoryModule 用 @IntoSet 放進核心的 Set<AccountDeletionHook>。
  */
 class HedgeAccountDeletionHook @Inject constructor(

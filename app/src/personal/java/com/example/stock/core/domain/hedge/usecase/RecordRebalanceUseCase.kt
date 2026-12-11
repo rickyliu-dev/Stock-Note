@@ -46,7 +46,10 @@ class RecordRebalanceUseCase @Inject constructor(
                 lotsAfter = overview.netShortLots,
                 ratioBeforeBp = ratioBeforeBp(overview, lotsBefore, ratioAfterBp),
                 ratioAfterBp = ratioAfterBp,
-                note = note.trim()
+                note = note.trim(),
+                // 卡 55：實際市值當下一次增加金額的起點；空單價位只記錄
+                actualMarketValue = overview.actualMarketValue,
+                shortPriceTimes100 = overview.referenceShortPriceTimes100
             )
         )
     }

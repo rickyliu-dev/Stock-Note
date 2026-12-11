@@ -139,6 +139,12 @@ fun HedgeRulesScreen(
                 label = "基準（%）",
                 supportingText = "超過的部分才算可出金。預設 ${defaults.maintenanceBasePct}%"
             )
+            HedgeNumberField(
+                value = form.withdrawTriggerText,
+                onValueChange = { update(form.copy(withdrawTriggerText = it)) },
+                label = "出金門檻（%）",
+                supportingText = "達到這個維持率就出金降回基準，要大於基準。預設 ${defaults.withdrawTriggerPct}%"
+            )
 
             SettingHeader("建議口數的預設契約")
             HedgeHint("沒有任何空單時，建議口數用這個契約算。預設 ${defaults.defaultContractCode}")
@@ -157,11 +163,11 @@ fun HedgeRulesScreen(
 
             SettingHeader("備用金池與加空資金")
             HedgeNumberField(
-                value = form.reserveMultipleText,
-                onValueChange = { update(form.copy(reserveMultipleText = it)) },
-                label = "T 倍數",
+                value = form.reserveTargetText,
+                onValueChange = { update(form.copy(reserveTargetText = it)) },
+                label = "備用金池目標（% 避險基礎）",
                 decimal = true,
-                supportingText = "目標值 T = 原始保證金合計 × 這個倍數。預設 ${HedgeFormat.weight(defaults.reserveMultipleTimes100)}"
+                supportingText = "目標值 T = 避險基礎 × 這個比例。預設 ${HedgeFormat.bp(defaults.reserveTargetBp)}"
             )
             OutlinedTextField(
                 value = form.sellSymbol,
@@ -177,6 +183,22 @@ fun HedgeRulesScreen(
                 label = "賣出上限（%）",
                 decimal = true,
                 supportingText = "最多賣掉這個標的持股市值的幾 %。預設 ${HedgeFormat.bp(defaults.sellCapBp)}"
+            )
+
+            SettingHeader("上漲重置")
+            HedgeNumberField(
+                value = form.resetSellBelowTargetText,
+                onValueChange = { update(form.copy(resetSellBelowTargetText = it)) },
+                label = "重置賣出比例：未達目標（%）",
+                decimal = true,
+                supportingText = "總池低於 T 時，賣出增加金額的這個比例。預設 ${HedgeFormat.bp(defaults.resetSellBelowTargetBp)}"
+            )
+            HedgeNumberField(
+                value = form.resetSellAtTargetText,
+                onValueChange = { update(form.copy(resetSellAtTargetText = it)) },
+                label = "重置賣出比例：已達目標（%）",
+                decimal = true,
+                supportingText = "總池已達 T 時，賣出增加金額的這個比例。預設 ${HedgeFormat.bp(defaults.resetSellAtTargetBp)}"
             )
 
             SettingHeader("下跌獲利試算")

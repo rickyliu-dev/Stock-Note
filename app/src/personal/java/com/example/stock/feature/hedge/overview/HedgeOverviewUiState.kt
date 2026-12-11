@@ -1,5 +1,6 @@
 package com.example.stock.feature.hedge.overview
 
+import com.example.stock.core.domain.hedge.model.HedgeCashAccountRow
 import com.example.stock.core.domain.hedge.model.HedgeOverview
 import com.example.stock.core.domain.hedge.model.SuffixedSymbolConflict
 import kotlinx.datetime.Instant
@@ -21,6 +22,10 @@ data class HedgeOverviewUiState(
     val lastQuotesRefreshedAt: Instant? = null,
     val failedQuoteSymbols: List<String> = emptyList(),
     val futuresQuoteError: String? = null,
+    /** 雜項 27：只有期交所即時行情抓不到（日行情當備援）時的灰字提示 */
+    val futuresIntradayNotice: String? = null,
     val symbolConflicts: List<SuffixedSymbolConflict> = emptyList(),
-    val conflictToAsk: SuffixedSymbolConflict? = null
+    val conflictToAsk: SuffixedSymbolConflict? = null,
+    /** 卡 56：記錄出入金可以選的現金帳戶（勾選、開現金管理、新台幣） */
+    val transferAccounts: List<HedgeCashAccountRow> = emptyList()
 )

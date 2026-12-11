@@ -5,7 +5,7 @@
 | 資料庫 | 手機上的檔名 | 存在於 | 目前版本 |
 |---|---|---|---|
 | `StockDatabase`（核心） | `stock_database` | basic、personal | 29 |
-| `HedgeDatabase`（避險，`src/personal`） | `hedge_database` | 只有 personal | 11 |
+| `HedgeDatabase`（避險，`src/personal`） | `hedge_database` | 只有 personal | 14 |
 | `MarketCacheDatabase`（市場資料快取） | `market_cache` | basic、personal | 2 |
 
 下面的規範三個資料庫都適用。
@@ -63,6 +63,9 @@
 | 9 | 卡 31（AutoMigration）：futures_contract_spec 加 feePerLot（每口手續費，預設 0）、taxRatePpm（期交稅率，百萬分之幾，預設 20 = 十萬分之二）；既有契約自動帶入預設值 |
 | 10 | 只改資料（手寫 `HedgeMigration9To10`，雜項 13）：hedge_symbol_config 台股代號去後綴（同帳戶兩種寫法都有時保留純代號那筆）；hedge_rules 的 sellSymbol、defaultBuySymbol 與 futures_contract_spec 的 proxySymbol 一併轉換。schema 不變。雜項 19 修正：① 子查詢外層欄位沒寫表名，原本會把「有任何純代號的帳戶」裡所有帶後綴設定刪掉，已改寫表名；② 同帳戶 `.TW` 與 `.TWO` 都有、沒有純代號時兩筆都不轉，由避險週檢視頁詢問保留哪一筆 |
 | 11 | 卡 41（AutoMigration）：新增波段帳戶季結算的五張表（Entity 在 `core/data/swing`）：swing_config（設定，固定一列 id = 1，swingAccountId 可為 null，profitShareBp 預設 5000、cashCapBp 預設 8000）、swing_allocation_bucket（提領分配項目，id 自動產生）、swing_settlement（每季結算凍結值，主鍵 (year, quarter)，含當時的兩個比例；0050 價格 ×100 可為 null）、swing_settlement_allocation（每季分配明細，主鍵 (year, quarter, sortOrder)）、swing_withdrawal_mark（核心出金標記成分紅提領，主鍵 transactionId，索引 (year, quarter)）。不建外鍵 |
+| 12 | 卡 53（AutoMigration）：hedge_rules 加資金規則 v1.0 的四個參數，既有那一列自動帶入預設值：reserveTargetBp（備用金池 T = 避險基礎 × 比例，預設 3333）、withdrawTriggerPct（出金門檻，預設 400，卡 54 用）、resetSellBelowTargetBp（上漲重置未達 T 的賣出比例，預設 5000，卡 55 用）、resetSellAtTargetBp（上漲重置已達 T 的賣出比例，預設 3333，卡 55 用）。`reserveMultipleTimes100` 停用但保留 |
+| 13 | 卡 55（AutoMigration）：rebalance_record 加 actualMarketValue（實際市值，可為 null）、shortPriceTimes100（參考契約當下的現價 ×100，可為 null），舊紀錄都是 null |
+| 14 | 卡 56（AutoMigration）：新增 futures_cash_transfer（期貨出入金紀錄：id 自動產生、date ISO 字串、direction WITHDRAW／DEPOSIT、amount、cashAccountId、coreTransactionId 可為 null、note），不建外鍵；刪除核心帳戶時不刪 |
 
 - 表與表之間不建外鍵（用代碼對應）：刪除契約設定前由 `DeleteFuturesContractSpecUseCase` 檢查有沒有部位在用。
 - `futures_contract_spec` 的四筆預設契約不是在遷移時寫入，而是 `FuturesContractSpecRepositoryImpl` 開始觀察前「表是空的才寫入」，

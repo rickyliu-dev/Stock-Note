@@ -1,9 +1,11 @@
 package com.example.stock.core.data.hedge
 
 import com.example.stock.core.domain.repository.TransactionRepository
+import com.example.stock.core.domain.FinancialCalculator
 import com.example.stock.core.domain.GetStockInventoryUseCase
 import com.example.stock.core.domain.hedge.model.SpotAccount
 import com.example.stock.core.domain.hedge.model.SpotHolding
+import com.example.stock.core.domain.hedge.model.SpotTrade
 import com.example.stock.core.domain.hedge.repository.SpotHoldingsSource
 import com.example.stock.core.data.ApplicationScope
 import kotlinx.coroutines.CoroutineScope
@@ -36,6 +38,7 @@ import javax.inject.Singleton
 class CoreSpotHoldingsSource @Inject constructor(
     private val transactionRepository: TransactionRepository,
     private val getStockInventoryUseCase: GetStockInventoryUseCase,
+    private val financialCalculator: FinancialCalculator,
     @ApplicationScope appScope: CoroutineScope
 ) : SpotHoldingsSource {
 
@@ -108,6 +111,18 @@ class CoreSpotHoldingsSource @Inject constructor(
                 .filterValues { it.currentPrice > 0.0 }
                 .mapValues { (_, quote) -> BigDecimal.valueOf(quote.currentPrice) }
         }
+
+    /** 卡 55：金額的算法見 [CoreSpotTradeMapper] */
+    override fun observeTrades(): Flow<List<SpotTrade>> = combine(
+        transactionRepository.transactionsDesc,
+        transactionRepository.allAccounts
+    ) { transactions, accounts ->
+        val currencyByAccount = accounts.associate { it.id to it.currency }
+        transactions.mapNotNull { trade ->
+            val currency = currencyByAccount[trade.accountId] ?: return@mapNotNull null
+            CoreSpotTradeMapper.toSpotTrade(trade, currency, financialCalculator)
+        }
+    }.flowOn(Dispatchers.Default)
 
     private class AccountInfo(
         val id: Long,

@@ -1,11 +1,13 @@
 package com.example.stock.di
 
+import com.example.stock.core.data.hedge.CoreCashTransferWriterImpl
 import com.example.stock.core.data.hedge.CoreSpotHoldingsSource
 import com.example.stock.core.data.hedge.CoreSpotQuoteRefresher
 import com.example.stock.core.data.hedge.HedgeCashAccountConfigRepositoryImpl
 import com.example.stock.core.data.hedge.TaifexFuturesMarginFetcher
 import com.example.stock.core.data.hedge.TaifexFuturesMisFetcher
 import com.example.stock.core.domain.hedge.repository.SpotQuoteRefresher
+import com.example.stock.core.data.hedge.FuturesCashTransferRepositoryImpl
 import com.example.stock.core.data.hedge.FuturesContractSpecRepositoryImpl
 import com.example.stock.core.data.hedge.FuturesManualPriceRepositoryImpl
 import com.example.stock.core.data.hedge.FuturesPositionRepositoryImpl
@@ -27,6 +29,8 @@ import com.example.stock.core.data.hedge.RebalanceRecordRepositoryImpl
 import com.example.stock.core.data.hedge.SystemHedgeClock
 import com.example.stock.core.domain.AccountDeletionHook
 import com.example.stock.core.domain.QuoteRefreshHook
+import com.example.stock.core.domain.hedge.repository.CoreCashTransferWriter
+import com.example.stock.core.domain.hedge.repository.FuturesCashTransferRepository
 import com.example.stock.core.domain.hedge.repository.FuturesContractSpecRepository
 import com.example.stock.core.domain.hedge.repository.FuturesManualPriceRepository
 import com.example.stock.core.domain.hedge.repository.FuturesPositionRepository
@@ -98,6 +102,13 @@ abstract class HedgeRepositoryModule {
     // 雜項 24 第二段：期交所 MIS 盤中／夜盤報價
     @Binds
     abstract fun bindFuturesMisFetcher(impl: TaifexFuturesMisFetcher): FuturesMisFetcher
+
+    // 卡 56：期貨出入金紀錄與核心現金帳戶的成對寫入
+    @Binds
+    abstract fun bindFuturesCashTransferRepository(impl: FuturesCashTransferRepositoryImpl): FuturesCashTransferRepository
+
+    @Binds
+    abstract fun bindCoreCashTransferWriter(impl: CoreCashTransferWriterImpl): CoreCashTransferWriter
 
     // 加進核心宣告的 Set<AccountDeletionHook>（見 src/main 的 AccountDeletionHookModule）
     @Binds

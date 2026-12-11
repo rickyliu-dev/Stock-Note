@@ -17,7 +17,11 @@ package com.example.stock.core.domain.hedge.model
  * @param sellSymbol 資金不夠時可以賣出來補加空資金的標的（輔助 A）
  * @param optionThreeMaxBp 選擇 3（平倉鎖利）開放門檻：每口名目 ÷ 避險基礎 ≤ 這個比例才開放（輔助 B）
  * @param defaultBuySymbol 選擇 2（出金買現貨）預設帶入的買進標的（輔助 B）
- * @param reserveMultipleTimes100 備用金池目標值 T = 原始保證金合計 × 倍數，存 ×100（450 = 4.5 倍；卡 29）
+ * @param reserveMultipleTimes100 備用金池目標值 T = 原始保證金合計 × 倍數，存 ×100（450 = 4.5 倍；卡 29；卡 53 起停用，保留欄位）
+ * @param reserveTargetBp 備用金池目標值 T = 避險基礎 × 這個比例（3333 = 33.33%；卡 53）
+ * @param withdrawTriggerPct 維持率達到這個百分比就出金降回基準（卡 54）
+ * @param resetSellBelowTargetBp 上漲重置時總池未達 T：賣出增加金額的這個比例（卡 55）
+ * @param resetSellAtTargetBp 上漲重置時總池已達 T：賣出增加金額的這個比例（卡 55）
  */
 data class HedgeRules(
     val lowerBandBp: Long = 2500L,
@@ -32,7 +36,11 @@ data class HedgeRules(
     val sellSymbol: String = "00685L",
     val optionThreeMaxBp: Long = 500L,
     val defaultBuySymbol: String = "0050",
-    val reserveMultipleTimes100: Long = 450L
+    val reserveMultipleTimes100: Long = 450L,
+    val reserveTargetBp: Long = 3333L,
+    val withdrawTriggerPct: Long = 400L,
+    val resetSellBelowTargetBp: Long = 5000L,
+    val resetSellAtTargetBp: Long = 3333L
 ) {
     companion object {
         val DEFAULT = HedgeRules()

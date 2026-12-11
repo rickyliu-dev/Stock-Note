@@ -1,15 +1,19 @@
 package com.example.stock.core.domain.hedge.usecase
 
+import com.example.stock.core.domain.hedge.HedgeSymbolConfig
 import com.example.stock.core.domain.hedge.HedgeSymbolConfigRepository
 import com.example.stock.core.domain.hedge.calc.CheckpointEvaluator
+import com.example.stock.core.domain.hedge.calc.CheckpointResetCalculator
 import com.example.stock.core.domain.hedge.calc.ComboContractSelector
 import com.example.stock.core.domain.hedge.calc.ExpiredPositionDetector
 import com.example.stock.core.domain.hedge.calc.FuturesValuationCalculator
 import com.example.stock.core.domain.hedge.calc.HedgeBaseCalculator
 import com.example.stock.core.domain.hedge.calc.HedgeCashAccountCalculator
 import com.example.stock.core.domain.hedge.calc.HedgeComboCalculator
+import com.example.stock.core.domain.hedge.calc.HedgeFundingCalculator
 import com.example.stock.core.domain.hedge.calc.HedgeLotsCalculator
 import com.example.stock.core.domain.hedge.calc.HedgeRatioEvaluator
+import com.example.stock.core.domain.hedge.calc.MaintenanceActionCalculator
 import com.example.stock.core.domain.hedge.calc.MaintenanceEvaluator
 import com.example.stock.core.domain.hedge.calc.ReferenceLotSelector
 import com.example.stock.core.domain.hedge.calc.ReservePoolCalculator
@@ -30,6 +34,7 @@ import com.example.stock.core.domain.hedge.model.MarginRecord
 import com.example.stock.core.domain.hedge.model.RebalanceRecord
 import com.example.stock.core.domain.hedge.model.ReferenceLot
 import com.example.stock.core.domain.hedge.model.SpotHolding
+import com.example.stock.core.domain.hedge.model.SpotTrade
 import com.example.stock.core.domain.hedge.model.TargetLots
 import com.example.stock.core.domain.hedge.repository.FuturesContractSpecRepository
 import com.example.stock.core.domain.hedge.repository.FuturesManualPriceRepository
@@ -70,9 +75,17 @@ class ObserveHedgeOverviewUseCase @Inject constructor(
         // combine 一次最多帶 5 個有型別的 Flow，所以分成三組再合併
         val spotFlow = combine(
             spotHoldingsSource.observeHoldings(),
-            configRepository.getAllConfigs()
-        ) { holdings, configs ->
-            SpotInputs(baseValue = HedgeBaseCalculator.calculate(holdings, configs), holdings = holdings)
+            configRepository.getAllConfigs(),
+            spotHoldingsSource.observeTrades()
+        ) { holdings, configs, trades ->
+            SpotInputs(
+                baseValue = HedgeBaseCalculator.calculate(holdings, configs),
+                holdings = holdings,
+                // 卡 55：實際市值（不乘權重）與交易明細，給檢查點的增加金額用
+                actualMarketValue = CheckpointResetCalculator.actualMarketValue(holdings, configs),
+                configs = configs,
+                trades = trades
+            )
         }
 
         val futuresFlow = combine(
@@ -192,6 +205,7 @@ class ObserveHedgeOverviewUseCase @Inject constructor(
         val addLots = if (targetLots != null && targetLots.lotsDiff > 0L && reference != null) targetLots.lotsDiff else 0L
         val reservePool = ReservePoolCalculator.calculate(
             cashTotal = HedgeCashAccountCalculator.cashTotal(records.cashAccounts),
+            baseValue = baseValue,
             latestMargin = latestMargin,
             netShortNotional = notional.net,
             holdings = spot.holdings,
@@ -200,6 +214,35 @@ class ObserveHedgeOverviewUseCase @Inject constructor(
             suggestedAddLots = addLots,
             marginPerLot = reference?.spec?.originalMarginPerLot ?: 0L
         )
+
+        // 卡 54：維持率參考動作（≥ 出金門檻出金、< 下限補回），現金用備用金池的現金合計
+        val maintenanceAction = latestMargin?.let {
+            MaintenanceActionCalculator.calculate(
+                equity = it.equity,
+                originalMarginTotal = it.originalMarginTotal,
+                cashTotal = reservePool.cashTotal,
+                sellSymbolValue = HedgeFundingCalculator.sellSymbolMarketValue(spot.holdings, rules.sellSymbol),
+                rules = rules
+            )
+        }
+
+        // 卡 55：到檢查點時算增加金額與建議賣出（設計原則 4：未到檢查點不顯示）
+        val latestRebalance = records.latestRebalance
+        val checkpointReset = if (checkpoint.status is CheckpointStatus.Reached && latestRebalance != null) {
+            CheckpointResetCalculator.calculate(
+                lastActualMarketValue = latestRebalance.actualMarketValue,
+                actualMarketValue = spot.actualMarketValue,
+                period = CheckpointResetCalculator.periodTrades(spot.trades, spot.configs, latestRebalance.date, today),
+                reachedTarget = reservePool.reachedTarget,
+                sellSymbolValue = HedgeFundingCalculator.sellSymbolMarketValue(spot.holdings, rules.sellSymbol),
+                // 已確認 6：目前未平倉部位 × 每口原始保證金；沒有部位時 0
+                originalMarginTotal = if (computable.isEmpty()) 0L else defaultOriginalMarginTotal(computable),
+                equity = latestMargin?.equity,
+                rules = rules
+            )
+        } else {
+            null
+        }
 
         return HedgeOverview(
             today = today,
@@ -217,6 +260,7 @@ class ObserveHedgeOverviewUseCase @Inject constructor(
             hasMultipleContracts = hasMultipleContracts,
             latestMargin = latestMargin,
             maintenance = maintenance,
+            maintenanceAction = maintenanceAction,
             defaultOriginalMarginTotal = defaultOriginalMarginTotal(computable),
             latestRebalance = records.latestRebalance,
             checkpoint = checkpoint,
@@ -226,8 +270,23 @@ class ObserveHedgeOverviewUseCase @Inject constructor(
             referenceContractCode = reference?.spec?.code,
             combos = combos,
             comboContracts = comboContracts,
-            otherNetNotional = otherNetNotional
+            otherNetNotional = otherNetNotional,
+            actualMarketValue = spot.actualMarketValue,
+            referenceShortPriceTimes100 = referenceShortPrice(computable, hasMultipleContracts),
+            checkpointReset = checkpointReset
         )
+    }
+
+    /**
+     * 卡 55 已確認 3：參考契約（月份最遠的空單，同 [ReferenceLotSelector]）當下的現價 ×100。
+     * 多種契約的空單並存、沒有空單或沒有現價時 null（不用預設契約的 proxy 估價）。
+     */
+    private fun referenceShortPrice(computable: List<FuturesPositionValuation>, hasMultipleContracts: Boolean): Long? {
+        if (hasMultipleContracts) return null
+        return computable
+            .filter { it.position.side == FuturesSide.SHORT }
+            .maxWithOrNull(compareBy<FuturesPositionValuation>({ it.position.contractMonth }, { it.position.id }))
+            ?.price?.priceTimes100
     }
 
     /** Σ 口數 × 每口原始保證金；沒有部位，或有契約還沒輸入每口原始保證金時不帶入（null） */
@@ -267,7 +326,10 @@ class ObserveHedgeOverviewUseCase @Inject constructor(
 
     private data class SpotInputs(
         val baseValue: Long,
-        val holdings: List<SpotHolding>
+        val holdings: List<SpotHolding>,
+        val actualMarketValue: Long,
+        val configs: List<HedgeSymbolConfig>,
+        val trades: List<SpotTrade>
     )
 
     private data class FuturesInputs(

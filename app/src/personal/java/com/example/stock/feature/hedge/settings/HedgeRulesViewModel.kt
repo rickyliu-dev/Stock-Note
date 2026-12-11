@@ -32,7 +32,7 @@ class HedgeRulesViewModel @Inject constructor(
 
     /**
      * 儲存規則。百分比文字在這裡轉成 bp，大小關係由 UseCase 驗證。
-     * 從目前的規則 copy，畫面上沒有的欄位（例如卡 29 起停用的 reserveRatioBp）保持原值。
+     * 從目前的規則 copy，畫面上沒有的欄位（例如停用的 reserveRatioBp、卡 53 起停用的 reserveMultipleTimes100）保持原值。
      */
     fun save(form: HedgeRulesForm, onResult: (String?) -> Unit) {
         launchHedgeInput(onResult) {
@@ -44,8 +44,11 @@ class HedgeRulesViewModel @Inject constructor(
                     rebalanceTriggerBp = HedgeInputParser.percentToBp(form.rebalanceTriggerText, "觸發幅度"),
                     maintenanceFloorPct = HedgeInputParser.wholeNumber(form.maintenanceFloorText, "維持率下限"),
                     maintenanceBasePct = HedgeInputParser.wholeNumber(form.maintenanceBaseText, "維持率基準"),
+                    withdrawTriggerPct = HedgeInputParser.wholeNumber(form.withdrawTriggerText, "出金門檻"),
                     defaultContractCode = form.defaultContractCode,
-                    reserveMultipleTimes100 = HedgeInputParser.priceTimes100(form.reserveMultipleText, "T 倍數"),
+                    reserveTargetBp = HedgeInputParser.percentToBp(form.reserveTargetText, "備用金池目標"),
+                    resetSellBelowTargetBp = HedgeInputParser.percentToBp(form.resetSellBelowTargetText, "重置賣出比例（未達目標）"),
+                    resetSellAtTargetBp = HedgeInputParser.percentToBp(form.resetSellAtTargetText, "重置賣出比例（已達目標）"),
                     sellCapBp = HedgeInputParser.percentToBp(form.sellCapText, "賣出上限"),
                     sellSymbol = form.sellSymbol,
                     optionThreeMaxBp = HedgeInputParser.percentToBp(form.optionThreeMaxText, "選擇 3 開放門檻"),

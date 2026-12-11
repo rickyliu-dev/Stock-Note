@@ -12,7 +12,8 @@ package com.example.stock.core.domain.hedge.model
  * @param sellCap 可賣出 sellSymbol 的參考上限 = 持股市值 × 賣出上限比例
  * @param toSell 為了加 [affordableAddLots] 口要賣出的金額
  * @param shortfall 加 [suggestedAddLots] 口還差多少（0 代表夠）
- * @param reserveTargetAfter 加 [affordableAddLots] 口後的 T =（原始保證金 ＋ 新增口數 × 每口原始保證金）× 倍數
+ *
+ * 卡 53：拿掉「加空後的 T」。T 改成避險基礎 × 比例，加空不改變避險基礎，T 不變。
  */
 data class AddShortFunding(
     val suggestedAddLots: Long,
@@ -23,8 +24,7 @@ data class AddShortFunding(
     val available: Long,
     val sellCap: Long,
     val toSell: Long,
-    val shortfall: Long,
-    val reserveTargetAfter: Long
+    val shortfall: Long
 ) {
     /** 契約的每口原始保證金還是 0：算不出所需資金 */
     val isMarginPerLotMissing: Boolean get() = marginPerLot <= 0L

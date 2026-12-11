@@ -10,6 +10,8 @@ import kotlinx.datetime.LocalDate
  * @param shortNotional 調整後的淨空單名目（元）
  * @param ratioBeforeBp 調整前的比例（bp）；無法推算時為 null
  * @param ratioAfterBp 調整後的比例（bp）
+ * @param actualMarketValue 當時的現貨實際市值（元，不乘權重，範圍同避險基礎；卡 55）；卡 55 之前的紀錄是 null
+ * @param shortPriceTimes100 參考契約當下的現價 ×100（卡 55）；多種契約的空單並存或沒有空單時 null
  */
 data class RebalanceRecord(
     val id: Long = 0L,
@@ -21,5 +23,7 @@ data class RebalanceRecord(
     val lotsAfter: Long,
     val ratioBeforeBp: Long?,
     val ratioAfterBp: Long,
-    val note: String = ""
+    val note: String = "",
+    val actualMarketValue: Long? = null,
+    val shortPriceTimes100: Long? = null
 )

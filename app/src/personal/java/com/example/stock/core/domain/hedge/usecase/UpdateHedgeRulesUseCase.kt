@@ -27,6 +27,13 @@ class UpdateHedgeRulesUseCase @Inject constructor(
         if (rules.optionThreeMaxBp !in 1L..10_000L) throw HedgeInputException("選擇 3 開放門檻要大於 0%，最多 100%")
         if (rules.defaultBuySymbol.isBlank()) throw HedgeInputException("請輸入選擇 2 預設的買進標的代號")
         if (rules.reserveMultipleTimes100 <= 0L) throw HedgeInputException("T 倍數要大於 0")
+        // 卡 53（資金規則 v1.0）：下限 < 基準 < 出金門檻；三個比例都在 0.01%～100%
+        if (rules.withdrawTriggerPct <= rules.maintenanceBasePct) {
+            throw HedgeInputException("出金門檻要大於基準")
+        }
+        if (rules.reserveTargetBp !in 1L..10_000L) throw HedgeInputException("備用金池目標要大於 0%，最多 100%")
+        if (rules.resetSellBelowTargetBp !in 1L..10_000L) throw HedgeInputException("未達目標的重置賣出比例要大於 0%，最多 100%")
+        if (rules.resetSellAtTargetBp !in 1L..10_000L) throw HedgeInputException("已達目標的重置賣出比例要大於 0%，最多 100%")
         rulesRepository.save(
             rules.copy(
                 sellSymbol = rules.sellSymbol.trim().uppercase(),
