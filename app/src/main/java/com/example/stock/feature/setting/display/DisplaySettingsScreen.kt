@@ -9,6 +9,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.automirrored.filled.ShowChart
 import androidx.compose.material.icons.filled.Sell
 import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -38,6 +39,7 @@ fun DisplaySettingsScreen(
     val showLastUpdateTime by viewModel.showLastUpdateTime.collectAsStateWithLifecycle()
     val showQuoteLabel by viewModel.showQuoteLabel.collectAsStateWithLifecycle()
     val compactTransactionCard by viewModel.compactTransactionCard.collectAsStateWithLifecycle()
+    val showLotProfit by viewModel.showLotProfit.collectAsStateWithLifecycle()
 
     Scaffold(
         topBar = {
@@ -86,6 +88,13 @@ fun DisplaySettingsScreen(
                 icon = Icons.Default.ViewAgenda,
                 checked = compactTransactionCard,
                 onCheckedChange = viewModel::setCompactTransactionCard
+            )
+            DisplaySwitchItem(
+                title = "每筆買入的預估損益",
+                description = "像券商庫存明細，在還沒賣掉的買入紀錄顯示預估損益（扣賣出手續費與稅，不含息）",
+                icon = Icons.AutoMirrored.Filled.ShowChart,
+                checked = showLotProfit,
+                onCheckedChange = viewModel::setShowLotProfit
             )
         }
     }

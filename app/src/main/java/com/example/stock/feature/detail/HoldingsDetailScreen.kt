@@ -68,6 +68,7 @@ fun HoldingsDetailScreen(
     val allAccounts by viewModel.allAccounts.collectAsState()
     val currentAccountId by viewModel.currentAccountId.collectAsState()
     val compactTransactionCard by viewModel.compactTransactionCard.collectAsState()
+    val lotProfits by viewModel.lotProfits.collectAsState()
 
     var showMoveDialog by remember { mutableStateOf(false) }
     var targetAccountForMove by remember { mutableStateOf<com.example.stock.core.domain.model.Account?>(null) }
@@ -183,6 +184,7 @@ fun HoldingsDetailScreen(
                     TransactionItemCard(
                         transaction = trans,
                         compact = compactTransactionCard,
+                        lotProfit = lotProfits[trans.id],
                         modifier = Modifier.weight(1f),
                         onClick = {
                             if (viewModel.isSelectionMode) {

@@ -13,6 +13,7 @@ import com.example.stock.core.domain.repository.SettingsRepository
 import com.example.stock.core.domain.repository.TransactionRepository
 import com.example.stock.core.domain.GetStockInventoryUseCase
 import com.example.stock.core.domain.HoldingDaysCalculator
+import com.example.stock.core.domain.model.LotProfit
 import com.example.stock.core.domain.model.StockPosition
 import com.example.stock.core.ui.component.toCurrencyString
 import com.example.stock.core.ui.theme.LossColor
@@ -107,6 +108,14 @@ class DetailViewModel @Inject constructor(
         }
     }.flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    // 每筆買入的預估損益 (key 為買入交易 id)；設定關閉時為空，卡片就不顯示
+    val lotProfits: StateFlow<Map<Long, LotProfit>> = combine(
+        positionState,
+        settingsRepository.showLotProfitFlow
+    ) { pos, show ->
+        if (show && symbol != "CASH") pos?.lotProfits.orEmpty() else emptyMap()
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
     // 為了相容現有的 UI Component，將 StockPosition 映射回 StockSummary
     val baseSummary: StateFlow<StockSummary> = positionState.map { pos ->

@@ -11,6 +11,7 @@ import com.example.stock.core.data.EnterConstants
 import com.example.stock.core.domain.model.MarketConstants
 import com.example.stock.core.domain.model.DashboardIds
 import com.example.stock.core.domain.model.AutoBackupInterval
+import com.example.stock.core.domain.model.CostBasisMethod
 import com.example.stock.core.domain.model.DashboardSettingItem
 import com.example.stock.core.domain.model.TransactionItem
 import com.example.stock.core.domain.repository.SettingsRepository
@@ -82,6 +83,17 @@ class SettingsViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val lastUpdateTimestampFlow = repository.lastUpdateTimestampFlow
+
+    // 沖銷方式：選了立刻存，首頁、詳情頁、報表都會跟著重算
+    val costBasisMethod: StateFlow<CostBasisMethod> = repository.costBasisMethodFlow.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = CostBasisMethod.AVERAGE_COST
+    )
+
+    fun setCostBasisMethod(method: CostBasisMethod) {
+        viewModelScope.launch { repository.setCostBasisMethod(method) }
+    }
 
     val autoBackupInterval = repository.autoBackupIntervalFlow.stateIn(
         scope = viewModelScope,

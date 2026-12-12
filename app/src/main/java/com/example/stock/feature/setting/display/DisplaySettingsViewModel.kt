@@ -34,6 +34,16 @@ class DisplaySettingsViewModel @Inject constructor(
         initialValue = false
     )
 
+    val showLotProfit: StateFlow<Boolean> = repository.showLotProfitFlow.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = true
+    )
+
+    fun setShowLotProfit(show: Boolean) {
+        viewModelScope.launch { repository.setShowLotProfit(show) }
+    }
+
     fun setShowLastUpdateTime(show: Boolean) {
         viewModelScope.launch { repository.setShowLastUpdateTime(show) }
     }

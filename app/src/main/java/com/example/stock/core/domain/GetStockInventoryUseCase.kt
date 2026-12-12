@@ -1,5 +1,8 @@
 package com.example.stock.core.domain
 
+import com.example.stock.core.domain.lot.LotMatcher
+import com.example.stock.core.domain.lot.OpenLot
+import com.example.stock.core.domain.model.LotProfit
 import com.example.stock.core.domain.model.MarketConstants
 import com.example.stock.core.domain.quote.StockQuote
 import com.example.stock.core.domain.model.CostBasisMethod
@@ -74,29 +77,13 @@ class GetStockInventoryUseCase @Inject constructor(
 
             // 2. 計算預扣後的淨市值 (供 StockPosition 參考，並連動損益計算)
             val netMarketValue = if (settings.showPreDeduct && shares > 0) {
-                val isEtf = financialCalculator.isTaiwanEtf(symbol)
-                val estFee = financialCalculator.calculateFee(
-                    subtotal = marketValue,
-                    feeRate = settings.feeRate.toDoubleOrNull() ?: MarketConstants.Taiwan.DEFAULT_FEE_RATE.toDouble(),
-                    discount = settings.discount.toDoubleOrNull() ?: MarketConstants.Taiwan.DISCOUNT.toDouble(),
-                    minFee = settings.minFee.toDoubleOrNull() ?: MarketConstants.Taiwan.DEFAULT_MIN_FEE.toDouble()
-                )
-                val estTax = financialCalculator.calculateTax(marketValue, isEtf)
-                marketValue - estFee - estTax
+                netSellValue(symbol, marketValue, settings)
             } else {
                 marketValue
             }
 
             val yesterdayNetValue = if (settings.showPreDeduct && shares > 0) {
-                val isEtf = financialCalculator.isTaiwanEtf(symbol)
-                val estFee = financialCalculator.calculateFee(
-                    subtotal = yesterdayGrossValue,
-                    feeRate = settings.feeRate.toDoubleOrNull() ?: MarketConstants.Taiwan.DEFAULT_FEE_RATE.toDouble(),
-                    discount = settings.discount.toDoubleOrNull() ?: MarketConstants.Taiwan.DISCOUNT.toDouble(),
-                    minFee = settings.minFee.toDoubleOrNull() ?: MarketConstants.Taiwan.DEFAULT_MIN_FEE.toDouble()
-                )
-                val estTax = financialCalculator.calculateTax(yesterdayGrossValue, isEtf)
-                yesterdayGrossValue - estFee - estTax
+                netSellValue(symbol, yesterdayGrossValue, settings)
             } else {
                 yesterdayGrossValue
             }
@@ -107,6 +94,15 @@ class GetStockInventoryUseCase @Inject constructor(
             
             portfolioUnrealized += unrealized
             portfolioDaily += daily
+
+            // 4. 每筆買入的預估損益 (像券商一樣一定扣賣出手續費與稅，不看預扣開關)；沒有報價時不算
+            val lotProfits = if (quotedPrice != null) {
+                baseData.openLots[symbol].orEmpty().associate { lot ->
+                    lot.buyId to estimateLotProfit(symbol, lot, quotedPrice, settings)
+                }
+            } else {
+                emptyMap()
+            }
 
             StockPosition(
                 symbol = symbol,
@@ -130,7 +126,8 @@ class GetStockInventoryUseCase @Inject constructor(
                 unrealizedProfit = unrealized,
                 realizedProfit = data.realizedProfit, // 這裡僅代表賣出產生的已實現損益
                 dailyProfit = daily,
-                totalProfit = unrealized + data.realizedProfit + data.dividendAmount // 這是全含的總計 (供參考)
+                totalProfit = unrealized + data.realizedProfit + data.dividendAmount, // 這是全含的總計 (供參考)
+                lotProfits = lotProfits
             )
         }
 
@@ -146,6 +143,34 @@ class GetStockInventoryUseCase @Inject constructor(
         )
     }
 
+    /** 市值扣掉預估賣出手續費與證交稅後的淨額 */
+    private fun netSellValue(symbol: String, grossValue: Double, settings: SettingsRepository.TwSettings): Double {
+        val estFee = financialCalculator.calculateFee(
+            subtotal = grossValue,
+            feeRate = settings.feeRate.toDoubleOrNull() ?: MarketConstants.Taiwan.DEFAULT_FEE_RATE.toDouble(),
+            discount = settings.discount.toDoubleOrNull() ?: MarketConstants.Taiwan.DISCOUNT.toDouble(),
+            minFee = settings.minFee.toDoubleOrNull() ?: MarketConstants.Taiwan.DEFAULT_MIN_FEE.toDouble()
+        )
+        val estTax = financialCalculator.calculateTax(grossValue, financialCalculator.isTaiwanEtf(symbol))
+        return grossValue - estFee - estTax
+    }
+
+    /** 單筆買入的預估損益：現價 × 剩餘股數 − 賣出手續費 − 證交稅 − 剩餘成本 (每筆各自套最低手續費，跟券商一樣) */
+    private fun estimateLotProfit(
+        symbol: String,
+        lot: OpenLot,
+        price: Double,
+        settings: SettingsRepository.TwSettings
+    ): LotProfit {
+        val net = netSellValue(symbol, price * lot.shares, settings)
+        return LotProfit(
+            buyId = lot.buyId,
+            remainingShares = lot.shares,
+            remainingCost = lot.cost,
+            profit = net - lot.cost
+        )
+    }
+
     data class BaseCalculation(
         val inventoryMap: Map<String, SymbolData>,
         val realizedProfit: Double,
@@ -155,7 +180,9 @@ class GetStockInventoryUseCase @Inject constructor(
         // 每一筆產生已實現損益的交易 (依日期排序)，供年度報表使用
         val realizedEvents: List<RealizedEvent> = emptyList(),
         // 股票相關的現金流 (買進為負，賣出、股息、減資退款為正)，供 XIRR 使用
-        val investmentFlows: List<InvestmentFlow> = emptyList()
+        val investmentFlows: List<InvestmentFlow> = emptyList(),
+        // 每檔股票還在手上的買入批次 (依沖銷方式扣過賣出)，供每筆預估損益使用
+        val openLots: Map<String, List<OpenLot>> = emptyMap()
     )
 
     data class InvestmentFlow(
@@ -242,8 +269,8 @@ class GetStockInventoryUseCase @Inject constructor(
                     totalCashFlow -= totalPay
                     investmentFlows += InvestmentFlow(trade.date, trade.symbol, -totalPay)
                     
-                    if (method == CostBasisMethod.FIFO) {
-                        state.fifoLots.add(trade.shares.toDouble() to (totalPay / trade.shares))
+                    if (trade.shares > 0) {
+                        state.lots.add(OpenLot(trade.id, trade.shares.toDouble(), totalPay / trade.shares))
                     }
                 }
                 TransactionType.SELL -> {
@@ -255,20 +282,12 @@ class GetStockInventoryUseCase @Inject constructor(
                     val actualSoldShares = minOf(state.shares, trade.shares.toDouble())
                     
                     if (actualSoldShares > 0) {
+                        // 依沖銷方式扣掉批次；平均成本法的成本仍用成本池計算，數字和改版前完全一樣
+                        val lotCost = LotMatcher.of(method).consume(state.lots, actualSoldShares)
                         val costOfGoodsSold = if (method == CostBasisMethod.AVERAGE_COST) {
                             (state.totalCostPool / state.shares) * actualSoldShares
                         } else {
-                            var consumed = 0.0
-                            var cost = 0.0
-                            while (consumed < actualSoldShares && state.fifoLots.isNotEmpty()) {
-                                val (lotShares, lotUnitCost) = state.fifoLots.first()
-                                val take = minOf(actualSoldShares - consumed, lotShares)
-                                cost += take * lotUnitCost
-                                consumed += take
-                                if (take >= lotShares) state.fifoLots.removeAt(0)
-                                else state.fifoLots[0] = (lotShares - take) to lotUnitCost
-                            }
-                            cost
+                            lotCost
                         }
                         
                         val profit = sellNetRevenue - costOfGoodsSold
@@ -290,11 +309,11 @@ class GetStockInventoryUseCase @Inject constructor(
                 TransactionType.STOCK_DIVIDEND, TransactionType.SPLIT -> {
                     val oldShares = state.shares
                     state.shares += trade.shares
-                    if (method == CostBasisMethod.FIFO && oldShares > 0) {
+                    if (oldShares > 0) {
                         val ratio = state.shares / oldShares
-                        for (i in state.fifoLots.indices) {
-                            val (lS, lC) = state.fifoLots[i]
-                            state.fifoLots[i] = (lS * ratio) to (lC / ratio)
+                        for (i in state.lots.indices) {
+                            val lot = state.lots[i]
+                            state.lots[i] = lot.copy(shares = lot.shares * ratio, unitCost = lot.unitCost / ratio)
                         }
                     }
                     // 股票股利不增加 pureBuyTotal，因為是無償配股
@@ -325,14 +344,17 @@ class GetStockInventoryUseCase @Inject constructor(
                     totalCashFlow += cashReturned
                     investmentFlows += InvestmentFlow(trade.date, trade.symbol, cashReturned)
 
-                    if (method == CostBasisMethod.FIFO && oldShares > 0) {
+                    if (oldShares > 0) {
                         val ratio = state.shares / oldShares
-                        val cashPerOldShare = if (oldShares != 0.0) cashReturned / oldShares else 0.0
-                        for (i in state.fifoLots.indices) {
-                            val (lS, lC) = state.fifoLots[i]
-                            val newS = lS * ratio
-                            val costReduction = lS * cashPerOldShare
-                            state.fifoLots[i] = newS to (if (newS > 0) maxOf(0.0, (lS * lC - costReduction) / newS) else 0.0)
+                        val cashPerOldShare = cashReturned / oldShares
+                        for (i in state.lots.indices) {
+                            val lot = state.lots[i]
+                            val newS = lot.shares * ratio
+                            val costReduction = lot.shares * cashPerOldShare
+                            state.lots[i] = lot.copy(
+                                shares = newS,
+                                unitCost = if (newS > 0) maxOf(0.0, (lot.cost - costReduction) / newS) else 0.0
+                            )
                         }
                     }
                 }
@@ -348,7 +370,10 @@ class GetStockInventoryUseCase @Inject constructor(
             totalCashFlow = totalCashFlow,
             cashResetBalance = cashResetBalance,
             realizedEvents = realizedEvents,
-            investmentFlows = investmentFlows
+            investmentFlows = investmentFlows,
+            openLots = symbolDataMap
+                .mapValues { (_, s) -> s.lots.filter { it.shares > 1e-9 } }
+                .filterValues { it.isNotEmpty() }
         )
     }
 
@@ -362,6 +387,7 @@ class GetStockInventoryUseCase @Inject constructor(
         var dividendAmount = 0.0
         var pureBuyTotal = 0.0
         var realizedProfit = 0.0
-        val fifoLots = mutableListOf<Pair<Double, Double>>()
+        // 還在手上的買入批次：所有沖銷方式都記，平均成本法只拿來顯示每筆預估損益
+        val lots = mutableListOf<OpenLot>()
     }
 }

@@ -27,7 +27,10 @@ data class StockPosition(
     val unrealizedProfit: Double = 0.0, // 未實現損益 (淨現值 - 剩餘成本)
     val realizedProfit: Double = 0.0, // 已實現損益
     val dailyProfit: Double = 0.0, // 今日損益
-    val totalProfit: Double = 0.0 // 總損益 (含息與否由 UseCase 決定)
+    val totalProfit: Double = 0.0, // 總損益 (含息與否由 UseCase 決定)
+
+    // 每筆買入的預估損益 (key 為買入交易 id)；沒有報價時為空
+    val lotProfits: Map<Long, LotProfit> = emptyMap()
 ) {
     /**
      * 淨投入：買進總額 − 賣出總額，代表還壓在這檔股票上的本金

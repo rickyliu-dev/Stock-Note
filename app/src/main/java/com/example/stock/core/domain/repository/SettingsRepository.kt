@@ -36,8 +36,13 @@ interface SettingsRepository {
     val cumulativeProfitModeFlow: Flow<Boolean>
     suspend fun setCumulativeProfitMode(cumulative: Boolean)
 
+    // 沖銷方式：決定已實現損益、剩餘成本與每筆買入的預估損益 (預設平均成本法)
     val costBasisMethodFlow: Flow<CostBasisMethod>
     suspend fun setCostBasisMethod(method: CostBasisMethod)
+
+    // 詳情頁每筆買入是否顯示預估損益（顯示設定，預設顯示）
+    val showLotProfitFlow: Flow<Boolean>
+    suspend fun setShowLotProfit(show: Boolean)
 
     // 交易紀錄卡片是否使用一排三欄的精簡排版
     val compactTransactionCardFlow: Flow<Boolean>

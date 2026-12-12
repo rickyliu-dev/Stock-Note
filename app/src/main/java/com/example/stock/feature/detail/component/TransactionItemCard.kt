@@ -23,10 +23,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.stock.core.domain.model.LotProfit
 import com.example.stock.core.domain.model.TransactionItem
 import com.example.stock.core.domain.model.TransactionType
 import com.example.stock.core.ui.component.toCurrencyString
 import com.example.stock.core.ui.component.getColor
+import com.example.stock.core.ui.theme.LossColor
+import com.example.stock.core.ui.theme.ProfitColor
+import kotlin.math.abs
+import kotlin.math.roundToLong
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -34,6 +39,8 @@ fun TransactionItemCard(
     transaction: TransactionItem,
     modifier: Modifier = Modifier,
     compact: Boolean = false,
+    // 這筆買入的預估損益；null 代表不顯示 (賣出、已全數賣出、沒有報價或設定關閉)
+    lotProfit: LotProfit? = null,
     onClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
@@ -157,6 +164,11 @@ fun TransactionItemCard(
                     )
                 }
 
+                if (lotProfit != null) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    LotProfitRow(lotProfit, transaction.shares)
+                }
+
                 if (transaction.note.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
@@ -226,6 +238,11 @@ fun TransactionItemCard(
                 )
             }
 
+            if (lotProfit != null) {
+                Spacer(modifier = Modifier.height(8.dp))
+                LotProfitRow(lotProfit, transaction.shares)
+            }
+
             if (transaction.note.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text("📝 ${transaction.note}", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
@@ -233,6 +250,49 @@ fun TransactionItemCard(
         }
     }
 }
+
+/** 預估損益 (不含息) 一行：左邊標籤，右邊金額與報酬率，紅賺綠賠 */
+@Composable
+private fun LotProfitRow(lotProfit: LotProfit, originalShares: Int) {
+    // 不到 0.5 元視為 0，避免顯示 "-0"
+    val profit = if (abs(lotProfit.profit) < 0.5) 0.0 else lotProfit.profit
+    val percent = if (profit == 0.0) 0.0 else lotProfit.profitPercent
+    val color = when {
+        profit > 0.5 -> ProfitColor
+        profit < -0.5 -> LossColor
+        else -> Color.Gray
+    }
+    val prefix = if (profit > 0.5) "+" else ""
+    // 部分賣出或配股、分割後股數跟當初買入不同，標出目前還剩幾股
+    val label = if (abs(lotProfit.remainingShares - originalShares) > 0.0001) {
+        "預估損益 (不含息，目前 ${formatShares(lotProfit.remainingShares)} 股)"
+    } else {
+        "預估損益 (不含息)"
+    }
+
+    Row(
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            color = Color.Gray,
+            modifier = Modifier.weight(1f, fill = false)
+        )
+        Text(
+            text = "$prefix${profit.toCurrencyString(0)} ($prefix${percent.toCurrencyString(2)}%)",
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Bold,
+            color = color,
+            maxLines = 1
+        )
+    }
+}
+
+private fun formatShares(shares: Double): String =
+    if (abs(shares - shares.roundToLong()) < 0.0001) shares.toCurrencyString(0) else shares.toCurrencyString(2)
 
 @Composable
 fun DetailColumn(

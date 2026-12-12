@@ -46,6 +46,7 @@ class SettingsRepositoryImpl @Inject constructor(
         val COMPACT_TRANSACTION_CARD = booleanPreferencesKey("compact_transaction_card")
         val SHOW_LAST_UPDATE_TIME = booleanPreferencesKey("show_last_update_time")
         val SHOW_QUOTE_LABEL = booleanPreferencesKey("show_quote_label")
+        val SHOW_LOT_PROFIT = booleanPreferencesKey("show_lot_profit")
         val AUTO_BACKUP_INTERVAL = stringPreferencesKey("auto_backup_interval")
         val HOME_SORT_ORDER = stringPreferencesKey("home_sort_order")
         val HOME_SORT_DESCENDING = booleanPreferencesKey("home_sort_descending")
@@ -150,6 +151,17 @@ class SettingsRepositoryImpl @Inject constructor(
     override suspend fun setCostBasisMethod(method: CostBasisMethod) {
         dataStore.edit { preferences ->
             preferences[COST_BASIS_METHOD] = method.name
+        }
+    }
+
+    // 🟢 顯示設定：詳情頁每筆買入的預估損益
+    override val showLotProfitFlow: Flow<Boolean> = dataStore.data.map { preferences ->
+        preferences[SHOW_LOT_PROFIT] ?: true
+    }
+
+    override suspend fun setShowLotProfit(show: Boolean) {
+        dataStore.edit { preferences ->
+            preferences[SHOW_LOT_PROFIT] = show
         }
     }
 
