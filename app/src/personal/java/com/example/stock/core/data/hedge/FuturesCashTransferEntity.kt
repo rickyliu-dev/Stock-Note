@@ -1,5 +1,6 @@
 package com.example.stock.core.data.hedge
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
@@ -18,7 +19,10 @@ data class FuturesCashTransferEntity(
     /** 元，> 0 */
     val amount: Long,
     val cashAccountId: Long,
-    /** 核心那筆交易的 id；核心那筆被刪掉時保留原值 */
+    /** 核心那筆交易的 id；核心那筆被刪掉時保留原值；空單取利全部進獎勵帳戶時沒有核心那筆（null） */
     val coreTransactionId: Long?,
-    val note: String
+    val note: String,
+    /** v16（說明書 v0.11）：空單取利出金轉進獎勵帳戶的金額（元）；一般出入金是 0。核心那筆金額 = amount − rewardAmount */
+    @ColumnInfo(defaultValue = "0")
+    val rewardAmount: Long = 0L
 )

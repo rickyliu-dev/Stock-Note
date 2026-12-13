@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -18,11 +19,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.example.stock.core.domain.hedge.calc.ShortProfitRewardCalculator
 import com.example.stock.core.domain.hedge.model.FuturesCashTransferDirection
 import com.example.stock.core.domain.hedge.model.HedgeCashAccountRow
 import com.example.stock.feature.hedge.common.HedgeDateField
+import com.example.stock.feature.hedge.common.HedgeFormat
 import com.example.stock.feature.hedge.common.HedgeHint
 import com.example.stock.feature.hedge.common.HedgeNumberField
 import kotlinx.datetime.LocalDate
@@ -33,6 +37,8 @@ import kotlinx.datetime.LocalDate
  * @param accounts 可以選的現金帳戶（勾選、開現金管理、新台幣）
  * @param directionEditable 新增時可以選方向；從參考動作進來或修改時固定
  * @param onDelete 修改時才有：刪除這筆（呼叫端先跳確認）
+ * @param rewardPct 空單取利出金分給獎勵帳戶的百分比 X（規則參數，說明書 v0.11）
+ * @param initialShortProfit 出金時「空單取利」預設勾不勾：新增出金預設勾，修改時照原本那筆
  */
 @Composable
 fun FuturesCashTransferDialog(
@@ -44,6 +50,8 @@ fun FuturesCashTransferDialog(
     initialAccountId: Long?,
     initialNote: String,
     directionEditable: Boolean,
+    rewardPct: Long,
+    initialShortProfit: Boolean,
     onDismiss: () -> Unit,
     onDelete: (() -> Unit)? = null,
     onConfirm: (
@@ -52,6 +60,7 @@ fun FuturesCashTransferDialog(
         amountText: String,
         accountId: Long?,
         note: String,
+        isShortProfit: Boolean,
         onResult: (String?) -> Unit
     ) -> Unit
 ) {
@@ -60,6 +69,7 @@ fun FuturesCashTransferDialog(
     var amountText by remember { mutableStateOf(initialAmount?.toString().orEmpty()) }
     var accountId by remember { mutableStateOf(initialAccountId) }
     var note by remember { mutableStateOf(initialNote) }
+    var isShortProfit by remember { mutableStateOf(initialShortProfit) }
     var error by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
@@ -84,12 +94,20 @@ fun FuturesCashTransferDialog(
                 } else {
                     Text(direction.label, style = MaterialTheme.typography.titleSmall)
                 }
-                HedgeHint(directionHint(direction))
+                val splitting = direction == FuturesCashTransferDirection.WITHDRAW && isShortProfit
+                HedgeHint(if (splitting) "期貨帳戶出金，$rewardPct% 進獎勵帳戶，其餘在現金帳戶多一筆「入金」。" else directionHint(direction))
                 HedgeNumberField(
                     value = amountText,
                     onValueChange = { amountText = it; error = null },
                     label = "金額（元）"
                 )
+                if (direction == FuturesCashTransferDirection.WITHDRAW) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = isShortProfit, onCheckedChange = { isShortProfit = it; error = null })
+                        Text("空單取利出金（$rewardPct% 進獎勵帳戶）")
+                    }
+                    if (splitting) ShortProfitSplitPreview(amountText, rewardPct)
+                }
                 Text("現金帳戶", style = MaterialTheme.typography.labelLarge)
                 if (accounts.isEmpty()) {
                     HedgeHint("還沒有勾選參與避險的現金帳戶，請先到「現金帳戶」勾選。", isError = true)
@@ -121,7 +139,7 @@ fun FuturesCashTransferDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(date, direction, amountText, accountId, note) { error = it } }) { Text("儲存") }
+            TextButton(onClick = { onConfirm(date, direction, amountText, accountId, note, isShortProfit) { error = it } }) { Text("儲存") }
         },
         dismissButton = {
             Row {
@@ -130,6 +148,22 @@ fun FuturesCashTransferDialog(
             }
         }
     )
+}
+
+/** 存檔前顯示拆分金額（說明書 v0.11）：用和存檔同一個計算，金額還沒填好時不顯示數字 */
+@Composable
+private fun ShortProfitSplitPreview(amountText: String, rewardPct: Long) {
+    val amount = amountText.replace(",", "").trim().toLongOrNull()?.takeIf { it > 0L }
+    if (amount == null) {
+        HedgeHint("輸入金額後會顯示拆分。")
+        return
+    }
+    val split = ShortProfitRewardCalculator.split(amount, rewardPct)
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text("獎勵帳戶 ${HedgeFormat.money(split.reward)}（只能花，不進待分配）", style = MaterialTheme.typography.bodyMedium)
+        Text("回現金帳戶 ${HedgeFormat.money(split.toCash)}", style = MaterialTheme.typography.bodyMedium)
+        if (split.toCash == 0L) HedgeHint("全部進獎勵帳戶，現金帳戶不會多一筆入金。")
+    }
 }
 
 private fun directionHint(direction: FuturesCashTransferDirection): String = when (direction) {

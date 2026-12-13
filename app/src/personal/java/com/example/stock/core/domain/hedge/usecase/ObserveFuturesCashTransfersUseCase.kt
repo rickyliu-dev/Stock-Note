@@ -25,7 +25,8 @@ class ObserveFuturesCashTransfersUseCase @Inject constructor(
             FuturesCashTransferRow(
                 transfer = transfer,
                 accountName = nameById[transfer.cashAccountId],
-                isCoreTransactionMissing = transfer.coreTransactionId?.let { it !in existingIds } ?: true
+                // 空單取利全部進獎勵帳戶時本來就沒有核心那筆，不算「已不存在」
+                isCoreTransactionMissing = transfer.coreTransactionId?.let { it !in existingIds } ?: (transfer.cashAmount > 0L)
             )
         }
     }

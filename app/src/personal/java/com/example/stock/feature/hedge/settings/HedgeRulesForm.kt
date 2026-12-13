@@ -22,7 +22,8 @@ data class HedgeRulesForm(
     val sellCapText: String,
     val sellSymbol: String,
     val optionThreeMaxText: String,
-    val defaultBuySymbol: String
+    val defaultBuySymbol: String,
+    val shortProfitRewardText: String
 ) {
     companion object {
         fun from(rules: HedgeRules) = HedgeRulesForm(
@@ -40,7 +41,8 @@ data class HedgeRulesForm(
             sellCapText = HedgeFormat.bpNumber(rules.sellCapBp),
             sellSymbol = rules.sellSymbol,
             optionThreeMaxText = HedgeFormat.bpNumber(rules.optionThreeMaxBp),
-            defaultBuySymbol = rules.defaultBuySymbol
+            defaultBuySymbol = rules.defaultBuySymbol,
+            shortProfitRewardText = rules.shortProfitRewardPct.toString()
         )
     }
 }

@@ -27,5 +27,7 @@ data class HedgeOverviewUiState(
     val symbolConflicts: List<SuffixedSymbolConflict> = emptyList(),
     val conflictToAsk: SuffixedSymbolConflict? = null,
     /** 卡 56：記錄出入金可以選的現金帳戶（勾選、開現金管理、新台幣） */
-    val transferAccounts: List<HedgeCashAccountRow> = emptyList()
+    val transferAccounts: List<HedgeCashAccountRow> = emptyList(),
+    /** 說明書 v0.11：獎勵帳戶餘額（不算進總池） */
+    val rewardBalance: Long = 0L
 )

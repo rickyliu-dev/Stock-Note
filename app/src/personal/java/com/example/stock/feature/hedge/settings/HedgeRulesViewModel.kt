@@ -52,7 +52,8 @@ class HedgeRulesViewModel @Inject constructor(
                     sellCapBp = HedgeInputParser.percentToBp(form.sellCapText, "賣出上限"),
                     sellSymbol = form.sellSymbol,
                     optionThreeMaxBp = HedgeInputParser.percentToBp(form.optionThreeMaxText, "選擇 3 開放門檻"),
-                    defaultBuySymbol = form.defaultBuySymbol
+                    defaultBuySymbol = form.defaultBuySymbol,
+                    shortProfitRewardPct = HedgeInputParser.wholeNumber(form.shortProfitRewardText, "空單取利獎勵比例")
                 )
             )
         }

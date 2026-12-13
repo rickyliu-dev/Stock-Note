@@ -61,7 +61,11 @@ data class HedgeRulesEntity(
     val resetSellBelowTargetBp: Long = 5000L,
     /** 上漲重置時總池已達 T：賣出增加金額的這個比例（bp，卡 55） */
     @ColumnInfo(defaultValue = "3333")
-    val resetSellAtTargetBp: Long = 3333L
+    val resetSellAtTargetBp: Long = 3333L,
+    // v16（說明書 v0.11）
+    /** 空單取利出金分給獎勵帳戶的百分比 X（0–100） */
+    @ColumnInfo(defaultValue = "10")
+    val shortProfitRewardPct: Long = 10L
 ) {
     companion object {
         const val SINGLE_ROW_ID = 1L

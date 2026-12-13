@@ -43,7 +43,7 @@ import com.example.stock.core.data.swing.SwingWithdrawalMarkEntity
         FuturesCashTransferEntity::class,
         SwingDebtRepaymentEntity::class
     ],
-    version = 15,
+    version = 16,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -63,7 +63,9 @@ import com.example.stock.core.data.swing.SwingWithdrawalMarkEntity
         // 13 → 14（卡 56）：新增 futures_cash_transfer（期貨出入金紀錄）
         AutoMigration(from = 13, to = 14),
         // 14 → 15（雜項 28）：新增 swing_debt_repayment（季結算以外償還欠帳）
-        AutoMigration(from = 14, to = 15)
+        AutoMigration(from = 14, to = 15),
+        // 15 → 16（說明書 v0.11 空單取利獎勵）：hedge_rules 加 shortProfitRewardPct、futures_cash_transfer 加 rewardAmount
+        AutoMigration(from = 15, to = 16)
     ]
 )
 abstract class HedgeDatabase : RoomDatabase() {

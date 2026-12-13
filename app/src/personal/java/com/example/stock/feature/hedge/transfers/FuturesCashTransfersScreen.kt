@@ -76,6 +76,7 @@ fun FuturesCashTransfersScreen(
             }
 
             else -> LazyColumn(modifier = Modifier.fillMaxSize().padding(padding)) {
+                item { RewardBalanceHeader(uiState.rewardBalance, uiState.rewardPct) }
                 item {
                     HedgeHint(
                         "每一筆都和現金帳戶的入金／出金成對記錄；點一筆可以修改或刪除（現金帳戶那筆會一起改、一起刪）。",
@@ -102,9 +103,11 @@ fun FuturesCashTransfersScreen(
             initialAccountId = addDefaultAccount,
             initialNote = "",
             directionEditable = true,
+            rewardPct = uiState.rewardPct,
+            initialShortProfit = true,
             onDismiss = { adding = false },
-            onConfirm = { date, direction, amountText, accountId, note, onResult ->
-                viewModel.record(date, direction, amountText, accountId, note, onResult) { newPrefill ->
+            onConfirm = { date, direction, amountText, accountId, note, isShortProfit, onResult ->
+                viewModel.record(date, direction, amountText, accountId, note, isShortProfit, onResult) { newPrefill ->
                     adding = false
                     prefill = newPrefill
                 }
@@ -123,10 +126,12 @@ fun FuturesCashTransfersScreen(
             initialAccountId = transfer.cashAccountId,
             initialNote = transfer.note,
             directionEditable = false,
+            rewardPct = uiState.rewardPct,
+            initialShortProfit = transfer.isShortProfit,
             onDismiss = { editing = null },
             onDelete = { confirmDelete = row },
-            onConfirm = { date, _, amountText, accountId, note, onResult ->
-                viewModel.update(transfer.id, date, amountText, accountId, note) { error ->
+            onConfirm = { date, _, amountText, accountId, note, isShortProfit, onResult ->
+                viewModel.update(transfer.id, date, amountText, accountId, note, isShortProfit) { error ->
                     onResult(error)
                     if (error == null) editing = null
                 }
@@ -162,6 +167,19 @@ fun FuturesCashTransfersScreen(
     }
 }
 
+/** 獎勵帳戶餘額（說明書 v0.11）：只能花、還沒指定用途，不算進備用金池與可買現貨 */
+@Composable
+private fun RewardBalanceHeader(balance: Long, rewardPct: Long) {
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("獎勵帳戶餘額", modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+            Text(HedgeFormat.money(balance), style = MaterialTheme.typography.titleMedium)
+        }
+        HedgeHint("空單取利出金的 $rewardPct% 自動進這裡，只能花，不算進備用金池和可買現貨。")
+    }
+    HorizontalDivider()
+}
+
 @Composable
 private fun TransferRowItem(row: FuturesCashTransferRow, onClick: () -> Unit) {
     val transfer = row.transfer
@@ -174,6 +192,9 @@ private fun TransferRowItem(row: FuturesCashTransferRow, onClick: () -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("${transfer.date}　${transfer.direction.label}", modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
             Text(HedgeFormat.money(transfer.amount), style = MaterialTheme.typography.titleMedium)
+        }
+        if (transfer.isShortProfit) {
+            HedgeHint("空單取利：獎勵帳戶 ${HedgeFormat.money(transfer.rewardAmount)}，回現金帳戶 ${HedgeFormat.money(transfer.cashAmount)}")
         }
         Text(
             text = row.accountName ?: "帳戶已刪除",

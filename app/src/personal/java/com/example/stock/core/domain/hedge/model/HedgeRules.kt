@@ -22,6 +22,7 @@ package com.example.stock.core.domain.hedge.model
  * @param withdrawTriggerPct 維持率達到這個百分比就出金降回基準（卡 54）
  * @param resetSellBelowTargetBp 上漲重置時總池未達 T：賣出增加金額的這個比例（卡 55）
  * @param resetSellAtTargetBp 上漲重置時總池已達 T：賣出增加金額的這個比例（卡 55）
+ * @param shortProfitRewardPct 空單取利出金分給獎勵帳戶的百分比 X（0–100，說明書 v0.11）
  */
 data class HedgeRules(
     val lowerBandBp: Long = 2500L,
@@ -40,7 +41,8 @@ data class HedgeRules(
     val reserveTargetBp: Long = 3333L,
     val withdrawTriggerPct: Long = 400L,
     val resetSellBelowTargetBp: Long = 5000L,
-    val resetSellAtTargetBp: Long = 3333L
+    val resetSellAtTargetBp: Long = 3333L,
+    val shortProfitRewardPct: Long = 10L
 ) {
     companion object {
         val DEFAULT = HedgeRules()

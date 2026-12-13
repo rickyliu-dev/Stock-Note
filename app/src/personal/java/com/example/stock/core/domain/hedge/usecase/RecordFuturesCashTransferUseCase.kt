@@ -12,31 +12,45 @@ import kotlinx.datetime.LocalDate
 /**
  * 記錄一筆期貨出入金（卡 56 已確認 1）：先寫核心那筆，成功後再寫 hedge 紀錄（記下核心交易 id）。
  * hedge 那筆失敗時把剛寫的核心那筆刪掉再回報錯誤，不留半筆。
+ *
+ * 空單取利出金（說明書 v0.11）：出金的 X% 記在這筆的 rewardAmount（獎勵帳戶），核心現金帳戶只入金其餘的部分；
+ * X = 100 時整筆進獎勵帳戶，不寫核心那筆。
  */
 class RecordFuturesCashTransferUseCase @Inject constructor(
     private val validator: FuturesCashTransferValidator,
     private val coreWriter: CoreCashTransferWriter,
-    private val transferRepository: FuturesCashTransferRepository
+    private val transferRepository: FuturesCashTransferRepository,
+    private val previewSplit: PreviewShortProfitRewardUseCase
 ) {
 
-    /** @throws HedgeInputException 輸入不合法，或任一邊寫入失敗 */
+    /**
+     * @param isShortProfit 是不是空單取利出金；只有出金（[FuturesCashTransferDirection.WITHDRAW]）才拆分
+     * @throws HedgeInputException 輸入不合法，或任一邊寫入失敗
+     */
     suspend operator fun invoke(
         date: LocalDate,
         direction: FuturesCashTransferDirection,
         amount: Long,
         cashAccountId: Long,
-        note: String = ""
+        note: String = "",
+        isShortProfit: Boolean = false
     ): Long {
         validator.checkAmount(amount)
         validator.checkAccount(cashAccountId)
         val trimmedNote = note.trim()
+        val reward = previewSplit(direction, amount, isShortProfit)?.reward ?: 0L
+        val cashAmount = amount - reward
 
-        val coreId = try {
-            coreWriter.insert(cashAccountId, date, direction, amount, trimmedNote)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            throw HedgeInputException("寫入現金帳戶失敗：${e.message ?: e.javaClass.simpleName}")
+        val coreId = if (cashAmount > 0L) {
+            try {
+                coreWriter.insert(cashAccountId, date, direction, cashAmount, trimmedNote)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                throw HedgeInputException("寫入現金帳戶失敗：${e.message ?: e.javaClass.simpleName}")
+            }
+        } else {
+            null
         }
 
         return try {
@@ -47,14 +61,15 @@ class RecordFuturesCashTransferUseCase @Inject constructor(
                     amount = amount,
                     cashAccountId = cashAccountId,
                     coreTransactionId = coreId,
-                    note = trimmedNote
+                    note = trimmedNote,
+                    rewardAmount = reward
                 )
             )
         } catch (e: CancellationException) {
-            coreWriter.delete(coreId)
+            coreId?.let { coreWriter.delete(it) }
             throw e
         } catch (e: Exception) {
-            coreWriter.delete(coreId)
+            coreId?.let { coreWriter.delete(it) }
             throw HedgeInputException("記錄出入金失敗，已取消現金帳戶那筆：${e.message ?: e.javaClass.simpleName}")
         }
     }

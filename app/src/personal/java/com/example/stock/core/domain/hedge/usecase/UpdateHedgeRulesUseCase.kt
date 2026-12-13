@@ -34,6 +34,7 @@ class UpdateHedgeRulesUseCase @Inject constructor(
         if (rules.reserveTargetBp !in 1L..10_000L) throw HedgeInputException("備用金池目標要大於 0%，最多 100%")
         if (rules.resetSellBelowTargetBp !in 1L..10_000L) throw HedgeInputException("未達目標的重置賣出比例要大於 0%，最多 100%")
         if (rules.resetSellAtTargetBp !in 1L..10_000L) throw HedgeInputException("已達目標的重置賣出比例要大於 0%，最多 100%")
+        if (rules.shortProfitRewardPct !in 0L..100L) throw HedgeInputException("空單取利獎勵比例要在 0% 到 100% 之間")
         rulesRepository.save(
             rules.copy(
                 sellSymbol = rules.sellSymbol.trim().uppercase(),

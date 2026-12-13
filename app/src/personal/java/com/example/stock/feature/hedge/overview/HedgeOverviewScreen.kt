@@ -157,7 +157,7 @@ fun HedgeOverviewScreen(
                 onAskConflicts = viewModel::askConflictsAgain
             )
             overview.reservePool?.let { pool ->
-                ReservePoolSection(pool = pool, rules = overview.rules, referenceContractCode = overview.referenceContractCode, onOpenCashAccounts = { onNavigate(HedgeRoutes.CASH_ACCOUNTS) })
+                ReservePoolSection(pool = pool, rules = overview.rules, referenceContractCode = overview.referenceContractCode, rewardBalance = uiState.rewardBalance, onOpenCashAccounts = { onNavigate(HedgeRoutes.CASH_ACCOUNTS) })
             }
 
             HedgeSectionCard(title = "動作") {
@@ -228,9 +228,11 @@ fun HedgeOverviewScreen(
                 initialAccountId = request.accountId,
                 initialNote = "",
                 directionEditable = false,
+                rewardPct = overview.rules.shortProfitRewardPct,
+                initialShortProfit = true,
                 onDismiss = { transferRequest = null },
-                onConfirm = { date, direction, amountText, accountId, note, onResult ->
-                    viewModel.recordTransfer(date, direction, amountText, accountId, note, onResult) { prefill ->
+                onConfirm = { date, direction, amountText, accountId, note, isShortProfit, onResult ->
+                    viewModel.recordTransfer(date, direction, amountText, accountId, note, isShortProfit, onResult) { prefill ->
                         transferRequest = null
                         transferPrefill = prefill
                         scope.launch { snackbarHostState.showSnackbar("已記錄${direction.label}，現金帳戶也多了一筆") }

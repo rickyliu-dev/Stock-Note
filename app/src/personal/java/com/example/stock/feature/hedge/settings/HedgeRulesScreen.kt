@@ -218,6 +218,14 @@ fun HedgeRulesScreen(
                 supportingText = "每口名目 ÷ 避險基礎不超過這個比例才開放平倉鎖利。預設 ${HedgeFormat.bp(defaults.optionThreeMaxBp)}"
             )
 
+            SettingHeader("空單取利獎勵")
+            HedgeNumberField(
+                value = form.shortProfitRewardText,
+                onValueChange = { update(form.copy(shortProfitRewardText = it)) },
+                label = "自我獎勵比例 X（%）",
+                supportingText = "空單取利出金時，X% 進獎勵帳戶（只能花、不進待分配），其餘回現金帳戶。0–100，預設 ${defaults.shortProfitRewardPct}%"
+            )
+
             error?.let { HedgeHint(it, isError = true) }
 
             OutlinedButton(

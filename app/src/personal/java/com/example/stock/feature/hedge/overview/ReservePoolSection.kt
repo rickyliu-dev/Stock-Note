@@ -26,6 +26,7 @@ fun ReservePoolSection(
     pool: ReservePool,
     rules: HedgeRules,
     referenceContractCode: String? = null,
+    rewardBalance: Long = 0L,
     onOpenCashAccounts: () -> Unit
 ) {
     HedgeSectionCard(title = "備用金池") {
@@ -36,6 +37,8 @@ fun ReservePoolSection(
         // 卡 53：T = 避險基礎 × 比例
         HedgeLabelValue("目標（避險基礎 ${HedgeFormat.bp(rules.reserveTargetBp)}）", HedgeFormat.money(pool.reserveTarget))
         HedgeLabelValue("達成率", pool.achievementRate?.let { HedgeFormat.percent(it, decimals = 2) } ?: "—")
+        // 說明書 v0.11：空單取利拆出來的獎勵只能花，不算進總池
+        if (rewardBalance > 0L) HedgeLabelValue("獎勵帳戶（不算進總池）", HedgeFormat.money(rewardBalance))
 
         if (!pool.hasMarginRecord) {
             HedgeHint("尚未輸入維持率，期貨權益與原始保證金當作 0，不給建議。")

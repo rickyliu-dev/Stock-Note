@@ -5,7 +5,7 @@
 | 資料庫 | 手機上的檔名 | 存在於 | 目前版本 |
 |---|---|---|---|
 | `StockDatabase`（核心） | `stock_database` | basic、personal | 29 |
-| `HedgeDatabase`（避險，`src/personal`） | `hedge_database` | 只有 personal | 15 |
+| `HedgeDatabase`（避險，`src/personal`） | `hedge_database` | 只有 personal | 16 |
 | `MarketCacheDatabase`（市場資料快取） | `market_cache` | basic、personal | 2 |
 
 下面的規範三個資料庫都適用。
@@ -67,6 +67,7 @@
 | 13 | 卡 55（AutoMigration）：rebalance_record 加 actualMarketValue（實際市值，可為 null）、shortPriceTimes100（參考契約當下的現價 ×100，可為 null），舊紀錄都是 null |
 | 14 | 卡 56（AutoMigration）：新增 futures_cash_transfer（期貨出入金紀錄：id 自動產生、date ISO 字串、direction WITHDRAW／DEPOSIT、amount、cashAccountId、coreTransactionId 可為 null、note），不建外鍵；刪除核心帳戶時不刪 |
 | 15 | 雜項 28（AutoMigration）：新增 swing_debt_repayment（季結算以外償還前季欠帳：id 自動產生、date ISO 字串、amount、transactionId 對應核心出金可為 null、createdCoreWithdrawal、note），不建外鍵。金額從日期所在那一季結算的 E 扣掉，對應的核心出金不算進那一季的 C |
+| 16 | 說明書 v0.11 空單取利獎勵（AutoMigration）：hedge_rules 加 shortProfitRewardPct（X%，預設 10，0–100）；futures_cash_transfer 加 rewardAmount（預設 0，空單取利出金轉進獎勵帳戶的金額，核心那筆金額 = amount − rewardAmount；全部進獎勵時 coreTransactionId 為 null） |
 
 - 表與表之間不建外鍵（用代碼對應）：刪除契約設定前由 `DeleteFuturesContractSpecUseCase` 檢查有沒有部位在用。
 - `futures_contract_spec` 的四筆預設契約不是在遷移時寫入，而是 `FuturesContractSpecRepositoryImpl` 開始觀察前「表是空的才寫入」，

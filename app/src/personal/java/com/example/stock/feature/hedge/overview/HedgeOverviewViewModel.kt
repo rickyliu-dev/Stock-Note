@@ -17,6 +17,7 @@ import com.example.stock.core.domain.hedge.usecase.GetTransferMarginPrefillUseCa
 import com.example.stock.core.domain.hedge.usecase.ObserveHedgeCashAccountsUseCase
 import com.example.stock.core.domain.hedge.usecase.ObserveHedgeOverviewUseCase
 import com.example.stock.core.domain.hedge.usecase.RecordFuturesCashTransferUseCase
+import com.example.stock.core.domain.hedge.usecase.ObserveShortProfitRewardBalanceUseCase
 import com.example.stock.core.domain.hedge.usecase.ObserveSuffixedSymbolConflictsUseCase
 import com.example.stock.core.domain.hedge.usecase.RecordRebalanceUseCase
 import com.example.stock.core.domain.hedge.usecase.RefreshFuturesDataUseCase
@@ -53,7 +54,8 @@ class HedgeOverviewViewModel @Inject constructor(
     observeCashAccounts: ObserveHedgeCashAccountsUseCase,
     private val recordTransfer: RecordFuturesCashTransferUseCase,
     private val getDefaultTransferAccount: GetDefaultTransferAccountUseCase,
-    private val getTransferMarginPrefill: GetTransferMarginPrefillUseCase
+    private val getTransferMarginPrefill: GetTransferMarginPrefillUseCase,
+    observeRewardBalance: ObserveShortProfitRewardBalanceUseCase
 ) : ViewModel() {
 
     private val isRefreshingQuotes = MutableStateFlow(false)
@@ -85,6 +87,8 @@ class HedgeOverviewViewModel @Inject constructor(
         )
     }.combine(observeCashAccounts()) { state, accounts ->
         state.copy(transferAccounts = accounts.filter { it.included })
+    }.combine(observeRewardBalance()) { state, rewardBalance ->
+        state.copy(rewardBalance = rewardBalance)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), HedgeOverviewUiState())
 
     /**
@@ -189,6 +193,7 @@ class HedgeOverviewViewModel @Inject constructor(
         amountText: String,
         accountId: Long?,
         note: String,
+        isShortProfit: Boolean,
         onResult: (String?) -> Unit,
         onPrefill: (MarginPrefill?) -> Unit
     ) {
@@ -198,7 +203,7 @@ class HedgeOverviewViewModel @Inject constructor(
             if (error == null) onPrefill(prefill)
         }) {
             val amount = FuturesCashTransferInput.amount(amountText)
-            recordTransfer(date, direction, amount, FuturesCashTransferInput.account(accountId), note)
+            recordTransfer(date, direction, amount, FuturesCashTransferInput.account(accountId), note, isShortProfit)
             prefill = getTransferMarginPrefill(direction, amount, date)
         }
     }
