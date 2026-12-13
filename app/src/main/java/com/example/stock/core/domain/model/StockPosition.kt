@@ -1,5 +1,7 @@
 package com.example.stock.core.domain.model
 
+import com.example.stock.core.domain.lot.OpenLot
+
 /**
  * 統一的庫存與損益模型
  */
@@ -30,7 +32,10 @@ data class StockPosition(
     val totalProfit: Double = 0.0, // 總損益 (含息與否由 UseCase 決定)
 
     // 每筆買入的預估損益 (key 為買入交易 id)；沒有報價時為空
-    val lotProfits: Map<Long, LotProfit> = emptyMap()
+    val lotProfits: Map<Long, LotProfit> = emptyMap(),
+
+    // 還在手上的買入批次 (依沖銷方式扣過賣出)，不需要報價
+    val openLots: List<OpenLot> = emptyList()
 ) {
     /**
      * 淨投入：買進總額 − 賣出總額，代表還壓在這檔股票上的本金

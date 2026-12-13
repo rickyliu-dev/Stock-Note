@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.stock.core.domain.lot.OpenLot
 import com.example.stock.core.domain.model.LotProfit
 import com.example.stock.core.domain.model.TransactionItem
 import com.example.stock.core.domain.model.TransactionType
@@ -41,6 +42,8 @@ fun TransactionItemCard(
     compact: Boolean = false,
     // 這筆買入的預估損益；null 代表不顯示 (賣出、已全數賣出、沒有報價或設定關閉)
     lotProfit: LotProfit? = null,
+    // 庫存模式下這筆買入還在手上的部分；有值時股數與金額改顯示剩餘股數與剩餘成本
+    holding: OpenLot? = null,
     onClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
@@ -107,6 +110,14 @@ fun TransactionItemCard(
         }
     }
 
+    // 庫存模式：像券商庫存明細，顯示這筆買入目前剩下的股數與成本
+    if (holding != null) {
+        col2Title = "剩餘股數"
+        col2Value = "${formatShares(holding.shares)} 股"
+        totalTitle = "剩餘成本"
+        totalValue = "$ ${holding.cost.toCurrencyString(0)}"
+    }
+
     Card(
         colors = CardDefaults.cardColors(containerColor = Color.White),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
@@ -166,7 +177,7 @@ fun TransactionItemCard(
 
                 if (lotProfit != null) {
                     Spacer(modifier = Modifier.height(6.dp))
-                    LotProfitRow(lotProfit, transaction.shares)
+                    LotProfitRow(lotProfit, transaction.shares, showRemaining = holding == null)
                 }
 
                 if (transaction.note.isNotEmpty()) {
@@ -240,7 +251,7 @@ fun TransactionItemCard(
 
             if (lotProfit != null) {
                 Spacer(modifier = Modifier.height(8.dp))
-                LotProfitRow(lotProfit, transaction.shares)
+                LotProfitRow(lotProfit, transaction.shares, showRemaining = holding == null)
             }
 
             if (transaction.note.isNotEmpty()) {
@@ -253,7 +264,7 @@ fun TransactionItemCard(
 
 /** 預估損益 (不含息) 一行：左邊標籤，右邊金額與報酬率，紅賺綠賠 */
 @Composable
-private fun LotProfitRow(lotProfit: LotProfit, originalShares: Int) {
+private fun LotProfitRow(lotProfit: LotProfit, originalShares: Int, showRemaining: Boolean) {
     // 不到 0.5 元視為 0，避免顯示 "-0"
     val profit = if (abs(lotProfit.profit) < 0.5) 0.0 else lotProfit.profit
     val percent = if (profit == 0.0) 0.0 else lotProfit.profitPercent
@@ -264,7 +275,7 @@ private fun LotProfitRow(lotProfit: LotProfit, originalShares: Int) {
     }
     val prefix = if (profit > 0.5) "+" else ""
     // 部分賣出或配股、分割後股數跟當初買入不同，標出目前還剩幾股
-    val label = if (abs(lotProfit.remainingShares - originalShares) > 0.0001) {
+    val label = if (showRemaining && abs(lotProfit.remainingShares - originalShares) > 0.0001) {
         "預估損益 (不含息，目前 ${formatShares(lotProfit.remainingShares)} 股)"
     } else {
         "預估損益 (不含息)"

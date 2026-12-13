@@ -117,6 +117,19 @@ class DetailViewModel @Inject constructor(
         if (show && symbol != "CASH") pos?.lotProfits.orEmpty() else emptyMap()
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
+    // 交易清單：累積模式列全部紀錄，庫存模式只列還在手上的買入 (像券商庫存明細)
+    val transactionRows: StateFlow<List<TransactionRow>> = combine(
+        relatedTransactions,
+        positionState,
+        isCumulativeFlow
+    ) { transactions, pos, isCum ->
+        TransactionRowsBuilder.build(
+            transactions = transactions,
+            openLots = pos?.openLots.orEmpty(),
+            inventoryMode = !isCum && symbol != "CASH"
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     // 為了相容現有的 UI Component，將 StockPosition 映射回 StockSummary
     val baseSummary: StateFlow<StockSummary> = positionState.map { pos ->
         pos?.let {

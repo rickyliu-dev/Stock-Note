@@ -61,7 +61,6 @@ fun HoldingsDetailScreen(
     // 去除代號後綴，用於畫面顯示用
     val displaySymbol = symbol.substringBefore(".")
     val name by viewModel.stockName.collectAsState()
-    val transactions by viewModel.relatedTransactions.collectAsState()
     val displayItems by viewModel.dashboardDisplayItems.collectAsState()
     val cumulativeProfitData by viewModel.cumulativeProfit.collectAsState()
     val isCumulative by viewModel.isCumulativeFlow.collectAsState()
@@ -69,6 +68,8 @@ fun HoldingsDetailScreen(
     val currentAccountId by viewModel.currentAccountId.collectAsState()
     val compactTransactionCard by viewModel.compactTransactionCard.collectAsState()
     val lotProfits by viewModel.lotProfits.collectAsState()
+    val transactionRows by viewModel.transactionRows.collectAsState()
+    val inventoryMode = !isCumulative && symbol != "CASH"
 
     var showMoveDialog by remember { mutableStateOf(false) }
     var targetAccountForMove by remember { mutableStateOf<com.example.stock.core.domain.model.Account?>(null) }
@@ -163,7 +164,23 @@ fun HoldingsDetailScreen(
 
             // 資料庫已依 日期 DESC, id DESC 排序，這裡不再重複排序
 
-            items(transactions, key = { it.id }) { trans ->
+            if (inventoryMode) {
+                item {
+                    Text(
+                        text = if (transactionRows.isEmpty()) {
+                            "目前沒有庫存，切到累積損益可以看全部紀錄"
+                        } else {
+                            "庫存損益只列還沒賣掉的買入，切到累積損益可以看全部紀錄"
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.Gray,
+                        modifier = Modifier.padding(bottom = 4.dp)
+                    )
+                }
+            }
+
+            items(transactionRows, key = { it.transaction.id }) { row ->
+                val trans = row.transaction
                 val isSelected = viewModel.selectedIds.contains(trans.id)
 
                 Row(
@@ -185,6 +202,7 @@ fun HoldingsDetailScreen(
                         transaction = trans,
                         compact = compactTransactionCard,
                         lotProfit = lotProfits[trans.id],
+                        holding = row.holding,
                         modifier = Modifier.weight(1f),
                         onClick = {
                             if (viewModel.isSelectionMode) {

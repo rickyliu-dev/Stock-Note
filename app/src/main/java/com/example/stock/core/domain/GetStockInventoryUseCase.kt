@@ -127,7 +127,8 @@ class GetStockInventoryUseCase @Inject constructor(
                 realizedProfit = data.realizedProfit, // 這裡僅代表賣出產生的已實現損益
                 dailyProfit = daily,
                 totalProfit = unrealized + data.realizedProfit + data.dividendAmount, // 這是全含的總計 (供參考)
-                lotProfits = lotProfits
+                lotProfits = lotProfits,
+                openLots = baseData.openLots[symbol].orEmpty()
             )
         }
 

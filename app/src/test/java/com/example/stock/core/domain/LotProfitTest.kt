@@ -177,9 +177,22 @@ class LotProfitTest {
     }
 
     @Test
-    fun `沒有報價時不算每筆預估損益`() {
+    fun `沒有報價時不算每筆預估損益，但仍有剩餘批次`() {
         val p = useCase(trades, emptyMap(), settings, CostBasisMethod.FIFO).positions.getValue("2880")
         assertTrue(p.lotProfits.isEmpty())
+        assertEquals(listOf(b2.id, b3.id), p.openLots.map { it.buyId })
+        assertClose(800.0, p.openLots[0].shares)
+    }
+
+    @Test
+    fun `剩餘批次依沖銷方式不同`() {
+        val fifo = run(CostBasisMethod.FIFO).openLots.map { it.buyId to it.shares }
+        val lifo = run(CostBasisMethod.LIFO).openLots.map { it.buyId to it.shares }
+        val avg = run(CostBasisMethod.AVERAGE_COST).openLots.map { it.buyId to it.shares }
+
+        assertEquals(listOf(b2.id to 800.0, b3.id to 500.0), fifo)
+        assertEquals(listOf(b1.id to 1000.0, b2.id to 300.0), lifo)
+        assertEquals(listOf(b1.id, b2.id, b3.id), avg.map { it.first })
     }
 
     @Test
