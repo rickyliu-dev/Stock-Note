@@ -109,7 +109,7 @@ class LotProfitTest {
         assertClose(520.0, p.lotProfits.getValue(b1.id).remainingShares)   // 1000 × 1300/2500
         assertClose(520.0, p.lotProfits.getValue(b2.id).remainingShares)
         assertClose(260.0, p.lotProfits.getValue(b3.id).remainingShares)
-        assertClose(520 * 30.0, p.lotProfits.getValue(b1.id).remainingCost)
+        assertClose(520 * 38.0, p.lotProfits.getValue(b1.id).remainingCost)   // 平均成本 38
         // 每筆剩餘成本加起來等於庫存成本
         assertClose(p.totalCost, p.lotProfits.values.sumOf { it.remainingCost })
     }
@@ -226,5 +226,69 @@ class LotProfitTest {
         assertClose(100000.0 - 10000.0, p.lotProfits.getValue(first.id).remainingCost)
         assertClose(50000.0 - 10000.0, p.lotProfits.getValue(second.id).remainingCost)
         assertClose(p.totalCost, p.lotProfits.values.sumOf { it.remainingCost })
+    }
+
+    // ---------- 減資退款超過某筆的每股成本 ----------
+    // 1000 股 @5 與 1000 股 @50，減資每股退 10 元 (共 20,000)：@5 那筆最多只能沖減 5,000
+
+    private fun reductionTrades(): List<com.example.stock.core.domain.model.TransactionItem> {
+        val cheap = buy(1000, 5.0, day = 1)
+        val expensive = buy(1000, 50.0, day = 2)
+        val reduction = tx(TransactionType.CAPITAL_REDUCTION, day = 3, shares = -1000, total = 20000.0)
+        return listOf(cheap, expensive, reduction)
+    }
+
+    @Test
+    fun `減資退款超過某筆成本時，每筆成本加總仍等於持股成本`() {
+        for (method in CostBasisMethod.entries) {
+            nextId = 1L
+            val p = useCase(reductionTrades(), quote(60.0), settings, method).positions.getValue("2880")
+            assertClose(p.totalCost, p.lotProfits.values.sumOf { it.remainingCost })
+        }
+    }
+
+    @Test
+    fun `先進先出減資超出那筆成本的部分算已實現`() {
+        nextId = 1L
+        val p = useCase(reductionTrades(), quote(60.0), settings, CostBasisMethod.FIFO).positions.getValue("2880")
+
+        assertClose(5000.0, p.realizedProfit)                // @5 那筆退 10,000，成本只有 5,000
+        assertClose(40000.0, p.totalCost)                    // 只剩 @50 那筆扣 10,000
+        assertClose(0.0, p.lotProfits.getValue(1L).remainingCost)
+    }
+
+    @Test
+    fun `減資後全部賣出，三種沖銷方式總損益一樣且不留成本`() {
+        val results = CostBasisMethod.entries.map { method ->
+            nextId = 1L
+            val trades = reductionTrades() + sell(1000, 60.0, day = 4)
+            useCase(trades, quote(60.0), settings, method).positions.getValue("2880")
+        }
+        for (p in results) {
+            assertClose(0.0, p.shares)
+            assertClose(0.0, p.totalCost)
+            assertClose(60000.0 - 1.0 + 20000.0 - 55000.0, p.realizedProfit)
+        }
+    }
+
+    // ---------- 平均成本法的每筆成本 ----------
+
+    @Test
+    fun `平均成本法每筆的每股成本都等於平均成本`() {
+        val p = run(CostBasisMethod.AVERAGE_COST)
+        for (lot in p.lotProfits.values) {
+            assertClose(p.avgCost, lot.remainingCost / lot.remainingShares)
+        }
+        // 現價 44、平均成本 38：@30 那筆剩 520 股，預估損益 = 520 × 44 − 賣出費稅 − 520 × 38
+        val lot = p.lotProfits.getValue(b1.id)
+        assertTrue(lot.profit < 520 * (44.0 - 38.0))
+        assertTrue(lot.profit > 0.0)
+    }
+
+    @Test
+    fun `先進先出每筆仍用自己的買價`() {
+        val p = run(CostBasisMethod.FIFO)
+        assertClose(40.0, p.lotProfits.getValue(b2.id).remainingCost / 800.0)
+        assertClose(50.0, p.lotProfits.getValue(b3.id).remainingCost / 500.0)
     }
 }

@@ -275,7 +275,9 @@ private fun LotProfitRow(lotProfit: LotProfit, originalShares: Int, showRemainin
     }
     val prefix = if (profit > 0.5) "+" else ""
     // 部分賣出或配股、分割後股數跟當初買入不同，標出目前還剩幾股
-    val label = if (showRemaining && abs(lotProfit.remainingShares - originalShares) > 0.0001) {
+    // 平均成本法按比例扣會有小數股，畫面一律四捨五入成整數 (計算仍用原本的股數)
+    val shownShares = lotProfit.remainingShares.roundToLong()
+    val label = if (showRemaining && shownShares != originalShares.toLong()) {
         "預估損益 (不含息，目前 ${formatShares(lotProfit.remainingShares)} 股)"
     } else {
         "預估損益 (不含息)"
@@ -302,8 +304,8 @@ private fun LotProfitRow(lotProfit: LotProfit, originalShares: Int, showRemainin
     }
 }
 
-private fun formatShares(shares: Double): String =
-    if (abs(shares - shares.roundToLong()) < 0.0001) shares.toCurrencyString(0) else shares.toCurrencyString(2)
+/** 股數顯示一律四捨五入成整數 (平均成本法按比例扣會有小數股，計算仍用原本的股數) */
+private fun formatShares(shares: Double): String = shares.roundToLong().toDouble().toCurrencyString(0)
 
 @Composable
 fun DetailColumn(

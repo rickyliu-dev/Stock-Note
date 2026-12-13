@@ -328,23 +328,9 @@ class GetStockInventoryUseCase @Inject constructor(
                     val oldShares = state.shares
                     state.shares += trade.shares // trade.shares 為負數，代表減少股數
                     val cashReturned = trade.total // 退還的現金總額
-                    
-                    // 核心修正：若退還現金 > 目前成本池，超出的部分應視為「已實現損益」
-                    val excess = cashReturned - state.totalCostPool
-                    if (excess > 0) {
-                        state.realizedProfit += excess
-                        realizedEvents += RealizedEvent(
-                            trade.date, trade.type, trade.symbol, state.name,
-                            0.0, cashReturned, state.totalCostPool, excess
-                        )
-                        state.totalCostPool = 0.0
-                    } else {
-                        state.totalCostPool -= cashReturned
-                    }
 
-                    totalCashFlow += cashReturned
-                    investmentFlows += InvestmentFlow(trade.date, trade.symbol, cashReturned)
-
+                    // 每筆買入按股數沖減成本；某筆每股退款超過它的每股成本時，那筆成本只扣到 0
+                    val lotCostBefore = state.lots.sumOf { it.cost }
                     if (oldShares > 0) {
                         val ratio = state.shares / oldShares
                         val cashPerOldShare = cashReturned / oldShares
@@ -358,6 +344,37 @@ class GetStockInventoryUseCase @Inject constructor(
                             )
                         }
                     }
+                    val lotCostAfter = state.lots.sumOf { it.cost }
+
+                    // 退還現金超過成本的部分視為「已實現損益」
+                    // 平均成本法看整檔的成本池；先進先出／後進先出看每一筆，某筆被扣到 0 的超出部分也算已實現
+                    val costReduced = if (method == CostBasisMethod.AVERAGE_COST) {
+                        minOf(cashReturned, state.totalCostPool)
+                    } else {
+                        lotCostBefore - lotCostAfter
+                    }
+                    val excess = cashReturned - costReduced
+                    if (excess > 0.000001) {
+                        state.realizedProfit += excess
+                        totalRealizedProfit += excess
+                        realizedEvents += RealizedEvent(
+                            trade.date, trade.type, trade.symbol, state.name,
+                            0.0, cashReturned, costReduced, excess
+                        )
+                    }
+                    state.totalCostPool = maxOf(0.0, state.totalCostPool - costReduced)
+
+                    // 平均成本法的成本池可能比每筆加總少 (有某筆被扣到 0)，差額按各筆剩餘成本比例攤掉，讓每筆加總等於成本池
+                    if (method == CostBasisMethod.AVERAGE_COST && lotCostAfter > state.totalCostPool + 0.000001) {
+                        val keep = if (lotCostAfter > 0) state.totalCostPool / lotCostAfter else 0.0
+                        for (i in state.lots.indices) {
+                            val lot = state.lots[i]
+                            state.lots[i] = lot.copy(unitCost = lot.unitCost * keep)
+                        }
+                    }
+
+                    totalCashFlow += cashReturned
+                    investmentFlows += InvestmentFlow(trade.date, trade.symbol, cashReturned)
                 }
             }
         }
@@ -373,7 +390,16 @@ class GetStockInventoryUseCase @Inject constructor(
             realizedEvents = realizedEvents,
             investmentFlows = investmentFlows,
             openLots = symbolDataMap
-                .mapValues { (_, s) -> s.lots.filter { it.shares > 1e-9 } }
+                .mapValues { (_, s) ->
+                    val lots = s.lots.filter { it.shares > 1e-9 }
+                    // 平均成本法：每筆的每股成本都用平均成本，跟上方的平均成本一致
+                    if (method == CostBasisMethod.AVERAGE_COST && s.shares > 0) {
+                        val avgCost = s.totalCostPool / s.shares
+                        lots.map { it.copy(unitCost = avgCost) }
+                    } else {
+                        lots
+                    }
+                }
                 .filterValues { it.isNotEmpty() }
         )
     }
