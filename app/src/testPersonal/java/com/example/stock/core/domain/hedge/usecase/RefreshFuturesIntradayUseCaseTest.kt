@@ -63,8 +63,9 @@ class RefreshFuturesIntradayUseCaseTest {
         // SRF 用 NYF 代替；21:30 是夜盤，夜盤成交價 91.10 比較新，但和券商一樣用日盤結算價 91.60（雜項 28）
         assertEquals(9_160L, quotes.getValue("SRF" to "202612").priceTimes100)
         assertTrue(quotes.getValue("SRF" to "202612").isSettlement)
-        // 大台：有部位的 202701 ＋ 近月 202612
-        assertEquals(3_872_300L, quotes.getValue("TX" to "202612").priceTimes100)
+        // 大台：有部位的 202701 ＋ 近月 202612；一樣用日盤結算價 38,911，不用夜盤成交價 38,723
+        assertEquals(3_891_100L, quotes.getValue("TX" to "202612").priceTimes100)
+        assertTrue(quotes.getValue("TX" to "202612").isSettlement)
         assertTrue(("TX" to "202701") in quotes)
         assertTrue(result.updated.containsAll(listOf("SRF 202612", "TX 202612", "TX 202701")))
         // 小台、微台 MIS 沒資料：列為抓不到，不寫入
