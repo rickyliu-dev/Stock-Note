@@ -71,4 +71,22 @@ class DashboardMetricsBuilderTest {
         assertEquals("持有天數", metric.title)
         assertEquals("365 天", metric.value)
     }
+
+    @Test
+    fun `含息時已實現損益包含現金股息`() {
+        // 範例：已實現 850 + 股息 1,500
+        val withDiv = build(includeDividends = true).first { it.id == DashboardIds.REALIZED.key }
+        val noDiv = build(includeDividends = false).first { it.id == DashboardIds.REALIZED.key }
+
+        assertEquals("+2,350", withDiv.value)
+        assertEquals("+850", noDiv.value)
+    }
+
+    @Test
+    fun `累積模式含息時總損益等於未實現加已實現`() {
+        val metrics = build(includeDividends = true, isCumulative = true)
+        val total = metrics.first { it.id == DashboardIds.UNREALIZED.key }
+        // 未實現 7,473 + 已實現 850 + 股息 1,500，股息只算一次
+        assertEquals("+9,823", total.value)
+    }
 }

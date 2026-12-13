@@ -89,7 +89,12 @@ object DashboardMetricsBuilder {
                 val v = if (includeDiv) base + p.dividendAmount else base
                 v to true
             }
-            DashboardIds.REALIZED -> p.realizedProfit to true
+            DashboardIds.REALIZED -> {
+                // 現金股息也是已實現的收入：開「含息」時算進已實現損益，
+                // 與首頁已清倉股票的算法一致，也讓 總損益 = 未實現 + 已實現
+                val v = if (includeDiv) p.realizedProfit + p.dividendAmount else p.realizedProfit
+                v to true
+            }
             else -> 0.0 to false
         }
         val formatted = if (value > 0.01 && needsPlusSign) "+${value.toCurrencyString(0)}" else value.toCurrencyString(0)
