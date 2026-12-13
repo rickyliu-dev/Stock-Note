@@ -7,6 +7,8 @@ import com.example.stock.core.data.swing.SwingAllocationBucketDao
 import com.example.stock.core.data.swing.SwingAllocationBucketEntity
 import com.example.stock.core.data.swing.SwingConfigDao
 import com.example.stock.core.data.swing.SwingConfigEntity
+import com.example.stock.core.data.swing.SwingDebtRepaymentDao
+import com.example.stock.core.data.swing.SwingDebtRepaymentEntity
 import com.example.stock.core.data.swing.SwingSettlementAllocationEntity
 import com.example.stock.core.data.swing.SwingSettlementDao
 import com.example.stock.core.data.swing.SwingSettlementEntity
@@ -38,9 +40,10 @@ import com.example.stock.core.data.swing.SwingWithdrawalMarkEntity
         SwingSettlementEntity::class,
         SwingSettlementAllocationEntity::class,
         SwingWithdrawalMarkEntity::class,
-        FuturesCashTransferEntity::class
+        FuturesCashTransferEntity::class,
+        SwingDebtRepaymentEntity::class
     ],
-    version = 14,
+    version = 15,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -58,7 +61,9 @@ import com.example.stock.core.data.swing.SwingWithdrawalMarkEntity
         // 12 → 13（卡 55）：rebalance_record 加實際市值與空單價位
         AutoMigration(from = 12, to = 13),
         // 13 → 14（卡 56）：新增 futures_cash_transfer（期貨出入金紀錄）
-        AutoMigration(from = 13, to = 14)
+        AutoMigration(from = 13, to = 14),
+        // 14 → 15（雜項 28）：新增 swing_debt_repayment（季結算以外償還欠帳）
+        AutoMigration(from = 14, to = 15)
     ]
 )
 abstract class HedgeDatabase : RoomDatabase() {
@@ -78,6 +83,7 @@ abstract class HedgeDatabase : RoomDatabase() {
     abstract fun swingSettlementDao(): SwingSettlementDao
     abstract fun swingWithdrawalMarkDao(): SwingWithdrawalMarkDao
     abstract fun futuresCashTransferDao(): FuturesCashTransferDao
+    abstract fun swingDebtRepaymentDao(): SwingDebtRepaymentDao
 
     companion object {
         const val DATABASE_NAME = "hedge_database"

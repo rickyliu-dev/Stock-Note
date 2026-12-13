@@ -9,6 +9,7 @@ import kotlinx.datetime.LocalDate
  * 結算頁的狀態（卡 41）。
  * @param isFirst 第一季（B、E 可以手動輸入；其他季由上一季帶入，不能改）
  * @param endValuesDate 季末現金與市值取自哪一天的快照（新結算才有）；null 且 endValuesMissing 時要手動填
+ * @param debtRepaid 本季在結算以外償還的欠帳，已經從 E 扣掉（新結算才有，雜項 28）
  * @param result、allocation 依目前欄位即時計算；欄位不是數字時為 null，原因在 formError
  */
 data class SwingSettlementUiState(
@@ -22,6 +23,7 @@ data class SwingSettlementUiState(
     val cashCapBp: Long = 0L,
     val endValuesDate: LocalDate? = null,
     val endValuesMissing: Boolean = false,
+    val debtRepaid: Long = 0L,
     val result: SwingSettlementResult? = null,
     val allocation: SwingAllocation? = null,
     val formError: String? = null,

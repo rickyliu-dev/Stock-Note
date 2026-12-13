@@ -1,5 +1,6 @@
 package com.example.stock.core.domain.swing.usecase
 
+import com.example.stock.core.domain.swing.calc.SwingDebtRepaymentCalculator
 import com.example.stock.core.domain.swing.calc.SwingNewCapitalCalculator
 import com.example.stock.core.domain.swing.calc.SwingQuarterCalendar
 import com.example.stock.core.domain.swing.calc.SwingSettlementCalculator
@@ -17,7 +18,7 @@ import kotlinx.datetime.minus
 
 /**
  * 結算某一季前，App 自動帶入的預設值（卡 41）：
- * B、E 接上一季；C 算當季出入金（排除分紅提領）；F、G 讀季末（或之前最近）的資產快照；
+ * B、E 接上一季（E 再扣掉本季償還的欠帳，雜項 28）；C 算當季出入金（排除分紅提領與償還欠帳）；F、G 讀季末（或之前最近）的資產快照；
  * 0050 季初價＝上季最後收盤、季末價＝本季最後收盤；M 預設等於可提領 K。
  */
 class PrepareSwingSettlementUseCase @Inject constructor(
@@ -35,7 +36,10 @@ class PrepareSwingSettlementUseCase @Inject constructor(
 
         val last = settlements.lastOrNull()
         val carry = last?.let { SwingSettlementCalculator.carryOver(SwingSettlementCalculator.calculate(it.input)) }
-        val marks = repository.observeWithdrawalMarks().first().map { it.transactionId }.toSet()
+        val repayments = repository.observeDebtRepayments().first()
+        val debtRepaid = if (last == null) 0L else SwingDebtRepaymentCalculator.repaidIn(repayments, quarter)
+        val marks = repository.observeWithdrawalMarks().first().map { it.transactionId }.toSet() +
+            SwingDebtRepaymentCalculator.transactionIds(repayments)
         val flows = accountSource.observeCashFlows(accountId).first()
         val endDate = SwingQuarterCalendar.endDate(quarter)
         val endValues = accountSource.valuesOnOrBefore(accountId, endDate)
@@ -43,7 +47,7 @@ class PrepareSwingSettlementUseCase @Inject constructor(
         val withoutWithdrawal = SwingSettlementInput(
             startBase = carry?.startBase ?: 0L,
             newCapital = SwingNewCapitalCalculator.newCapital(flows, marks, quarter),
-            carriedDebt = carry?.carriedDebt ?: 0L,
+            carriedDebt = (carry?.carriedDebt ?: 0L) - debtRepaid,
             endCash = endValues?.cash ?: 0L,
             endHoldings = endValues?.holdings ?: 0L,
             withdrawn = 0L,
@@ -60,7 +64,8 @@ class PrepareSwingSettlementUseCase @Inject constructor(
             ),
             benchmarkEndPriceTimes100 = accountSource.benchmarkCloseOnOrBefore(endDate),
             isFirst = last == null,
-            endValuesDate = endValues?.date
+            endValuesDate = endValues?.date,
+            debtRepaid = debtRepaid
         )
     }
 }

@@ -31,6 +31,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.stock.core.domain.swing.model.SwingDebtRepayment
+import com.example.stock.core.domain.swing.model.SwingDebtStatus
 import com.example.stock.core.domain.swing.model.SwingOverview
 import com.example.stock.core.domain.swing.model.SwingQuarter
 import com.example.stock.core.domain.swing.model.SwingQuarterPreview
@@ -56,6 +58,8 @@ fun SwingOverviewScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var deleting by remember { mutableStateOf<SwingQuarter?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    var repaying by remember { mutableStateOf(false) }
+    var deletingRepayment by remember { mutableStateOf<SwingDebtRepayment?>(null) }
 
     SwingScaffold(
         title = "波段季結算",
@@ -94,6 +98,11 @@ fun SwingOverviewScreen(
                 item { DueSection(overview.dueQuarters, onNavigate) }
             }
             overview.currentPreview?.let { preview -> item { PreviewSection(preview) } }
+            overview.debtStatus?.takeIf { it.remainingDebt != 0L || it.pendingRepayments.isNotEmpty() }?.let { status ->
+                item {
+                    DebtSection(status, onRepay = { repaying = true }, onDelete = { deletingRepayment = it })
+                }
+            }
             items(overview.history.asReversed(), key = { it.settlement.quarter.toString() }) { row ->
                 HistoryItem(
                     row = row,
@@ -114,6 +123,50 @@ fun SwingOverviewScreen(
             },
             onDismiss = { deleting = null }
         )
+    }
+
+    val debtStatus = uiState.overview?.debtStatus
+    if (repaying && debtStatus != null) {
+        SwingDebtRepaymentDialog(
+            status = debtStatus,
+            initialDate = viewModel.today(),
+            onRecordNew = { date, amount, onResult -> viewModel.recordRepayment(date, amount, "", onResult) },
+            onLinkExisting = { id, onResult -> viewModel.linkRepayment(id, "", onResult) },
+            onDismiss = { repaying = false }
+        )
+    }
+
+    deletingRepayment?.let { repayment ->
+        SwingConfirmDialog(
+            title = "刪除這筆償還？",
+            message = if (repayment.createdCoreWithdrawal) "會一併刪除核心裡那筆出金。" else "核心裡那筆出金會留著，之後算回當季新投入資金。",
+            onConfirm = {
+                deletingRepayment = null
+                viewModel.deleteRepayment(repayment.id) { error = it }
+            },
+            onDismiss = { deletingRepayment = null }
+        )
+    }
+}
+
+@Composable
+private fun DebtSection(status: SwingDebtStatus, onRepay: () -> Unit, onDelete: (SwingDebtRepayment) -> Unit) {
+    SwingSectionCard(title = "償還欠帳") {
+        SwingLabelValue("${status.lastQuarter} 剩餘欠帳 N", SwingFormat.money(status.remainingDebt))
+        status.pendingRepayments.forEach { repayment ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SwingLabelValue("${repayment.date} 償還", "−${SwingFormat.money(repayment.amount)}", modifier = Modifier.weight(1f))
+                TextButton(onClick = { onDelete(repayment) }) { Text("刪除", color = MaterialTheme.colorScheme.error) }
+            }
+        }
+        SwingLabelValue("目前欠帳", SwingFormat.money(status.outstandingDebt), emphasized = true)
+        if (status.outstandingDebt < 0L) SwingHint("多還了 ${SwingFormat.money(-status.outstandingDebt)}，之後的分紅會先扣回來。")
+        status.settledRepayments.take(3).forEach { repayment ->
+            SwingHint("${repayment.date} 償還 ${SwingFormat.money(repayment.amount)}（已算進結算）")
+        }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            OutlinedButton(onClick = onRepay) { Text("記一筆償還") }
+        }
     }
 }
 

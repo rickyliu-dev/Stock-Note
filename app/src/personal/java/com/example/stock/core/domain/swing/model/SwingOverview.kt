@@ -10,7 +10,9 @@ data class SwingOverview(
     /** 已結束還沒結算的季，由舊到新 */
     val dueQuarters: List<SwingQuarter>,
     /** 進行中這一季的即時試算；還沒有結算紀錄、有到期未結算的季或沒選帳戶時為 null */
-    val currentPreview: SwingQuarterPreview?
+    val currentPreview: SwingQuarterPreview?,
+    /** 償還欠帳（雜項 28）；還沒有結算紀錄或沒選帳戶時為 null */
+    val debtStatus: SwingDebtStatus? = null
 ) {
     /** 還沒有任何結算紀錄：要先補登第一季 */
     val needsFirstSettlement: Boolean get() = history.isEmpty()

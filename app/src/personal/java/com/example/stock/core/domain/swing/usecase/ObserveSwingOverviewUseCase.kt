@@ -1,6 +1,7 @@
 package com.example.stock.core.domain.swing.usecase
 
 import com.example.stock.core.domain.swing.calc.SwingBenchmarkCalculator
+import com.example.stock.core.domain.swing.calc.SwingDebtRepaymentCalculator
 import com.example.stock.core.domain.swing.calc.SwingNewCapitalCalculator
 import com.example.stock.core.domain.swing.calc.SwingQuarterCalendar
 import com.example.stock.core.domain.swing.calc.SwingSettlementCalculator
@@ -8,6 +9,9 @@ import com.example.stock.core.domain.swing.calc.SwingWithdrawalChecker
 import com.example.stock.core.domain.swing.model.SwingAccount
 import com.example.stock.core.domain.swing.model.SwingAccountValues
 import com.example.stock.core.domain.swing.model.SwingCashFlow
+import com.example.stock.core.domain.swing.model.SwingCashFlowType
+import com.example.stock.core.domain.swing.model.SwingDebtRepayment
+import com.example.stock.core.domain.swing.model.SwingDebtStatus
 import com.example.stock.core.domain.swing.model.SwingOverview
 import com.example.stock.core.domain.swing.model.SwingQuarterPreview
 import com.example.stock.core.domain.swing.model.SwingSettings
@@ -37,9 +41,10 @@ class ObserveSwingOverviewUseCase @Inject constructor(
         repository.observeSettings(),
         repository.observeSettlements(),
         repository.observeWithdrawalMarks(),
+        repository.observeDebtRepayments(),
         accountSource.observeAccounts()
-    ) { settings, settlements, marks, accounts ->
-        Base(settings, settlements, marks, accounts.firstOrNull { it.id == settings.swingAccountId })
+    ) { settings, settlements, marks, repayments, accounts ->
+        Base(settings, settlements, marks, repayments, accounts.firstOrNull { it.id == settings.swingAccountId })
     }.flatMapLatest { base ->
         val account = base.account
         if (account == null) {
@@ -71,13 +76,14 @@ class ObserveSwingOverviewUseCase @Inject constructor(
         }
         val today = clock.today()
         val dueQuarters = if (base.account == null) emptyList() else SwingQuarterCalendar.dueQuarters(last?.quarter, today)
+        val excludedIds = base.marks.map { it.transactionId }.toSet() + SwingDebtRepaymentCalculator.transactionIds(base.repayments)
         val preview = if (base.account != null && last != null && dueQuarters.isEmpty() && currentValues != null) {
             val quarter = SwingQuarterCalendar.quarterOf(today)
             val carry = SwingSettlementCalculator.carryOver(SwingSettlementCalculator.calculate(last.input))
             val input = SwingSettlementInput(
                 startBase = carry.startBase,
-                newCapital = SwingNewCapitalCalculator.newCapital(flows, base.marks.map { it.transactionId }.toSet(), quarter),
-                carriedDebt = carry.carriedDebt,
+                newCapital = SwingNewCapitalCalculator.newCapital(flows, excludedIds, quarter),
+                carriedDebt = SwingDebtRepaymentCalculator.carriedDebt(carry.carriedDebt, base.repayments, quarter),
                 endCash = currentValues.cash,
                 endHoldings = currentValues.holdings,
                 withdrawn = 0L,
@@ -93,7 +99,27 @@ class ObserveSwingOverviewUseCase @Inject constructor(
             account = base.account,
             history = history,
             dueQuarters = dueQuarters,
-            currentPreview = preview
+            currentPreview = preview,
+            debtStatus = if (base.account != null && last != null) debtStatus(last, base.repayments, flows, excludedIds) else null
+        )
+    }
+
+    private fun debtStatus(
+        last: SwingSettlement,
+        repayments: List<SwingDebtRepayment>,
+        flows: List<SwingCashFlow>,
+        excludedIds: Set<Long>
+    ): SwingDebtStatus {
+        val lastEnd = SwingQuarterCalendar.endDate(last.quarter)
+        val (pending, settled) = repayments.partition { it.date > lastEnd }
+        return SwingDebtStatus(
+            lastQuarter = last.quarter,
+            remainingDebt = SwingSettlementCalculator.calculate(last.input).remainingDebt,
+            pendingRepayments = pending,
+            settledRepayments = settled.asReversed(),
+            linkableWithdrawals = flows
+                .filter { it.type == SwingCashFlowType.WITHDRAW && it.date > lastEnd && it.transactionId !in excludedIds }
+                .sortedByDescending { it.date }
         )
     }
 
@@ -101,6 +127,7 @@ class ObserveSwingOverviewUseCase @Inject constructor(
         val settings: SwingSettings,
         val settlements: List<SwingSettlement>,
         val marks: List<SwingWithdrawalMark>,
+        val repayments: List<SwingDebtRepayment>,
         val account: SwingAccount?
     )
 }

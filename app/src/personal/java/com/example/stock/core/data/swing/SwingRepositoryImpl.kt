@@ -2,6 +2,7 @@ package com.example.stock.core.data.swing
 
 import com.example.stock.core.domain.swing.model.SwingAllocationBucket
 import com.example.stock.core.domain.swing.model.SwingAllocationLine
+import com.example.stock.core.domain.swing.model.SwingDebtRepayment
 import com.example.stock.core.domain.swing.model.SwingQuarter
 import com.example.stock.core.domain.swing.model.SwingSettings
 import com.example.stock.core.domain.swing.model.SwingSettlement
@@ -21,7 +22,8 @@ class SwingRepositoryImpl @Inject constructor(
     private val configDao: SwingConfigDao,
     private val bucketDao: SwingAllocationBucketDao,
     private val settlementDao: SwingSettlementDao,
-    private val markDao: SwingWithdrawalMarkDao
+    private val markDao: SwingWithdrawalMarkDao,
+    private val debtRepaymentDao: SwingDebtRepaymentDao
 ) : SwingRepository {
 
     override fun observeSettings(): Flow<SwingSettings> = configDao.observe().map { entity ->
@@ -81,6 +83,35 @@ class SwingRepositoryImpl @Inject constructor(
 
     override suspend fun deleteWithdrawalMarks(quarter: SwingQuarter) {
         markDao.deleteByQuarter(quarter.year, quarter.quarter)
+    }
+
+    override fun observeDebtRepayments(): Flow<List<SwingDebtRepayment>> =
+        debtRepaymentDao.observeAll().map { list ->
+            list.map {
+                SwingDebtRepayment(
+                    id = it.id,
+                    date = LocalDate.parse(it.date),
+                    amount = it.amount,
+                    transactionId = it.transactionId,
+                    createdCoreWithdrawal = it.createdCoreWithdrawal,
+                    note = it.note
+                )
+            }
+        }
+
+    override suspend fun addDebtRepayment(repayment: SwingDebtRepayment): Long =
+        debtRepaymentDao.insert(
+            SwingDebtRepaymentEntity(
+                date = repayment.date.toString(),
+                amount = repayment.amount,
+                transactionId = repayment.transactionId,
+                createdCoreWithdrawal = repayment.createdCoreWithdrawal,
+                note = repayment.note.trim()
+            )
+        )
+
+    override suspend fun deleteDebtRepayment(id: Long) {
+        debtRepaymentDao.delete(id)
     }
 
     private fun SwingAllocationBucket.toEntity() =

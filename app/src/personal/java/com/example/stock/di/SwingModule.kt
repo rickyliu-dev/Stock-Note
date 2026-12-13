@@ -5,6 +5,7 @@ import com.example.stock.core.data.swing.CoreSwingAccountSource
 import com.example.stock.core.data.swing.SwingAccountDeletionHook
 import com.example.stock.core.data.swing.SwingAllocationBucketDao
 import com.example.stock.core.data.swing.SwingConfigDao
+import com.example.stock.core.data.swing.SwingDebtRepaymentDao
 import com.example.stock.core.data.swing.SwingRepositoryImpl
 import com.example.stock.core.data.swing.SwingSettlementDao
 import com.example.stock.core.data.swing.SwingWithdrawalMarkDao
@@ -68,5 +69,9 @@ abstract class SwingModule {
         @Provides
         fun provideSwingWithdrawalMarkDao(database: HedgeDatabase): SwingWithdrawalMarkDao =
             database.swingWithdrawalMarkDao()
+
+        @Provides
+        fun provideSwingDebtRepaymentDao(database: HedgeDatabase): SwingDebtRepaymentDao =
+            database.swingDebtRepaymentDao()
     }
 }

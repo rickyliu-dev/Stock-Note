@@ -1,6 +1,7 @@
 package com.example.stock.core.domain.swing.fake
 
 import com.example.stock.core.domain.swing.model.SwingAllocationBucket
+import com.example.stock.core.domain.swing.model.SwingDebtRepayment
 import com.example.stock.core.domain.swing.model.SwingQuarter
 import com.example.stock.core.domain.swing.model.SwingSettings
 import com.example.stock.core.domain.swing.model.SwingSettlement
@@ -14,6 +15,9 @@ class FakeSwingRepository : SwingRepository {
     val buckets = MutableStateFlow(SwingAllocationBucket.DEFAULTS)
     val settlements = MutableStateFlow<List<SwingSettlement>>(emptyList())
     val marks = MutableStateFlow<List<SwingWithdrawalMark>>(emptyList())
+    val repayments = MutableStateFlow<List<SwingDebtRepayment>>(emptyList())
+    var failAddRepayment = false
+    private var nextRepaymentId = 1L
 
     override fun observeSettings(): Flow<SwingSettings> = settings
 
@@ -48,5 +52,18 @@ class FakeSwingRepository : SwingRepository {
 
     override suspend fun deleteWithdrawalMarks(quarter: SwingQuarter) {
         marks.value = marks.value.filter { it.quarter != quarter }
+    }
+
+    override fun observeDebtRepayments(): Flow<List<SwingDebtRepayment>> = repayments
+
+    override suspend fun addDebtRepayment(repayment: SwingDebtRepayment): Long {
+        if (failAddRepayment) throw IllegalStateException("寫入失敗")
+        val id = nextRepaymentId++
+        repayments.value = (repayments.value + repayment.copy(id = id)).sortedBy { it.date }
+        return id
+    }
+
+    override suspend fun deleteDebtRepayment(id: Long) {
+        repayments.value = repayments.value.filter { it.id != id }
     }
 }

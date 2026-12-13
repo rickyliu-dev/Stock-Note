@@ -13,10 +13,12 @@ object SwingInputValidator {
         if (cashCapBp !in 0L..MAX_BP) throw SwingInputException("現金提領上限必須在 0% ～ 100% 之間")
     }
 
-    /** 結算前檢查：起點、欠帳、市值不能是負數；比例在範圍內；提領在 0 ～ K（季末現金可以是負的，K 會是 0） */
+    /**
+     * 結算前檢查：起點、市值不能是負數；比例在範圍內；提領在 0 ～ K（季末現金可以是負的，K 會是 0）。
+     * 前季欠帳 E 可以是負數：在季結算以外還得比欠帳多（雜項 28），多還的部分從之後的分紅扣回來。
+     */
     fun validateInput(input: SwingSettlementInput) {
         if (input.startBase < 0L) throw SwingInputException("季初實質起點不能是負數")
-        if (input.carriedDebt < 0L) throw SwingInputException("前季累積欠帳不能是負數")
         if (input.endHoldings < 0L) throw SwingInputException("季末庫存價值不能是負數")
         validateRatios(input.profitShareBp, input.cashCapBp)
         SwingSettlementCalculator.validateWithdrawn(

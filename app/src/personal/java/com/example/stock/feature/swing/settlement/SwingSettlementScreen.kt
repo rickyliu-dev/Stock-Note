@@ -95,7 +95,11 @@ private fun SettlementContent(state: SwingSettlementUiState, viewModel: SwingSet
         SwingNumberField(form.newCapital, { v -> viewModel.updateForm { it.copy(newCapital = v) } }, "當季新投入資金 C",
             signed = true, supportingText = "入金 − 出金，不含分紅提領；可為負數")
         SwingNumberField(form.carriedDebt, { v -> viewModel.updateForm { it.copy(carriedDebt = v) } }, "前季累積欠帳分紅 E",
-            enabled = state.isFirst, supportingText = if (state.isFirst) null else "上一季的剩餘欠帳")
+            enabled = state.isFirst, signed = true, supportingText = when {
+                state.isFirst -> null
+                state.debtRepaid != 0L -> "上一季的剩餘欠帳，已扣掉本季償還 ${SwingFormat.money(state.debtRepaid)}；負數代表多還了"
+                else -> "上一季的剩餘欠帳"
+            })
         when {
             state.endValuesMissing -> SwingHint("找不到季末的資產快照，請手動填季末現金與庫存價值。", isError = true)
             state.endValuesDate != null -> SwingHint("季末現金與庫存價值取自 ${state.endValuesDate} 的資產快照")

@@ -1,6 +1,7 @@
 package com.example.stock.core.domain.swing.repository
 
 import com.example.stock.core.domain.swing.model.SwingAllocationBucket
+import com.example.stock.core.domain.swing.model.SwingDebtRepayment
 import com.example.stock.core.domain.swing.model.SwingQuarter
 import com.example.stock.core.domain.swing.model.SwingSettings
 import com.example.stock.core.domain.swing.model.SwingSettlement
@@ -36,4 +37,12 @@ interface SwingRepository {
     suspend fun addWithdrawalMark(mark: SwingWithdrawalMark)
 
     suspend fun deleteWithdrawalMarks(quarter: SwingQuarter)
+
+    /** 償還欠帳（雜項 28），由舊到新 */
+    fun observeDebtRepayments(): Flow<List<SwingDebtRepayment>>
+
+    /** 新增一筆償還，回傳 id（傳入的 id 不用） */
+    suspend fun addDebtRepayment(repayment: SwingDebtRepayment): Long
+
+    suspend fun deleteDebtRepayment(id: Long)
 }
