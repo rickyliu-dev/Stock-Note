@@ -33,4 +33,14 @@ class FuturesTradingSessionTest {
         assertFalse(FuturesTradingSession.isTrading(at(12, 9, 0))) // 週六白天
         assertFalse(FuturesTradingSession.isTrading(at(13, 16, 0))) // 週日
     }
+
+    @Test
+    fun `日盤時段 只有週一到週五 08點45 到收盤前`() {
+        assertTrue(FuturesTradingSession.isDaySession(at(7, 8, 45)))
+        assertTrue(FuturesTradingSession.isDaySession(at(7, 13, 44)))
+        assertFalse(FuturesTradingSession.isDaySession(at(7, 13, 45))) // 收盤後改用結算價
+        assertFalse(FuturesTradingSession.isDaySession(at(7, 21, 30))) // 夜盤
+        assertFalse(FuturesTradingSession.isDaySession(at(8, 3, 0))) // 夜盤過午夜
+        assertFalse(FuturesTradingSession.isDaySession(at(13, 10, 0))) // 週日
+    }
 }

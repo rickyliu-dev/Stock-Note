@@ -17,6 +17,16 @@ object FuturesTradingSession {
     private val NIGHT_OPEN = LocalTime(15, 0)
     private val NIGHT_CLOSE = LocalTime(5, 0)
 
+    /**
+     * 現在是不是日盤交易時間（雜項 28）。日盤以外（收盤後、夜盤、週末）券商用日盤結算價算損益，
+     * App 也照做，不用夜盤的成交價。
+     */
+    fun isDaySession(now: LocalDateTime): Boolean {
+        val day = now.dayOfWeek
+        val weekday = day != DayOfWeek.SATURDAY && day != DayOfWeek.SUNDAY
+        return weekday && now.time >= DAY_OPEN && now.time < DAY_CLOSE
+    }
+
     fun isTrading(now: LocalDateTime): Boolean {
         val time = now.time
         val day = now.dayOfWeek
