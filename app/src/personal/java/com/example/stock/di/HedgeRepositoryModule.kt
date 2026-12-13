@@ -9,6 +9,7 @@ import com.example.stock.core.data.hedge.TaifexFuturesMisFetcher
 import com.example.stock.core.domain.hedge.repository.SpotQuoteRefresher
 import com.example.stock.core.data.hedge.FuturesCashTransferRepositoryImpl
 import com.example.stock.core.data.hedge.FuturesContractSpecRepositoryImpl
+import com.example.stock.core.data.hedge.FuturesDisplayPreferencesImpl
 import com.example.stock.core.data.hedge.FuturesManualPriceRepositoryImpl
 import com.example.stock.core.data.hedge.FuturesPositionRepositoryImpl
 import com.example.stock.core.data.hedge.FuturesQuoteRepositoryImpl
@@ -32,6 +33,7 @@ import com.example.stock.core.domain.QuoteRefreshHook
 import com.example.stock.core.domain.hedge.repository.CoreCashTransferWriter
 import com.example.stock.core.domain.hedge.repository.FuturesCashTransferRepository
 import com.example.stock.core.domain.hedge.repository.FuturesContractSpecRepository
+import com.example.stock.core.domain.hedge.repository.FuturesDisplayPreferences
 import com.example.stock.core.domain.hedge.repository.FuturesManualPriceRepository
 import com.example.stock.core.domain.hedge.repository.FuturesPositionRepository
 import com.example.stock.core.domain.hedge.repository.HedgeClock
@@ -119,4 +121,7 @@ abstract class HedgeRepositoryModule {
     @Binds
     @IntoSet
     abstract fun bindHedgeQuoteRefreshHook(impl: HedgeQuoteRefreshHook): QuoteRefreshHook
+
+    @Binds
+    abstract fun bindFuturesDisplayPreferences(impl: FuturesDisplayPreferencesImpl): FuturesDisplayPreferences
 }

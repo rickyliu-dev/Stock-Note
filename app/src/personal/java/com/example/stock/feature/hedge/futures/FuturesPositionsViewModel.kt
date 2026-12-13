@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.stock.core.domain.hedge.model.FuturesPosition
 import com.example.stock.core.domain.hedge.repository.FuturesContractSpecRepository
+import com.example.stock.core.domain.hedge.repository.FuturesDisplayPreferences
 import com.example.stock.core.domain.hedge.repository.FuturesManualPriceRepository
 import com.example.stock.core.domain.hedge.repository.FuturesPositionRepository
 import com.example.stock.core.domain.hedge.repository.FuturesQuoteRepository
@@ -37,15 +38,17 @@ class FuturesPositionsViewModel @Inject constructor(
     private val closeFuturesPosition: CloseFuturesPositionUseCase,
     private val setFuturesManualPrice: SetFuturesManualPriceUseCase,
     private val clock: HedgeClock,
-    private val pollIntraday: PollFuturesIntradayUseCase
+    private val pollIntraday: PollFuturesIntradayUseCase,
+    private val displayPreferences: FuturesDisplayPreferences
 ) : ViewModel() {
 
     val uiState: StateFlow<FuturesPositionsUiState> = combine(
         observeFuturesPositions(),
         specRepository.observeAll(),
         manualPriceRepository.observeAll(),
-        futuresQuoteRepository.observeAll()
-    ) { valuations, specs, manualPrices, quotes ->
+        futuresQuoteRepository.observeAll(),
+        displayPreferences.groupedFlow
+    ) { valuations, specs, manualPrices, quotes, grouped ->
         FuturesPositionsUiState(
             isLoading = false,
             open = valuations.filter { it.position.isOpen },
@@ -54,13 +57,19 @@ class FuturesPositionsViewModel @Inject constructor(
             specs = specs,
             manualPrices = manualPrices,
             quotes = quotes,
-            today = clock.today()
+            today = clock.today(),
+            grouped = grouped
         )
     }.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(5000),
         FuturesPositionsUiState(today = clock.today())
     )
+
+    /** 彙總／明細切換，記在設定裡（雜項 28） */
+    fun setGrouped(grouped: Boolean) {
+        viewModelScope.launch { displayPreferences.setGrouped(grouped) }
+    }
 
     /** 雜項 24 第二段：期貨部位頁看得到的時候，交易時段每 1 分鐘抓一次期交所即時價（畫面用 repeatOnLifecycle 呼叫） */
     suspend fun pollFuturesIntraday() {

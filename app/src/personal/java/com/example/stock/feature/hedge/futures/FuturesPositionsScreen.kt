@@ -1,10 +1,12 @@
 package com.example.stock.feature.hedge.futures
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -14,16 +16,22 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SecondaryTabRow
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -31,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -49,6 +58,7 @@ import com.example.stock.feature.hedge.common.HedgeConfirmDialog
 import com.example.stock.feature.hedge.common.HedgeFormat
 import com.example.stock.feature.hedge.common.HedgeHint
 import com.example.stock.core.domain.hedge.calc.ExpiredPositionDetector
+import com.example.stock.core.domain.hedge.calc.FuturesPositionGrouping
 import com.example.stock.core.domain.hedge.calc.SettlementDateCalculator
 import com.example.stock.feature.hedge.common.HedgeLabelValue
 import com.example.stock.feature.hedge.common.HedgeScaffold
@@ -59,7 +69,7 @@ import kotlinx.datetime.toLocalDateTime
 
 /**
  * 期貨部位頁（避險功能架構 8.3）：未平倉／已平倉清單、新增、編輯、平倉、刪除，
- * 以及依「契約＋月份」輸入手動現價。
+ * 以及依「契約＋月份」輸入手動現價。清單是券商式精簡表格，可切換彙總／明細（雜項 28）。
  */
 @Composable
 fun FuturesPositionsScreen(
@@ -111,6 +121,10 @@ fun FuturesPositionsScreen(
                 )
             }
 
+            if (!uiState.isLoading) {
+                DisplayModeToggle(grouped = uiState.grouped, onGroupedChange = viewModel::setGrouped)
+            }
+
             when {
                 uiState.isLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
@@ -125,7 +139,7 @@ fun FuturesPositionsScreen(
                 )
 
                 else -> ClosedPositionList(
-                    closed = uiState.closed,
+                    uiState = uiState,
                     onEdit = { formToEdit = FuturesPositionForm.from(it) },
                     onDelete = { positionToDelete = it }
                 )
@@ -222,12 +236,13 @@ private fun OpenPositionList(
         .map { it.position.contractCode to it.position.contractMonth }
         .distinct()
 
-    LazyColumn(
-        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 88.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        item {
-            Card(modifier = Modifier.fillMaxWidth()) {
+    PositionTable(
+        valuations = uiState.open,
+        grouped = uiState.grouped,
+        isOpenTab = true,
+        today = uiState.today,
+        topContent = {
+            Card(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
                 Column(modifier = Modifier.padding(12.dp)) {
                     Text("現價（依契約月份）", style = MaterialTheme.typography.titleSmall)
                     contractMonths.forEach { (code, month) ->
@@ -248,99 +263,358 @@ private fun OpenPositionList(
                 }
             }
         }
-        items(uiState.open, key = { it.position.id }) { valuation ->
-            PositionCard(valuation = valuation, today = uiState.today) {
-                TextButton(onClick = { onClose(valuation.position) }) { Text("平倉") }
-                TextButton(onClick = { onEdit(valuation.position) }) { Text("編輯") }
-                TextButton(onClick = { onDelete(valuation.position) }) {
-                    Text("刪除", color = MaterialTheme.colorScheme.error)
-                }
-            }
+    ) { position ->
+        TextButton(onClick = { onClose(position) }) { Text("平倉") }
+        TextButton(onClick = { onEdit(position) }) { Text("編輯") }
+        TextButton(onClick = { onDelete(position) }) {
+            Text("刪除", color = MaterialTheme.colorScheme.error)
         }
     }
 }
 
 @Composable
 private fun ClosedPositionList(
-    closed: List<FuturesPositionValuation>,
+    uiState: FuturesPositionsUiState,
     onEdit: (FuturesPosition) -> Unit,
     onDelete: (FuturesPosition) -> Unit
 ) {
-    if (closed.isEmpty()) {
+    if (uiState.closed.isEmpty()) {
         Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
             HedgeHint("還沒有已平倉的部位。")
         }
         return
     }
-    LazyColumn(
-        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 88.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+    PositionTable(
+        valuations = uiState.closed,
+        grouped = uiState.grouped,
+        isOpenTab = false,
+        today = uiState.today
+    ) { position ->
+        TextButton(onClick = { onEdit(position) }) { Text("編輯") }
+        TextButton(onClick = { onDelete(position) }) {
+            Text("刪除", color = MaterialTheme.colorScheme.error)
+        }
+    }
+}
+
+/** 彙總／明細切換（雜項 28），選擇記在設定裡 */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DisplayModeToggle(grouped: Boolean, onGroupedChange: (Boolean) -> Unit) {
+    SingleChoiceSegmentedButtonRow(
+        modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp)
     ) {
-        items(closed, key = { it.position.id }) { valuation ->
-            PositionCard(valuation = valuation) {
-                TextButton(onClick = { onEdit(valuation.position) }) { Text("編輯") }
-                TextButton(onClick = { onDelete(valuation.position) }) {
-                    Text("刪除", color = MaterialTheme.colorScheme.error)
+        SegmentedButton(
+            selected = grouped,
+            onClick = { onGroupedChange(true) },
+            shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+            label = { Text("彙總") }
+        )
+        SegmentedButton(
+            selected = !grouped,
+            onClick = { onGroupedChange(false) },
+            shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+            label = { Text("明細") }
+        )
+    }
+}
+
+/**
+ * 券商式的精簡表格（雜項 28）：一筆（或彙總後一組）一列，
+ * 欄位是買賣、商品、口數、價格、損益；點一下展開日期、手續費和操作按鈕。
+ * 彙總模式點開一組會列出組成它的各筆，各筆再點開才有操作按鈕。
+ */
+@Composable
+private fun PositionTable(
+    valuations: List<FuturesPositionValuation>,
+    grouped: Boolean,
+    isOpenTab: Boolean,
+    today: LocalDate,
+    topContent: (@Composable () -> Unit)? = null,
+    actions: @Composable (FuturesPosition) -> Unit
+) {
+    val expanded = remember { mutableStateMapOf<String, Boolean>() }
+    val groups = remember(valuations, grouped) {
+        if (grouped) FuturesPositionGrouping.group(valuations) else emptyList()
+    }
+
+    LazyColumn(
+        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 88.dp)
+    ) {
+        if (topContent != null) item(key = "top") { topContent() }
+        item(key = "header") { TableHeader(isOpenTab) }
+
+        if (grouped) {
+            groups.forEach { group ->
+                val key = "g:${group.contractCode}:${group.contractMonth}:${group.side}"
+                item(key = key) {
+                    val isExpanded = expanded[key] == true
+                    CompactRow(
+                        side = group.side,
+                        contractCode = group.contractCode,
+                        contractMonth = group.contractMonth,
+                        lots = group.lots,
+                        openPriceTimes100 = group.avgOpenPriceTimes100,
+                        closePriceTimes100 = group.avgClosePriceTimes100,
+                        isOpen = isOpenTab,
+                        profit = group.profit,
+                        warn = group.members.any { isWarning(it, today) },
+                        expandHint = if (isExpanded) "收合" else "${group.members.size} 筆",
+                        onClick = { expanded[key] = !isExpanded }
+                    )
                 }
+                if (expanded[key] == true) {
+                    items(group.members, key = { "gm:${it.position.id}" }) { valuation ->
+                        val memberKey = "p:${valuation.position.id}"
+                        val memberExpanded = expanded[memberKey] == true
+                        Column(modifier = Modifier.padding(start = 12.dp)) {
+                            ValuationRow(
+                                valuation = valuation,
+                                isOpen = isOpenTab,
+                                today = today,
+                                isExpanded = memberExpanded,
+                                onClick = { expanded[memberKey] = !memberExpanded },
+                                actions = actions
+                            )
+                        }
+                    }
+                }
+                item(key = "$key:div") { HorizontalDivider() }
+            }
+        } else {
+            items(valuations, key = { "p:${it.position.id}" }) { valuation ->
+                val key = "p:${valuation.position.id}"
+                val isExpanded = expanded[key] == true
+                ValuationRow(
+                    valuation = valuation,
+                    isOpen = isOpenTab,
+                    today = today,
+                    isExpanded = isExpanded,
+                    onClick = { expanded[key] = !isExpanded },
+                    actions = actions
+                )
+                HorizontalDivider()
             }
         }
+
+        item(key = "total") { TotalRow(valuations, isOpenTab) }
     }
 }
 
 @Composable
-private fun PositionCard(
+private fun TableHeader(isOpen: Boolean) {
+    Column {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            HeaderCell("買賣", SIDE_WEIGHT)
+            HeaderCell("商品", PRODUCT_WEIGHT)
+            HeaderCell("口數", LOTS_WEIGHT, TextAlign.End)
+            HeaderCell(if (isOpen) "成交價" else "進／出場價", PRICE_WEIGHT, TextAlign.End)
+            HeaderCell(if (isOpen) "未實現損益" else "已實現損益", PROFIT_WEIGHT, TextAlign.End)
+        }
+        HorizontalDivider()
+    }
+}
+
+@Composable
+private fun RowScope.HeaderCell(text: String, weight: Float, align: TextAlign = TextAlign.Start) {
+    Text(
+        text = text,
+        modifier = Modifier.weight(weight),
+        textAlign = align,
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1
+    )
+}
+
+/** 明細的一列：精簡列＋點開後的細節 */
+@Composable
+private fun ValuationRow(
     valuation: FuturesPositionValuation,
-    today: LocalDate? = null,
-    actions: @Composable () -> Unit
+    isOpen: Boolean,
+    today: LocalDate,
+    isExpanded: Boolean,
+    onClick: () -> Unit,
+    actions: @Composable (FuturesPosition) -> Unit
 ) {
     val position = valuation.position
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
+    Column {
+        CompactRow(
+            side = position.side,
+            contractCode = position.contractCode,
+            contractMonth = position.contractMonth,
+            lots = position.lots,
+            openPriceTimes100 = position.openPriceTimes100,
+            closePriceTimes100 = position.closePriceTimes100,
+            isOpen = isOpen,
+            profit = valuation.profit,
+            warn = isWarning(valuation, today),
+            expandHint = null,
+            onClick = onClick
+        )
+        if (isExpanded) PositionDetails(valuation, today, actions)
+    }
+}
+
+@Composable
+private fun CompactRow(
+    side: FuturesSide,
+    contractCode: String,
+    contractMonth: String,
+    lots: Long,
+    openPriceTimes100: Long,
+    closePriceTimes100: Long?,
+    isOpen: Boolean,
+    profit: Long?,
+    warn: Boolean,
+    expandHint: String?,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = tradeSideLabel(side),
+            modifier = Modifier.weight(SIDE_WEIGHT),
+            color = sideColor(side),
+            fontWeight = FontWeight.Bold
+        )
+        Column(modifier = Modifier.weight(PRODUCT_WEIGHT)) {
             Text(
-                text = "${position.contractCode} ${HedgeFormat.contractMonth(position.contractMonth)}　" +
-                    "${sideLabel(position.side)} ${position.lots} 口",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
+                text = if (warn) "$contractCode ⚠" else contractCode,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1
             )
-            HedgeLabelValue("進場", "${position.openDate}　${HedgeFormat.price(position.openPriceTimes100)}")
-            // 雜項 21：已過預估結算日仍未平倉（只提示，名目與比例照樣計入）
-            if (today != null && ExpiredPositionDetector.isExpired(position, today)) {
-                HedgeHint(
-                    "已過結算日（預估 ${SettlementDateCalculator.settlementDate(position.contractMonth)}）仍未平倉，請按「平倉」記錄。",
-                    isError = true
+            Text(
+                text = expandHint?.let { "${HedgeFormat.contractMonth(contractMonth)}・$it" }
+                    ?: HedgeFormat.contractMonth(contractMonth),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1
+            )
+        }
+        Text(
+            text = lots.toString(),
+            modifier = Modifier.weight(LOTS_WEIGHT),
+            textAlign = TextAlign.End,
+            style = MaterialTheme.typography.bodyMedium
+        )
+        Column(modifier = Modifier.weight(PRICE_WEIGHT), horizontalAlignment = Alignment.End) {
+            Text(HedgeFormat.price(openPriceTimes100), style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+            if (!isOpen && closePriceTimes100 != null) {
+                Text(
+                    text = HedgeFormat.price(closePriceTimes100),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
                 )
             }
+        }
+        Text(
+            text = profit?.let { HedgeFormat.signedMoney(it) } ?: "—",
+            modifier = Modifier.weight(PROFIT_WEIGHT),
+            textAlign = TextAlign.End,
+            color = profit?.let { profitColor(it) } ?: Color.Unspecified,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1
+        )
+    }
+}
 
-            if (valuation.isUncomputable) {
-                // 契約設定被刪掉了：不能用猜的乘數算，直接提示
-                HedgeHint("找不到契約「${position.contractCode}」的設定，無法計算名目與損益。請到契約設定補上。", isError = true)
-            } else if (position.isOpen) {
-                HedgeLabelValue("現價", priceText(valuation))
-                valuation.notional?.let { HedgeLabelValue("名目", HedgeFormat.money(it)) }
-                valuation.profit?.let { HedgeLabelValue("未實現損益", HedgeFormat.signedMoney(it), valueColor = profitColor(it)) }
-            } else {
-                val closePrice = position.closePriceTimes100
-                if (position.closeDate != null && closePrice != null) {
-                    HedgeLabelValue("出場", "${position.closeDate}　${HedgeFormat.price(closePrice)}")
-                }
-                HedgeLabelValue(
-                    "手續費＋稅",
-                    HedgeFormat.money(position.openFeeAndTax + (position.closeFeeAndTax ?: 0L))
-                )
-                valuation.profit?.let { HedgeLabelValue("已實現損益", HedgeFormat.signedMoney(it), valueColor = profitColor(it)) }
+/** 點開一筆之後的細節：日期、手續費、現價、名目、提示和操作按鈕 */
+@Composable
+private fun PositionDetails(
+    valuation: FuturesPositionValuation,
+    today: LocalDate,
+    actions: @Composable (FuturesPosition) -> Unit
+) {
+    val position = valuation.position
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        HedgeLabelValue("進場", "${position.openDate}　${HedgeFormat.price(position.openPriceTimes100)}")
+        // 雜項 21：已過預估結算日仍未平倉（只提示，名目與比例照樣計入）
+        if (position.isOpen && ExpiredPositionDetector.isExpired(position, today)) {
+            HedgeHint(
+                "已過結算日（預估 ${SettlementDateCalculator.settlementDate(position.contractMonth)}）仍未平倉，請按「平倉」記錄。",
+                isError = true
+            )
+        }
+
+        if (valuation.isUncomputable) {
+            // 契約設定被刪掉了：不能用猜的乘數算，直接提示
+            HedgeHint("找不到契約「${position.contractCode}」的設定，無法計算名目與損益。請到契約設定補上。", isError = true)
+        } else if (position.isOpen) {
+            HedgeLabelValue("現價", priceText(valuation))
+            valuation.notional?.let { HedgeLabelValue("名目", HedgeFormat.money(it)) }
+        } else {
+            val closePrice = position.closePriceTimes100
+            if (position.closeDate != null && closePrice != null) {
+                HedgeLabelValue("出場", "${position.closeDate}　${HedgeFormat.price(closePrice)}")
             }
+        }
+        HedgeLabelValue(
+            "手續費＋稅",
+            HedgeFormat.money(position.openFeeAndTax + (position.closeFeeAndTax ?: 0L))
+        )
 
-            if (position.note.isNotBlank()) HedgeHint(position.note)
+        if (position.note.isNotBlank()) HedgeHint(position.note)
 
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                actions()
-            }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            actions(position)
         }
     }
 }
+
+/** 最下面一列：損益合計 */
+@Composable
+private fun TotalRow(valuations: List<FuturesPositionValuation>, isOpen: Boolean) {
+    val total = FuturesPositionGrouping.totalProfit(valuations)
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 12.dp)) {
+        HedgeLabelValue(
+            label = if (isOpen) "未實現損益合計" else "已實現損益合計",
+            value = HedgeFormat.signedMoney(total),
+            valueColor = profitColor(total),
+            emphasized = true
+        )
+        if (FuturesPositionGrouping.hasUncomputable(valuations)) {
+            HedgeHint("有部位找不到契約設定，沒有算進合計。", isError = true)
+        }
+    }
+}
+
+/** 列上要不要加 ⚠：已過結算日還沒平倉，或找不到契約設定 */
+private fun isWarning(valuation: FuturesPositionValuation, today: LocalDate): Boolean =
+    valuation.isUncomputable ||
+        (valuation.position.isOpen && ExpiredPositionDetector.isExpired(valuation.position, today))
+
+/** 表格裡用券商的說法：多單＝買、空單＝賣 */
+private fun tradeSideLabel(side: FuturesSide): String = when (side) {
+    FuturesSide.LONG -> "買"
+    FuturesSide.SHORT -> "賣"
+}
+
+/** 台股慣例：買紅、賣綠 */
+private fun sideColor(side: FuturesSide): Color = when (side) {
+    FuturesSide.LONG -> ProfitColor
+    FuturesSide.SHORT -> LossColor
+}
+
+private const val SIDE_WEIGHT = 0.7f
+private const val PRODUCT_WEIGHT = 1.6f
+private const val LOTS_WEIGHT = 0.6f
+private const val PRICE_WEIGHT = 1.7f
+private const val PROFIT_WEIGHT = 1.7f
 
 private fun sideLabel(side: FuturesSide): String = when (side) {
     FuturesSide.SHORT -> "空"
