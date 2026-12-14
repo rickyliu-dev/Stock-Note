@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -16,31 +17,27 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.stock.core.domain.hedge.model.OptionRentConfig
-import com.example.stock.feature.hedge.common.HedgeFormat
 import com.example.stock.feature.hedge.common.HedgeHint
 import com.example.stock.feature.hedge.common.HedgeNumberField
 
-/** 選擇權收租的參數（卡 57）：每點金額、履約價距離幅度、虧損佔比上限、取利倍數、可花比例 */
+/**
+ * 選擇權收租的參數（卡 57）：每點金額、履約價距離幅度、虧損佔比上限、取利倍數，
+ * 兩組固定分配比例（取利可用、結算回收）和每年捐款目標。
+ */
 @Composable
 fun OptionRentConfigDialog(
     config: OptionRentConfig,
     onDismiss: () -> Unit,
     onReset: () -> Unit,
-    onConfirm: (
-        pointValueText: String,
-        distanceText: String,
-        lossShareText: String,
-        multipleText: String,
-        spendText: String,
-        onResult: (String?) -> Unit
-    ) -> Unit
+    onConfirm: (form: OptionRentConfigForm, onResult: (String?) -> Unit) -> Unit
 ) {
-    var pointValueText by remember { mutableStateOf(config.pointValue.toString()) }
-    var distanceText by remember { mutableStateOf(HedgeFormat.bpNumber(config.strikeDistanceBp)) }
-    var lossShareText by remember { mutableStateOf(HedgeFormat.bpNumber(config.lossShareBp)) }
-    var multipleText by remember { mutableStateOf(HedgeFormat.priceInput(config.takeProfitMultipleTimes100)) }
-    var spendText by remember { mutableStateOf(HedgeFormat.bpNumber(config.spendBp)) }
+    var form by remember { mutableStateOf(OptionRentConfigForm.from(config)) }
     var error by remember { mutableStateOf<String?>(null) }
+
+    fun update(change: (OptionRentConfigForm) -> OptionRentConfigForm) {
+        form = change(form)
+        error = null
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -51,46 +48,68 @@ fun OptionRentConfigDialog(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 HedgeNumberField(
-                    value = pointValueText,
-                    onValueChange = { pointValueText = it; error = null },
+                    value = form.pointValue,
+                    onValueChange = { v -> update { it.copy(pointValue = v) } },
                     label = "每點金額（元）",
                     supportingText = "台指選擇權 50"
                 )
                 HedgeNumberField(
-                    value = distanceText,
-                    onValueChange = { distanceText = it; error = null },
+                    value = form.distance,
+                    onValueChange = { v -> update { it.copy(distance = v) } },
                     label = "履約價距離幅度（%）",
                     decimal = true
                 )
                 HedgeNumberField(
-                    value = lossShareText,
-                    onValueChange = { lossShareText = it; error = null },
+                    value = form.lossShare,
+                    onValueChange = { v -> update { it.copy(lossShare = v) } },
                     label = "虧損佔比上限（%）",
                     decimal = true,
                     supportingText = "預設 33.33%（1/3）"
                 )
                 HedgeHint("風險預算 = 名目（Call 長方、Put 淨空單）× 履約價距離幅度 × 虧損佔比上限。")
+                HorizontalDivider()
                 HedgeNumberField(
-                    value = multipleText,
-                    onValueChange = { multipleText = it; error = null },
+                    value = form.multiple,
+                    onValueChange = { v -> update { it.copy(multiple = v) } },
                     label = "取利倍數",
                     decimal = true,
                     supportingText = "建議取利 = 這組最大虧損 × 倍數，預設 2"
                 )
                 HedgeNumberField(
-                    value = spendText,
-                    onValueChange = { spendText = it; error = null },
-                    label = "可花比例（%）",
+                    value = form.takeProfitSpend,
+                    onValueChange = { v -> update { it.copy(takeProfitSpend = v) } },
+                    label = "取利可用：可花比例（%）",
                     decimal = true,
-                    supportingText = "可用資金裡可花的比例，其餘買回現貨；預設 50%"
+                    supportingText = "扣掉預留金後的取利，其餘買回現貨；預設 50%"
+                )
+                HorizontalDivider()
+                HedgeNumberField(
+                    value = form.rentKeep,
+                    onValueChange = { v -> update { it.copy(rentKeep = v) } },
+                    label = "結算回收：留存比例（%）",
+                    decimal = true,
+                    supportingText = "下次虧損的準備；預設 33.33%"
+                )
+                HedgeNumberField(
+                    value = form.rentBuyBack,
+                    onValueChange = { v -> update { it.copy(rentBuyBack = v) } },
+                    label = "結算回收：買回比例（%）",
+                    decimal = true,
+                    supportingText = "預設 33.33%；可花拿剩下的"
+                )
+                HedgeHint("結算回收 = 平倉後退回的預留金 ＋ 結算損益（沒被突破就是租金）。")
+                HorizontalDivider()
+                HedgeNumberField(
+                    value = form.donationTarget,
+                    onValueChange = { v -> update { it.copy(donationTarget = v) } },
+                    label = "每年捐款目標（元）",
+                    supportingText = "從可花的錢裡捐；預設 3,600"
                 )
                 error?.let { HedgeHint(it, isError = true) }
             }
         },
         confirmButton = {
-            TextButton(onClick = {
-                onConfirm(pointValueText, distanceText, lossShareText, multipleText, spendText) { error = it }
-            }) { Text("儲存") }
+            TextButton(onClick = { onConfirm(form) { error = it } }) { Text("儲存") }
         },
         dismissButton = {
             Row {

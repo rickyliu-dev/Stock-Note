@@ -79,7 +79,7 @@ fun OptionTakeProfitDialog(
                 )
                 if (amount != null && reserve != null) {
                     HedgeLabelValue("預留金", HedgeFormat.money(reserve))
-                    HedgeLabelValue("可用資金", HedgeFormat.money(amount - reserve))
+                    HedgeLabelValue("取利可用", HedgeFormat.money(amount - reserve))
                     if (amount < maxLoss) {
                         HedgeHint("取利比這組最大虧損少，虧滿時預留金不夠付。", isError = true)
                     }

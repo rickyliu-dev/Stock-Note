@@ -30,7 +30,10 @@ private fun OptionRentConfigEntity.toDomain() = OptionRentConfig(
     strikeDistanceBp = strikeDistanceBp,
     lossShareBp = lossShareBp,
     takeProfitMultipleTimes100 = takeProfitMultipleTimes100,
-    spendBp = spendBp
+    takeProfitSpendBp = takeProfitSpendBp,
+    rentKeepBp = rentKeepBp,
+    rentBuyBackBp = rentBuyBackBp,
+    donationYearlyTarget = donationYearlyTarget
 )
 
 private fun OptionRentConfig.toEntity() = OptionRentConfigEntity(
@@ -39,5 +42,8 @@ private fun OptionRentConfig.toEntity() = OptionRentConfigEntity(
     strikeDistanceBp = strikeDistanceBp,
     lossShareBp = lossShareBp,
     takeProfitMultipleTimes100 = takeProfitMultipleTimes100,
-    spendBp = spendBp
+    takeProfitSpendBp = takeProfitSpendBp,
+    rentKeepBp = rentKeepBp,
+    rentBuyBackBp = rentBuyBackBp,
+    donationYearlyTarget = donationYearlyTarget
 )

@@ -6,7 +6,7 @@ import com.example.stock.core.domain.hedge.model.OptionRentOverview
 import com.example.stock.core.domain.hedge.model.OptionSpread
 import com.example.stock.core.domain.hedge.model.OptionSpreadRow
 
-/** 把價差、設定、可花／買回紀錄與長方、淨空單名目組成選擇權收租頁的資料（卡 57）。純函式，ObserveOptionRentUseCase 用 */
+/** 把價差、設定、可花／買回／捐款紀錄與長方、淨空單名目組成選擇權收租頁的資料（卡 57）。純函式，ObserveOptionRentUseCase 用；year 是今年，算捐款進度 */
 object OptionRentOverviewBuilder {
 
     fun build(
@@ -14,7 +14,8 @@ object OptionRentOverviewBuilder {
         config: OptionRentConfig,
         transfers: List<OptionIncomeTransfer>,
         longNotional: Long,
-        shortNotional: Long
+        shortNotional: Long,
+        year: Int
     ): OptionRentOverview {
         val rows = spreads.map { OptionSpreadRow(it, OptionSpreadCalculator.figures(it, config.pointValue)) }
         val openRows = rows.filter { it.spread.isOpen }
@@ -27,7 +28,7 @@ object OptionRentOverviewBuilder {
             closedRows = closedRows,
             budget = OptionRiskBudgetCalculator.budget(longNotional, shortNotional, openRows, config),
             cumulativeNetRent = closedRows.sumOf { it.spread.realizedPnl ?: 0L },
-            allocation = OptionIncomeAllocationCalculator.allocate(rows, transfers, config.spendBp),
+            allocation = OptionIncomeAllocationCalculator.allocate(rows, transfers, config, year),
             transfers = transfers.sortedWith(compareByDescending<OptionIncomeTransfer> { it.date }.thenByDescending { it.id })
         )
     }

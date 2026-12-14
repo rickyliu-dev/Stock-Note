@@ -25,9 +25,9 @@ import com.example.stock.feature.hedge.common.HedgeNumberField
 import kotlinx.datetime.LocalDate
 
 /**
- * 記錄一筆收租可用資金的可花或買回現貨（卡 57）。只記錄，不寫核心帳戶。
+ * 記錄一筆收租錢的可花、買回現貨或捐款（卡 57）。只記錄，不寫核心帳戶。
  *
- * @param initialAmount 預設帶入的欠額（> 0 才帶）
+ * @param initialAmount 預設帶入的欠額或今年還差的捐款（> 0 才帶）
  */
 @Composable
 fun OptionIncomeTransferDialog(
@@ -51,7 +51,7 @@ fun OptionIncomeTransferDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("記錄可花／買回現貨") },
+        title = { Text("記錄可花／買回現貨／捐款") },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -68,10 +68,13 @@ fun OptionIncomeTransferDialog(
                     }
                 }
                 HedgeHint(
-                    if (kind == OptionIncomeTransferKind.SPEND) {
-                        "只記在這頁，不會動現金帳戶。可花不走空單取利的獎勵比例；從期貨帳戶出金時不要勾「空單取利出金」。"
-                    } else {
-                        "指數回到建議進場點以下時買回現貨。只記在這頁，不會動現金帳戶。"
+                    when (kind) {
+                        OptionIncomeTransferKind.SPEND ->
+                            "只記在這頁，不會動現金帳戶。可花不走空單取利的獎勵比例；從期貨帳戶出金時不要勾「空單取利出金」。"
+                        OptionIncomeTransferKind.BUY_BACK ->
+                            "指數回到建議進場點以下時買回現貨。只記在這頁，不會動現金帳戶。"
+                        OptionIncomeTransferKind.DONATE ->
+                            "從收租可花的錢裡捐，會從可花欠額扣掉，算進今年的捐款進度。只記在這頁，不會動現金帳戶。"
                     }
                 )
                 HedgeNumberField(value = amountText, onValueChange = { amountText = it; error = null }, label = "金額（元）")

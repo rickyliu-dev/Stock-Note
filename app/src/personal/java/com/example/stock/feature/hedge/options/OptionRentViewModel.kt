@@ -53,22 +53,18 @@ class OptionRentViewModel @Inject constructor(
         viewModelScope.launch { spreadRepository.delete(id) }
     }
 
-    fun saveConfig(
-        pointValueText: String,
-        distanceText: String,
-        lossShareText: String,
-        multipleText: String,
-        spendText: String,
-        onResult: (String?) -> Unit
-    ) {
+    fun saveConfig(form: OptionRentConfigForm, onResult: (String?) -> Unit) {
         launchHedgeInput(onResult) {
             updateConfig(
                 OptionRentConfig(
-                    pointValue = HedgeInputParser.wholeNumber(pointValueText, "每點金額"),
-                    strikeDistanceBp = HedgeInputParser.percentToBp(distanceText, "履約價距離幅度"),
-                    lossShareBp = HedgeInputParser.percentToBp(lossShareText, "虧損佔比上限"),
-                    takeProfitMultipleTimes100 = HedgeInputParser.priceTimes100(multipleText, "取利倍數"),
-                    spendBp = HedgeInputParser.percentToBp(spendText, "可花比例")
+                    pointValue = HedgeInputParser.wholeNumber(form.pointValue, "每點金額"),
+                    strikeDistanceBp = HedgeInputParser.percentToBp(form.distance, "履約價距離幅度"),
+                    lossShareBp = HedgeInputParser.percentToBp(form.lossShare, "虧損佔比上限"),
+                    takeProfitMultipleTimes100 = HedgeInputParser.priceTimes100(form.multiple, "取利倍數"),
+                    takeProfitSpendBp = HedgeInputParser.percentToBp(form.takeProfitSpend, "取利可花比例"),
+                    rentKeepBp = HedgeInputParser.percentToBp(form.rentKeep, "收租留存比例"),
+                    rentBuyBackBp = HedgeInputParser.percentToBp(form.rentBuyBack, "收租買回比例"),
+                    donationYearlyTarget = HedgeInputParser.wholeNumber(form.donationTarget, "每年捐款目標")
                 )
             )
         }

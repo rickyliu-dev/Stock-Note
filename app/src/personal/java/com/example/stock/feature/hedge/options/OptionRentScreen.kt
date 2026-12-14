@@ -58,7 +58,7 @@ import com.example.stock.feature.hedge.common.HedgeScaffold
 import com.example.stock.feature.hedge.common.HedgeSectionCard
 
 /**
- * 選擇權收租頁（卡 57，架構第十五節）：風險預算、收租組數試算、取利與資金分配（預留金、可花、買回現貨）、未平倉與已平倉清單。
+ * 選擇權收租頁（卡 57，架構第十五節）：風險預算、收租組數試算、取利與資金分配（預留金、留存、可花、買回現貨、捐款）、未平倉與已平倉清單。
  * 損益在避險那個期貨帳戶裡；價差虧損和空單虧損一樣，由維持率補回與檢查點賣現貨先補期貨處理，這頁只記錄。
  * 不抓選擇權報價；預算不夠一組時只提醒，不擋新增（2026-12-14，小量試做）。
  */
@@ -109,7 +109,6 @@ fun OptionRentScreen(
                 AllocationSection(
                     allocation = overview.allocation,
                     cumulativeNetRent = overview.cumulativeNetRent,
-                    config = overview.config,
                     transfers = overview.transfers,
                     onRecord = { transferKind = it },
                     onDeleteTransfer = { confirmDeleteTransfer = it }
@@ -205,8 +204,8 @@ fun OptionRentScreen(
                 viewModel.resetConfig()
                 showConfig = false
             },
-            onConfirm = { point, distance, lossShare, withdraw, onResult ->
-                viewModel.saveConfig(point, distance, lossShare, withdraw) { error ->
+            onConfirm = { form, onResult ->
+                viewModel.saveConfig(form) { error ->
                     onResult(error)
                     if (error == null) showConfig = false
                 }
@@ -219,6 +218,7 @@ fun OptionRentScreen(
         val owed = when (kind) {
             OptionIncomeTransferKind.SPEND -> allocation?.spendOwed
             OptionIncomeTransferKind.BUY_BACK -> allocation?.buyBackOwed
+            OptionIncomeTransferKind.DONATE -> allocation?.donation?.remaining
         }
         OptionIncomeTransferDialog(
             today = viewModel.today(),
@@ -362,48 +362,70 @@ private fun TrialSection(budget: OptionRiskBudget, config: OptionRentConfig) {
 }
 
 /**
- * 資金分配（2026-12-14 決定）：取利先扣預留金，其餘是可用資金；結算後預留金和租金轉可用。
- * 可用資金照可花比例分成可花與買回現貨。
+ * 資金分配（2026-12-14 決定）：兩筆錢各用一組固定比例。
+ * 取利扣掉預留金後分可花與買回；結算回收（退回的預留金 ＋ 結算損益）分留存、買回、可花。捐款從可花出。
  */
 @Composable
 private fun AllocationSection(
     allocation: OptionIncomeAllocation,
     cumulativeNetRent: Long,
-    config: OptionRentConfig,
     transfers: List<OptionIncomeTransfer>,
     onRecord: (OptionIncomeTransferKind) -> Unit,
     onDeleteTransfer: (OptionIncomeTransfer) -> Unit
 ) {
+    val error = MaterialTheme.colorScheme.error
     HedgeSectionCard(title = "資金分配") {
+        Text("取利（突破後賣現貨）", style = MaterialTheme.typography.titleSmall)
         HedgeLabelValue("取利實收合計", HedgeFormat.money(allocation.takeProfitTotal))
         HedgeLabelValue("預留金（未平倉）", HedgeFormat.money(allocation.reserved))
+        HedgeLabelValue("取利可用", HedgeFormat.money(allocation.takeProfitAvailable), emphasized = true)
+        HedgeLabelValue("　可花／買回", "${HedgeFormat.money(allocation.takeProfitSpend)}／${HedgeFormat.money(allocation.takeProfitBuyBack)}")
+        HedgeHint("取利先扣這組最大虧損當預留金，剩下的照比例分。")
+        HorizontalDivider()
+        Text("結算回收（平倉後）", style = MaterialTheme.typography.titleSmall)
         HedgeLabelValue("累計淨收租（已平倉）", HedgeFormat.signedMoney(cumulativeNetRent))
+        HedgeLabelValue("結算回收", HedgeFormat.money(allocation.settlementReturn), emphasized = true)
         HedgeLabelValue(
-            "可用資金",
-            HedgeFormat.signedMoney(allocation.available),
-            valueColor = if (allocation.available < 0L) MaterialTheme.colorScheme.error else Color.Unspecified,
-            emphasized = true
+            "　留存／買回／可花",
+            "${HedgeFormat.money(allocation.rentKeep)}／${HedgeFormat.money(allocation.rentBuyBack)}／${HedgeFormat.money(allocation.rentSpend)}"
         )
-        HedgeHint("可用資金 = 取利 − 預留金 ＋ 已平倉損益。虧滿由預留金付；虧一部分，剩下的預留金轉可用；沒被突破，預留金和租金都轉可用。")
-        if (allocation.lossBeyondReserve > 0L) {
+        HedgeHint("結算回收 = 退回的預留金 ＋ 結算損益。虧滿由預留金付；沒被突破，預留金和租金都回來。")
+        HedgeLabelValue("超過預留金的虧損", HedgeFormat.money(allocation.lossBeyondReserve))
+        HedgeLabelValue(
+            "虧損準備餘額",
+            HedgeFormat.signedMoney(allocation.lossReserveBalance),
+            valueColor = if (allocation.lossReserveBalance < 0L) error else Color.Unspecified
+        )
+        if (allocation.lossReserveBalance < 0L) {
             HedgeHint(
-                "有 ${HedgeFormat.money(allocation.lossBeyondReserve)} 的虧損超過預留金（沒取利或取利不夠），已經從可用資金扣掉。",
+                "留存不夠付超過預留金的虧損，差 ${HedgeFormat.money(-allocation.lossReserveBalance)}，要從現貨取利補。",
                 isError = true
             )
         }
         HorizontalDivider()
-        HedgeLabelValue("可花比例", HedgeFormat.bp(config.spendBp))
-        HedgeLabelValue("可花：應得／已記", "${HedgeFormat.money(allocation.spendShare)}／${HedgeFormat.money(allocation.spent)}")
+        HedgeLabelValue(
+            "可花：應得／已花／已捐",
+            "${HedgeFormat.money(allocation.spendShare)}／${HedgeFormat.money(allocation.spent)}／${HedgeFormat.money(allocation.donatedTotal)}"
+        )
         HedgeLabelValue("可花欠額", HedgeFormat.signedMoney(allocation.spendOwed))
         HedgeLabelValue("買回現貨：應得／已記", "${HedgeFormat.money(allocation.buyBackShare)}／${HedgeFormat.money(allocation.boughtBack)}")
         HedgeLabelValue("買回現貨欠額", HedgeFormat.signedMoney(allocation.buyBackOwed))
         HedgeHint("可花不進空單取利的獎勵帳戶，另外記；從期貨帳戶出金時不要勾「空單取利出金」。")
+        HorizontalDivider()
+        val donation = allocation.donation
+        Text("${donation.year} 年捐款", style = MaterialTheme.typography.titleSmall)
+        HedgeLabelValue("已捐／目標", "${HedgeFormat.money(donation.donated)}／${HedgeFormat.money(donation.target)}", emphasized = true)
+        HedgeLabelValue("今年還差", HedgeFormat.money(donation.remaining))
+        HedgeHint("捐款從可花的錢裡出，不照比例自動分。")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { onRecord(OptionIncomeTransferKind.SPEND) }, modifier = Modifier.weight(1f)) {
                 Text("記錄可花")
             }
             OutlinedButton(onClick = { onRecord(OptionIncomeTransferKind.BUY_BACK) }, modifier = Modifier.weight(1f)) {
                 Text("記錄買回")
+            }
+            OutlinedButton(onClick = { onRecord(OptionIncomeTransferKind.DONATE) }, modifier = Modifier.weight(1f)) {
+                Text("記錄捐款")
             }
         }
         transfers.forEach { transfer ->

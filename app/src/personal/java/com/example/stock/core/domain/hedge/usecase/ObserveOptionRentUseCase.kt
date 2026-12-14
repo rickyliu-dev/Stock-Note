@@ -2,6 +2,7 @@ package com.example.stock.core.domain.hedge.usecase
 
 import com.example.stock.core.domain.hedge.calc.OptionRentOverviewBuilder
 import com.example.stock.core.domain.hedge.model.OptionRentOverview
+import com.example.stock.core.domain.hedge.repository.HedgeClock
 import com.example.stock.core.domain.hedge.repository.OptionIncomeTransferRepository
 import com.example.stock.core.domain.hedge.repository.OptionRentConfigRepository
 import com.example.stock.core.domain.hedge.repository.OptionSpreadRepository
@@ -12,14 +13,15 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
 /**
- * 選擇權收租頁的資料（卡 57）：價差、設定、提領回補，加上週檢視頁的長方名目（避險基礎 ＋ 未平倉期貨多單名目）與淨空單名目。
+ * 選擇權收租頁的資料（卡 57）：價差、設定、可花／買回／捐款紀錄，加上週檢視頁的長方名目（避險基礎 ＋ 未平倉期貨多單名目）與淨空單名目。
  * 兩個名目和週檢視頁用同一份計算，數字一致。
  */
 class ObserveOptionRentUseCase @Inject constructor(
     private val spreadRepository: OptionSpreadRepository,
     private val configRepository: OptionRentConfigRepository,
     private val transferRepository: OptionIncomeTransferRepository,
-    private val observeHedgeOverview: ObserveHedgeOverviewUseCase
+    private val observeHedgeOverview: ObserveHedgeOverviewUseCase,
+    private val clock: HedgeClock
 ) {
 
     operator fun invoke(): Flow<OptionRentOverview> {
@@ -33,7 +35,7 @@ class ObserveOptionRentUseCase @Inject constructor(
             transferRepository.observeAll(),
             notionals
         ) { spreads, config, transfers, (long, short) ->
-            OptionRentOverviewBuilder.build(spreads, config, transfers, long, short)
+            OptionRentOverviewBuilder.build(spreads, config, transfers, long, short, clock.today().year)
         }
     }
 }
