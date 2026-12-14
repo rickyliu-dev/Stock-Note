@@ -189,6 +189,8 @@ fun HedgeOverviewScreen(
                     HorizontalDivider()
                     NavigationItem("期貨出入金", "出金／補回紀錄，和現金帳戶成對") { onNavigate(HedgeRoutes.TRANSFERS) }
                     HorizontalDivider()
+                    NavigationItem("選擇權收租", "價差紀錄、風險預算與組數試算、提領／回補") { onNavigate(HedgeRoutes.OPTIONS) }
+                    HorizontalDivider()
                     NavigationItem("下跌獲利試算", "選擇 2 買現貨／選擇 3 平倉鎖利") { onNavigate(HedgeRoutes.SIMULATION) }
                     HorizontalDivider()
                     NavigationItem("紀錄", "再平衡紀錄與週快照") { onNavigate(HedgeRoutes.HISTORY) }

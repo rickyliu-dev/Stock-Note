@@ -1,0 +1,30 @@
+package com.example.stock.core.domain.hedge.model
+
+import kotlinx.datetime.LocalDate
+
+/**
+ * 一筆收租價差（卡 57，hedge.db 的 option_spread）。一列 = 一個價位組合：同履約價不管開幾組都算一列，組數填 [sets]。
+ * 損益算在避險那個期貨帳戶（2026-12-14 決定）；不抓選擇權報價，未平倉不算未實現損益。
+ *
+ * @param sellStrike 賣方履約價（點，整數）
+ * @param buyStrike 買方履約價（點，整數）。Call 要比賣方高、Put 要比賣方低
+ * @param sets 組數，> 0
+ * @param premiumTimes100 收到點數（淨權利金）×100：12 點 → 1200、0.5 點 → 50
+ * @param closeDate 出場日（平倉或結算）；null = 未平倉
+ * @param realizedPnl 淨已實現損益（元），抄期貨商、已扣手續費稅；平倉時一定要填，未平倉是 null。
+ *   虧損一律由現貨取利補（2026-12-14 決定），所以沒有「損失由誰補」欄位
+ */
+data class OptionSpread(
+    val id: Long = 0L,
+    val openDate: LocalDate,
+    val type: OptionSpreadType,
+    val sellStrike: Long,
+    val buyStrike: Long,
+    val sets: Long,
+    val premiumTimes100: Long,
+    val closeDate: LocalDate? = null,
+    val realizedPnl: Long? = null,
+    val note: String = ""
+) {
+    val isOpen: Boolean get() = closeDate == null
+}

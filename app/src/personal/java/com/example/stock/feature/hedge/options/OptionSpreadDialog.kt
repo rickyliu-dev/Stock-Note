@@ -1,0 +1,176 @@
+package com.example.stock.feature.hedge.options
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.example.stock.core.domain.hedge.calc.OptionSpreadCalculator
+import com.example.stock.core.domain.hedge.calc.Times100Parser
+import com.example.stock.core.domain.hedge.model.OptionSpread
+import com.example.stock.core.domain.hedge.model.OptionSpreadType
+import com.example.stock.feature.hedge.common.HedgeDateField
+import com.example.stock.feature.hedge.common.HedgeFormat
+import com.example.stock.feature.hedge.common.HedgeHint
+import com.example.stock.feature.hedge.common.HedgeNumberField
+import kotlin.math.abs
+import kotlinx.datetime.LocalDate
+
+/**
+ * 新增／修改／平倉一筆收租價差（卡 57）。
+ *
+ * @param initial null = 新增
+ * @param startClosed 從清單按「平倉」進來時直接勾「已平倉」
+ * @param pointValue 每點金額，用來預覽最大虧損／最大獲利
+ * @param onDelete 修改時才有：刪除這筆（呼叫端先跳確認）
+ */
+@Composable
+fun OptionSpreadDialog(
+    initial: OptionSpread?,
+    today: LocalDate,
+    startClosed: Boolean,
+    pointValue: Long,
+    onDismiss: () -> Unit,
+    onDelete: (() -> Unit)? = null,
+    onConfirm: (input: OptionSpreadInput, onResult: (String?) -> Unit) -> Unit
+) {
+    var openDate by remember { mutableStateOf(initial?.openDate ?: today) }
+    var type by remember { mutableStateOf(initial?.type ?: OptionSpreadType.CALL) }
+    var sellText by remember { mutableStateOf(initial?.sellStrike?.toString().orEmpty()) }
+    var buyText by remember { mutableStateOf(initial?.buyStrike?.toString().orEmpty()) }
+    var setsText by remember { mutableStateOf(initial?.sets?.toString() ?: "1") }
+    var premiumText by remember { mutableStateOf(initial?.premiumTimes100?.let { HedgeFormat.priceInput(it) }.orEmpty()) }
+    var closed by remember { mutableStateOf(startClosed || initial?.closeDate != null) }
+    var closeDate by remember { mutableStateOf(initial?.closeDate ?: today) }
+    var realizedText by remember { mutableStateOf(initial?.realizedPnl?.toString().orEmpty()) }
+    var note by remember { mutableStateOf(initial?.note.orEmpty()) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    val title = when {
+        initial == null -> "新增收租價差"
+        startClosed -> "平倉"
+        else -> "修改收租價差"
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                HedgeDateField(label = "進場日", date = openDate, onDateChange = { openDate = it })
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OptionSpreadType.entries.forEach { option ->
+                        FilterChip(
+                            selected = type == option,
+                            onClick = { type = option; error = null },
+                            label = { Text(option.label) }
+                        )
+                    }
+                }
+                HedgeHint(
+                    when (type) {
+                        OptionSpreadType.CALL -> "賣低履約價 Call、買高履約價 Call；最大虧損算進風險預算。"
+                        OptionSpreadType.PUT -> "賣高履約價 Put、買低履約價 Put；最大虧損只顯示，不算進風險預算。"
+                    }
+                )
+                HedgeNumberField(value = sellText, onValueChange = { sellText = it; error = null }, label = "賣方履約價")
+                HedgeNumberField(value = buyText, onValueChange = { buyText = it; error = null }, label = "買方履約價")
+                HedgeNumberField(value = setsText, onValueChange = { setsText = it; error = null }, label = "組數")
+                HedgeNumberField(
+                    value = premiumText,
+                    onValueChange = { premiumText = it; error = null },
+                    label = "收到點數（淨權利金）",
+                    decimal = true
+                )
+                SpreadPreview(sellText, buyText, setsText, premiumText, pointValue)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = closed, onCheckedChange = { closed = it; error = null })
+                    Text("已平倉（含結算）")
+                }
+                if (closed) {
+                    HedgeDateField(label = "出場日", date = closeDate, onDateChange = { closeDate = it })
+                    HedgeNumberField(
+                        value = realizedText,
+                        onValueChange = { realizedText = it; error = null },
+                        label = "淨已實現損益（元）",
+                        supportingText = "抄期貨商的平倉損益，已扣手續費稅；虧損填負數"
+                    )
+                }
+                OutlinedTextField(
+                    value = note,
+                    onValueChange = { note = it },
+                    label = { Text("備註") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                error?.let { HedgeHint(it, isError = true) }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val input = OptionSpreadInput(
+                    id = initial?.id ?: 0L,
+                    openDate = openDate,
+                    type = type,
+                    sellStrikeText = sellText,
+                    buyStrikeText = buyText,
+                    setsText = setsText,
+                    premiumText = premiumText,
+                    closed = closed,
+                    closeDate = closeDate,
+                    realizedPnlText = realizedText,
+                    note = note
+                )
+                onConfirm(input) { error = it }
+            }) { Text("儲存") }
+        },
+        dismissButton = {
+            Row {
+                onDelete?.let { TextButton(onClick = it) { Text("刪除") } }
+                TextButton(onClick = onDismiss) { Text("取消") }
+            }
+        }
+    )
+}
+
+/** 存檔前預覽寬度、提前平倉門檻、最大虧損／獲利；欄位還沒填好時只顯示提示 */
+@Composable
+private fun SpreadPreview(sellText: String, buyText: String, setsText: String, premiumText: String, pointValue: Long) {
+    val sell = sellText.replace(",", "").trim().toLongOrNull()
+    val buy = buyText.replace(",", "").trim().toLongOrNull()
+    val sets = setsText.replace(",", "").trim().toLongOrNull()?.takeIf { it > 0L }
+    val premium = Times100Parser.parse(premiumText)
+    if (sell == null || buy == null || sets == null || premium == null) {
+        HedgeHint("填好履約價、組數與收到點數後，會顯示最大虧損與最大獲利。")
+        return
+    }
+    val figures = OptionSpreadCalculator.figures(abs(sell - buy), premium, sets, pointValue)
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            "寬度 ${figures.widthPoints} 點，提前平倉門檻 ${HedgeFormat.priceInput(figures.earlyCloseThresholdTimes100)} 點",
+            style = MaterialTheme.typography.bodyMedium
+        )
+        Text(
+            "最大虧損 ${HedgeFormat.money(figures.maxLoss)}，最大獲利 ${HedgeFormat.money(figures.maxProfit)}",
+            style = MaterialTheme.typography.bodyMedium
+        )
+    }
+}

@@ -17,6 +17,9 @@ import com.example.stock.core.data.hedge.HedgeRulesDao
 import com.example.stock.core.data.hedge.HedgeSnapshotDao
 import com.example.stock.core.data.hedge.HedgeSymbolConfigDao
 import com.example.stock.core.data.hedge.MarginRecordDao
+import com.example.stock.core.data.hedge.OptionIncomeTransferDao
+import com.example.stock.core.data.hedge.OptionRentConfigDao
+import com.example.stock.core.data.hedge.OptionSpreadDao
 import com.example.stock.core.data.hedge.RebalanceRecordDao
 import com.example.stock.core.data.hedge.HedgeSymbolConfigRepositoryImpl
 import com.example.stock.core.domain.hedge.HedgeSymbolConfigRepository
@@ -95,6 +98,17 @@ object HedgeDatabaseModule {
     @Provides
     fun provideFuturesCashTransferDao(database: HedgeDatabase): FuturesCashTransferDao =
         database.futuresCashTransferDao()
+
+    // 卡 57：選擇權收租
+    @Provides
+    fun provideOptionSpreadDao(database: HedgeDatabase): OptionSpreadDao = database.optionSpreadDao()
+
+    @Provides
+    fun provideOptionRentConfigDao(database: HedgeDatabase): OptionRentConfigDao = database.optionRentConfigDao()
+
+    @Provides
+    fun provideOptionIncomeTransferDao(database: HedgeDatabase): OptionIncomeTransferDao =
+        database.optionIncomeTransferDao()
 
     @Provides
     fun provideHedgeSymbolConfigRepository(

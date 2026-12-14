@@ -41,9 +41,12 @@ import com.example.stock.core.data.swing.SwingWithdrawalMarkEntity
         SwingSettlementAllocationEntity::class,
         SwingWithdrawalMarkEntity::class,
         FuturesCashTransferEntity::class,
-        SwingDebtRepaymentEntity::class
+        SwingDebtRepaymentEntity::class,
+        OptionSpreadEntity::class,
+        OptionRentConfigEntity::class,
+        OptionIncomeTransferEntity::class
     ],
-    version = 16,
+    version = 17,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -65,7 +68,8 @@ import com.example.stock.core.data.swing.SwingWithdrawalMarkEntity
         // 14 → 15（雜項 28）：新增 swing_debt_repayment（季結算以外償還欠帳）
         AutoMigration(from = 14, to = 15),
         // 15 → 16（說明書 v0.11 空單取利獎勵）：hedge_rules 加 shortProfitRewardPct、futures_cash_transfer 加 rewardAmount
-        AutoMigration(from = 15, to = 16)
+        AutoMigration(from = 15, to = 16),
+        AutoMigration(from = 16, to = 17)
     ]
 )
 abstract class HedgeDatabase : RoomDatabase() {
@@ -86,6 +90,9 @@ abstract class HedgeDatabase : RoomDatabase() {
     abstract fun swingWithdrawalMarkDao(): SwingWithdrawalMarkDao
     abstract fun futuresCashTransferDao(): FuturesCashTransferDao
     abstract fun swingDebtRepaymentDao(): SwingDebtRepaymentDao
+    abstract fun optionSpreadDao(): OptionSpreadDao
+    abstract fun optionRentConfigDao(): OptionRentConfigDao
+    abstract fun optionIncomeTransferDao(): OptionIncomeTransferDao
 
     companion object {
         const val DATABASE_NAME = "hedge_database"

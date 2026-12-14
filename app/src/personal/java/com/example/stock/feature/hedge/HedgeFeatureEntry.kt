@@ -11,6 +11,7 @@ import com.example.stock.feature.hedge.cash.HedgeCashAccountsScreen
 import com.example.stock.feature.hedge.common.HedgeRoutes
 import com.example.stock.feature.hedge.futures.FuturesPositionsScreen
 import com.example.stock.feature.hedge.history.HedgeHistoryScreen
+import com.example.stock.feature.hedge.options.OptionRentScreen
 import com.example.stock.feature.hedge.overview.HedgeOverviewScreen
 import com.example.stock.feature.hedge.settings.FuturesContractSpecsScreen
 import com.example.stock.feature.hedge.settings.HedgeRulesScreen
@@ -51,6 +52,7 @@ class HedgeFeatureEntry @Inject constructor() : FeatureEntry {
             composable(route = HedgeRoutes.SIMULATION) { HedgeSimulationScreen(onBack = onBack) }
             composable(route = HedgeRoutes.CASH_ACCOUNTS) { HedgeCashAccountsScreen(onBack = onBack) }
             composable(route = HedgeRoutes.TRANSFERS) { FuturesCashTransfersScreen(onBack = onBack) }
+            composable(route = HedgeRoutes.OPTIONS) { OptionRentScreen(onBack = onBack) }
         }
     }
 }

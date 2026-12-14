@@ -1,0 +1,20 @@
+package com.example.stock.core.data.hedge
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.Query
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface OptionIncomeTransferDao {
+
+    /** 最新的在最前面 */
+    @Query("SELECT * FROM option_income_transfer ORDER BY date DESC, id DESC")
+    fun observeAll(): Flow<List<OptionIncomeTransferEntity>>
+
+    @Insert
+    suspend fun insert(transfer: OptionIncomeTransferEntity): Long
+
+    @Query("DELETE FROM option_income_transfer WHERE id = :id")
+    suspend fun deleteById(id: Long)
+}

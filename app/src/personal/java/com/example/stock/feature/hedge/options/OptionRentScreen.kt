@@ -1,0 +1,392 @@
+package com.example.stock.feature.hedge.options
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.stock.core.domain.hedge.calc.OptionRiskBudgetCalculator
+import com.example.stock.core.domain.hedge.calc.OptionSpreadCalculator
+import com.example.stock.core.domain.hedge.calc.Times100Parser
+import com.example.stock.core.domain.hedge.model.OptionBudgetStatus
+import com.example.stock.core.domain.hedge.model.OptionIncomeAllocation
+import com.example.stock.core.domain.hedge.model.OptionIncomeTransfer
+import com.example.stock.core.domain.hedge.model.OptionIncomeTransferKind
+import com.example.stock.core.domain.hedge.model.OptionRentConfig
+import com.example.stock.core.domain.hedge.model.OptionRiskBudget
+import com.example.stock.core.domain.hedge.model.OptionSpread
+import com.example.stock.core.domain.hedge.model.OptionSpreadRow
+import com.example.stock.feature.hedge.common.HedgeConfirmDialog
+import com.example.stock.feature.hedge.common.HedgeFormat
+import com.example.stock.feature.hedge.common.HedgeHint
+import com.example.stock.feature.hedge.common.HedgeLabelValue
+import com.example.stock.feature.hedge.common.HedgeNumberField
+import com.example.stock.feature.hedge.common.HedgeScaffold
+import com.example.stock.feature.hedge.common.HedgeSectionCard
+
+/**
+ * 選擇權收租頁（卡 57，架構第十五節）：風險預算、收租組數試算、資金分配（提領／回補）、未平倉與已平倉清單。
+ * 損益在避險那個期貨帳戶裡；價差虧損和空單虧損一樣，由維持率補回與檢查點賣現貨先補期貨處理，這頁只記錄。
+ * 不抓選擇權報價；預算不夠一組時只提醒，不擋新增（2026-12-14，小量試做）。
+ */
+@Composable
+fun OptionRentScreen(
+    onBack: () -> Unit,
+    viewModel: OptionRentViewModel = hiltViewModel()
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    var adding by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<OptionSpread?>(null) }
+    var closing by remember { mutableStateOf<OptionSpread?>(null) }
+    var confirmDeleteSpread by remember { mutableStateOf<OptionSpread?>(null) }
+    var showConfig by remember { mutableStateOf(false) }
+    var transferKind by remember { mutableStateOf<OptionIncomeTransferKind?>(null) }
+    var confirmDeleteTransfer by remember { mutableStateOf<OptionIncomeTransfer?>(null) }
+
+    HedgeScaffold(
+        title = "選擇權收租",
+        onBack = onBack,
+        actions = {
+            IconButton(onClick = { showConfig = true }) {
+                Icon(Icons.Default.Settings, contentDescription = "收租參數")
+            }
+        },
+        floatingActionButton = {
+            FloatingActionButton(onClick = { adding = true }) {
+                Icon(Icons.Default.Add, contentDescription = "新增收租價差")
+            }
+        }
+    ) { padding ->
+        val overview = uiState.overview
+        if (overview == null) {
+            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
+            return@HedgeScaffold
+        }
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(padding),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            item { BudgetSection(overview.budget) }
+            item { TrialSection(overview.budget, overview.config) }
+            item {
+                AllocationSection(
+                    allocation = overview.allocation,
+                    cumulativeNetRent = overview.cumulativeNetRent,
+                    config = overview.config,
+                    transfers = overview.transfers,
+                    onRecord = { transferKind = it },
+                    onDeleteTransfer = { confirmDeleteTransfer = it }
+                )
+            }
+            item { Text("未平倉", style = MaterialTheme.typography.titleMedium) }
+            if (overview.openRows.isEmpty()) {
+                item { HedgeHint("沒有未平倉的價差。按右下角新增。") }
+            }
+            items(overview.openRows, key = { "open-${it.spread.id}" }) { row ->
+                SpreadRowItem(row = row, onClick = { editing = row.spread }, onClose = { closing = row.spread })
+                HorizontalDivider()
+            }
+            item { Text("已平倉", style = MaterialTheme.typography.titleMedium) }
+            if (overview.closedRows.isEmpty()) {
+                item { HedgeHint("還沒有已平倉的價差。") }
+            }
+            items(overview.closedRows, key = { "closed-${it.spread.id}" }) { row ->
+                SpreadRowItem(row = row, onClick = { editing = row.spread }, onClose = null)
+                HorizontalDivider()
+            }
+            // 底部留白，最後一筆不被新增鈕擋住
+            item { Box(Modifier.padding(40.dp)) }
+        }
+    }
+
+    val overview = uiState.overview
+    val pointValue = overview?.config?.pointValue ?: OptionRentConfig.DEFAULT.pointValue
+
+    if (adding) {
+        OptionSpreadDialog(
+            initial = null,
+            today = viewModel.today(),
+            startClosed = false,
+            pointValue = pointValue,
+            onDismiss = { adding = false },
+            onConfirm = { input, onResult ->
+                viewModel.save(input) { error ->
+                    onResult(error)
+                    if (error == null) adding = false
+                }
+            }
+        )
+    }
+
+    // 修改和平倉用同一個對話框；平倉時直接勾「已平倉」
+    val target = closing ?: editing
+    if (target != null) {
+        val isClosing = closing != null
+        val dismiss = {
+            closing = null
+            editing = null
+        }
+        OptionSpreadDialog(
+            initial = target,
+            today = viewModel.today(),
+            startClosed = isClosing,
+            pointValue = pointValue,
+            onDismiss = dismiss,
+            onDelete = if (isClosing) null else ({ confirmDeleteSpread = target }),
+            onConfirm = { input, onResult ->
+                viewModel.save(input) { error ->
+                    onResult(error)
+                    if (error == null) dismiss()
+                }
+            }
+        )
+    }
+
+    confirmDeleteSpread?.let { spread ->
+        HedgeConfirmDialog(
+            title = "刪除這筆價差？",
+            message = "${spread.openDate} ${spread.type.label} ${spread.sellStrike}／${spread.buyStrike} × ${spread.sets} 組。",
+            onConfirm = {
+                viewModel.deleteSpread(spread.id)
+                confirmDeleteSpread = null
+                editing = null
+            },
+            onDismiss = { confirmDeleteSpread = null }
+        )
+    }
+
+    if (showConfig && overview != null) {
+        OptionRentConfigDialog(
+            config = overview.config,
+            onDismiss = { showConfig = false },
+            onReset = {
+                viewModel.resetConfig()
+                showConfig = false
+            },
+            onConfirm = { point, distance, lossShare, withdraw, onResult ->
+                viewModel.saveConfig(point, distance, lossShare, withdraw) { error ->
+                    onResult(error)
+                    if (error == null) showConfig = false
+                }
+            }
+        )
+    }
+
+    transferKind?.let { kind ->
+        val allocation = overview?.allocation
+        val owed = when (kind) {
+            OptionIncomeTransferKind.WITHDRAW -> allocation?.withdrawOwed
+            OptionIncomeTransferKind.REPLENISH -> allocation?.replenishOwed
+        }
+        OptionIncomeTransferDialog(
+            today = viewModel.today(),
+            initialKind = kind,
+            initialAmount = owed,
+            onDismiss = { transferKind = null },
+            onConfirm = { date, selectedKind, amountText, note, onResult ->
+                viewModel.recordTransfer(date, selectedKind, amountText, note) { error ->
+                    onResult(error)
+                    if (error == null) transferKind = null
+                }
+            }
+        )
+    }
+
+    confirmDeleteTransfer?.let { transfer ->
+        HedgeConfirmDialog(
+            title = "刪除這筆${transfer.kind.label}？",
+            message = "${transfer.date} ${transfer.kind.label} ${HedgeFormat.money(transfer.amount)}。",
+            onConfirm = {
+                viewModel.deleteTransfer(transfer.id)
+                confirmDeleteTransfer = null
+            },
+            onDismiss = { confirmDeleteTransfer = null }
+        )
+    }
+}
+
+/** 風險預算（追蹤表「收租部位紀錄」第 5 列）：只拿 Call 未平倉最大虧損對照，Put 只顯示 */
+@Composable
+private fun BudgetSection(budget: OptionRiskBudget) {
+    HedgeSectionCard(title = "風險預算") {
+        HedgeLabelValue("長方名目", HedgeFormat.money(budget.longNotional))
+        HedgeLabelValue("風險預算", HedgeFormat.money(budget.budget), emphasized = true)
+        HedgeLabelValue("Call 未平倉最大虧損", HedgeFormat.money(budget.callOpenMaxLoss))
+        HedgeLabelValue("使用率", budget.usage?.let { HedgeFormat.percent(it) } ?: "—")
+        HedgeLabelValue(
+            "狀態",
+            budget.status.label,
+            valueColor = if (budget.status == OptionBudgetStatus.OVER) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+        )
+        if (budget.remaining >= 0L) {
+            HedgeLabelValue("剩下的預算", HedgeFormat.money(budget.remaining))
+        } else {
+            HedgeLabelValue("超出預算", HedgeFormat.money(-budget.remaining), valueColor = MaterialTheme.colorScheme.error)
+        }
+        HedgeLabelValue("Put 未平倉最大虧損（只顯示）", HedgeFormat.money(budget.putOpenMaxLoss))
+        HedgeHint("長方名目 = 避險基礎 ＋ 未平倉期貨多單名目，和週檢視頁同一份計算。")
+    }
+}
+
+/** 收租組數試算：輸入寬度與收到點數，算每組最大虧損與還能開幾組（Bear Call） */
+@Composable
+private fun TrialSection(budget: OptionRiskBudget, config: OptionRentConfig) {
+    var widthText by remember { mutableStateOf("") }
+    var premiumText by remember { mutableStateOf("") }
+    HedgeSectionCard(title = "收租組數試算（Bear Call）") {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            HedgeNumberField(
+                value = widthText,
+                onValueChange = { widthText = it },
+                label = "寬度（點）",
+                modifier = Modifier.weight(1f)
+            )
+            HedgeNumberField(
+                value = premiumText,
+                onValueChange = { premiumText = it },
+                label = "收到點數",
+                decimal = true,
+                modifier = Modifier.weight(1f)
+            )
+        }
+        val width = widthText.replace(",", "").trim().toLongOrNull()?.takeIf { it > 0L }
+        val premium = Times100Parser.parse(premiumText)
+        if (width == null || premium == null) {
+            HedgeHint("例如寬度 50 點、收到 12 點。")
+            return@HedgeSectionCard
+        }
+        val perSet = OptionSpreadCalculator.figures(width, premium, 1L, config.pointValue)
+        val sets = OptionRiskBudgetCalculator.setsAvailable(budget.remaining, perSet.maxLoss)
+        HedgeLabelValue("每組最大虧損", HedgeFormat.money(perSet.maxLoss))
+        HedgeLabelValue("每組最大獲利", HedgeFormat.money(perSet.maxProfit))
+        when {
+            sets == null -> HedgeHint("收到點數要小於寬度才算得出來。", isError = true)
+            sets > 0L -> HedgeLabelValue("還能開", "$sets 組", emphasized = true)
+            else -> {
+                HedgeLabelValue("還能開", "0 組", emphasized = true)
+                // 小量試做：只提醒，不擋新增
+                HedgeHint(
+                    "預算不夠一組：開 1 組會超出預算 ${HedgeFormat.money(perSet.maxLoss - budget.remaining)}。只是提醒，照樣可以新增紀錄。",
+                    isError = true
+                )
+            }
+        }
+    }
+}
+
+/** 資金分配（追蹤表「資金分配」頁）：收租收入照提領比例拆成提領與回補 */
+@Composable
+private fun AllocationSection(
+    allocation: OptionIncomeAllocation,
+    cumulativeNetRent: Long,
+    config: OptionRentConfig,
+    transfers: List<OptionIncomeTransfer>,
+    onRecord: (OptionIncomeTransferKind) -> Unit,
+    onDeleteTransfer: (OptionIncomeTransfer) -> Unit
+) {
+    HedgeSectionCard(title = "資金分配") {
+        HedgeLabelValue("累計淨收租（已平倉）", HedgeFormat.signedMoney(cumulativeNetRent))
+        HedgeLabelValue("收租收入", HedgeFormat.money(allocation.rentIncome))
+        HedgeLabelValue("價差虧損合計（只顯示）", HedgeFormat.money(allocation.lossTotal))
+        HedgeHint("虧損已經在期貨權益數裡，和空單虧損一樣由維持率補回、檢查點賣現貨先補期貨，不從這裡扣。")
+        HorizontalDivider()
+        HedgeLabelValue("提領比例", HedgeFormat.bp(config.withdrawBp))
+        HedgeLabelValue("累計提領", HedgeFormat.money(allocation.withdrawn))
+        HedgeLabelValue("累計回補", HedgeFormat.money(allocation.replenished))
+        HedgeLabelValue("可動用額度", HedgeFormat.money(allocation.available), emphasized = true)
+        HedgeLabelValue("應提領欠額", HedgeFormat.money(allocation.withdrawOwed))
+        HedgeLabelValue("應回補欠額", HedgeFormat.money(allocation.replenishOwed))
+        HedgeHint("收租的錢走 50/50，不走空單取利的獎勵比例；從期貨帳戶出金時不要勾「空單取利出金」。")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { onRecord(OptionIncomeTransferKind.WITHDRAW) }, modifier = Modifier.weight(1f)) {
+                Text("記錄提領")
+            }
+            OutlinedButton(onClick = { onRecord(OptionIncomeTransferKind.REPLENISH) }, modifier = Modifier.weight(1f)) {
+                Text("記錄回補")
+            }
+        }
+        transfers.forEach { transfer ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("${transfer.date}　${transfer.kind.label}　${HedgeFormat.money(transfer.amount)}", style = MaterialTheme.typography.bodyMedium)
+                    if (transfer.note.isNotBlank()) HedgeHint(transfer.note)
+                }
+                TextButton(onClick = { onDeleteTransfer(transfer) }) { Text("刪除") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SpreadRowItem(row: OptionSpreadRow, onClick: () -> Unit, onClose: (() -> Unit)?) {
+    val spread = row.spread
+    val figures = row.figures
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "${spread.type.label}　${spread.sellStrike}／${spread.buyStrike} × ${spread.sets} 組",
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.titleSmall
+            )
+            val pnl = spread.realizedPnl
+            if (pnl != null) {
+                Text(
+                    HedgeFormat.signedMoney(pnl),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = if (pnl < 0L) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+                )
+            }
+        }
+        Text(
+            "進場 ${spread.openDate}" + (spread.closeDate?.let { "　出場 $it" } ?: "") +
+                "　收 ${HedgeFormat.priceInput(spread.premiumTimes100)} 點",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        HedgeHint(
+            "提前平倉門檻 ${HedgeFormat.priceInput(figures.earlyCloseThresholdTimes100)} 點　" +
+                "最大虧損 ${HedgeFormat.money(figures.maxLoss)}　最大獲利 ${HedgeFormat.money(figures.maxProfit)}"
+        )
+        if (spread.note.isNotBlank()) HedgeHint(spread.note)
+        onClose?.let { close ->
+            TextButton(onClick = close) { Text("平倉") }
+        }
+    }
+}

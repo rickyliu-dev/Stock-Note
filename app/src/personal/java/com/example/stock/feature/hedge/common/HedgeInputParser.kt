@@ -17,6 +17,13 @@ object HedgeInputParser {
             ?: throw HedgeInputException("${label}要是整數")
     }
 
+    /** 可以是負數的整數金額（卡 57 的淨已實現損益）；允許千分位逗號與前面的 +／− */
+    fun signedWholeNumber(text: String, label: String): Long {
+        val cleaned = text.trim().replace(",", "").replace("−", "-")
+        return cleaned.toLongOrNull()?.takeIf { cleaned.length <= 16 }
+            ?: throw HedgeInputException("${label}要是整數，虧損填負數")
+    }
+
     /** 價格（最多兩位小數）→ ×100 的整數 */
     fun priceTimes100(text: String, label: String): Long =
         Times100Parser.parse(text) ?: throw HedgeInputException("${label}要是數字，最多兩位小數")
