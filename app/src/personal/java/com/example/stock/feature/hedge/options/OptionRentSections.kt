@@ -2,24 +2,13 @@ package com.example.stock.feature.hedge.options
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -33,8 +22,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.stock.core.domain.hedge.calc.OptionRiskBudgetCalculator
 import com.example.stock.core.domain.hedge.calc.OptionSpreadCalculator
 import com.example.stock.core.domain.hedge.calc.OptionTakeProfitCalculator
@@ -44,246 +31,100 @@ import com.example.stock.core.domain.hedge.model.OptionIncomeAllocation
 import com.example.stock.core.domain.hedge.model.OptionIncomeTransfer
 import com.example.stock.core.domain.hedge.model.OptionIncomeTransferKind
 import com.example.stock.core.domain.hedge.model.OptionRentConfig
+import com.example.stock.core.domain.hedge.model.OptionRentOverview
 import com.example.stock.core.domain.hedge.model.OptionRiskBudget
 import com.example.stock.core.domain.hedge.model.OptionSideBudget
-import com.example.stock.core.domain.hedge.model.OptionSpread
 import com.example.stock.core.domain.hedge.model.OptionSpreadRow
 import com.example.stock.core.domain.hedge.model.OptionSpreadType
-import com.example.stock.feature.hedge.common.HedgeConfirmDialog
 import com.example.stock.feature.hedge.common.HedgeFormat
 import com.example.stock.feature.hedge.common.HedgeHint
 import com.example.stock.feature.hedge.common.HedgeLabelValue
 import com.example.stock.feature.hedge.common.HedgeNumberField
-import com.example.stock.feature.hedge.common.HedgeScaffold
 import com.example.stock.feature.hedge.common.HedgeSectionCard
 
 /**
- * 選擇權收租頁（卡 57，架構第十五節）：風險預算、收租組數試算、取利與資金分配（預留金、留存、可花、買回現貨、捐款）、未平倉與已平倉清單。
- * 損益在避險那個期貨帳戶裡；價差虧損和空單虧損一樣，由維持率補回與檢查點賣現貨先補期貨處理，這頁只記錄。
+ * 選擇權收租的各區塊（卡 57，架構第十五節）：風險預算、收租組數試算、取利與資金分配（預留金、留存、可花、買回現貨）、捐款、價差清單。
+ * 避險頁改版（2026-12-14 設計稿）後，這些區塊放在避險頁「選擇權」分頁各摘要卡的詳細頁裡，原本的選擇權收租頁拿掉。
+ * 損益在避險那個期貨帳戶裡；價差虧損和空單虧損一樣，由維持率補回與檢查點賣現貨先補期貨處理，這裡只記錄。
  * 不抓選擇權報價；預算不夠一組時只提醒，不擋新增（2026-12-14，小量試做）。
  */
-@Composable
-fun OptionRentScreen(
-    onBack: () -> Unit,
-    viewModel: OptionRentViewModel = hiltViewModel()
-) {
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    var adding by remember { mutableStateOf(false) }
-    var editing by remember { mutableStateOf<OptionSpread?>(null) }
-    var closing by remember { mutableStateOf<OptionSpread?>(null) }
-    var confirmDeleteSpread by remember { mutableStateOf<OptionSpread?>(null) }
-    var showConfig by remember { mutableStateOf(false) }
-    var transferKind by remember { mutableStateOf<OptionIncomeTransferKind?>(null) }
-    var confirmDeleteTransfer by remember { mutableStateOf<OptionIncomeTransfer?>(null) }
-    var takingProfit by remember { mutableStateOf<OptionSpreadRow?>(null) }
 
-    HedgeScaffold(
-        title = "選擇權收租",
-        onBack = onBack,
-        actions = {
-            IconButton(onClick = { showConfig = true }) {
-                Icon(Icons.Default.Settings, contentDescription = "收租參數")
-            }
-        },
-        floatingActionButton = {
-            FloatingActionButton(onClick = { adding = true }) {
-                Icon(Icons.Default.Add, contentDescription = "新增收租價差")
-            }
-        }
-    ) { padding ->
-        val overview = uiState.overview
-        if (overview == null) {
-            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
-            return@HedgeScaffold
-        }
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            item { BudgetSection(overview.budget) }
-            item { TrialSection(overview.budget, overview.config) }
-            item {
-                AllocationSection(
-                    allocation = overview.allocation,
-                    cumulativeNetRent = overview.cumulativeNetRent,
-                    transfers = overview.transfers,
-                    missingCoreTransferIds = overview.missingCoreTransferIds,
-                    onRecord = { transferKind = it },
-                    onDeleteTransfer = { confirmDeleteTransfer = it }
-                )
-            }
-            item { Text("未平倉", style = MaterialTheme.typography.titleMedium) }
-            if (overview.openRows.isEmpty()) {
-                item { HedgeHint("沒有未平倉的價差。按右下角新增。") }
-            }
-            items(overview.openRows, key = { "open-${it.spread.id}" }) { row ->
+/** 持有部位詳細頁：未平倉與已平倉的價差，按一筆可以修改，另有取利、平倉 */
+@Composable
+fun OptionPositionsDetail(overview: OptionRentOverview, dialogs: OptionRentDialogState) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Button(onClick = { dialogs.adding = true }, modifier = Modifier.fillMaxWidth()) { Text("新增價差") }
+        HedgeSectionCard(title = "未平倉") {
+            if (overview.openRows.isEmpty()) HedgeHint("沒有未平倉的價差。")
+            overview.openRows.forEachIndexed { index, row ->
+                if (index > 0) HorizontalDivider()
                 SpreadRowItem(
                     row = row,
-                    onClick = { editing = row.spread },
-                    onClose = { closing = row.spread },
-                    onTakeProfit = { takingProfit = row }
+                    onClick = { dialogs.editing = row.spread },
+                    onClose = { dialogs.closing = row.spread },
+                    onTakeProfit = { dialogs.takingProfit = row }
                 )
-                HorizontalDivider()
             }
-            item { Text("已平倉", style = MaterialTheme.typography.titleMedium) }
-            if (overview.closedRows.isEmpty()) {
-                item { HedgeHint("還沒有已平倉的價差。") }
+            HedgeHint("提前平倉門檻 = 寬度 − 收到點數。不抓選擇權報價，離門檻還有幾點要自己看。")
+        }
+        HedgeSectionCard(title = "已平倉") {
+            if (overview.closedRows.isEmpty()) HedgeHint("還沒有已平倉的價差。")
+            overview.closedRows.forEachIndexed { index, row ->
+                if (index > 0) HorizontalDivider()
+                SpreadRowItem(row = row, onClick = { dialogs.editing = row.spread }, onClose = null, onTakeProfit = { dialogs.takingProfit = row })
             }
-            items(overview.closedRows, key = { "closed-${it.spread.id}" }) { row ->
-                SpreadRowItem(row = row, onClick = { editing = row.spread }, onClose = null, onTakeProfit = { takingProfit = row })
-                HorizontalDivider()
-            }
-            // 底部留白，最後一筆不被新增鈕擋住
-            item { Box(Modifier.padding(40.dp)) }
         }
     }
+}
 
-    val overview = uiState.overview
-    val pointValue = overview?.config?.pointValue ?: OptionRentConfig.DEFAULT.pointValue
+/** 風險預算詳細頁：Call／Put 預算與組數試算 */
+@Composable
+fun OptionBudgetDetail(overview: OptionRentOverview) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        BudgetSection(overview.budget)
+        TrialSection(overview.budget, overview.config)
+    }
+}
 
-    if (adding) {
-        OptionSpreadDialog(
-            initial = null,
-            today = viewModel.today(),
-            startClosed = false,
-            pointValue = pointValue,
-            onDismiss = { adding = false },
-            onConfirm = { input, onResult ->
-                viewModel.save(input) { error ->
-                    onResult(error)
-                    if (error == null) adding = false
-                }
-            }
+/** 可用資金詳細頁：取利與資金分配，「記錄取利」在這裡 */
+@Composable
+fun OptionCashDetail(overview: OptionRentOverview, dialogs: OptionRentDialogState) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Button(
+            onClick = {
+                val rows = overview.openRows
+                if (rows.size == 1) dialogs.takingProfit = rows.first() else dialogs.pickingTakeProfit = true
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("記錄取利") }
+        AllocationSection(
+            allocation = overview.allocation,
+            cumulativeNetRent = overview.cumulativeNetRent,
+            transfers = overview.transfers.filter { it.kind != OptionIncomeTransferKind.DONATE },
+            missingCoreTransferIds = overview.missingCoreTransferIds,
+            onRecord = { dialogs.transferKind = it },
+            onDeleteTransfer = { dialogs.confirmDeleteTransfer = it }
         )
     }
+}
 
-    // 修改和平倉用同一個對話框；平倉時直接勾「已平倉」
-    val target = closing ?: editing
-    if (target != null) {
-        val isClosing = closing != null
-        val dismiss = {
-            closing = null
-            editing = null
+/** 捐款詳細頁：今年進度與捐款紀錄 */
+@Composable
+fun OptionDonationDetail(overview: OptionRentOverview, dialogs: OptionRentDialogState) {
+    val donation = overview.allocation.donation
+    HedgeSectionCard(title = "${donation.year} 年捐款") {
+        HedgeLabelValue("今年目標", HedgeFormat.money(donation.target))
+        HedgeLabelValue("已捐", HedgeFormat.money(donation.donated), emphasized = true)
+        HedgeLabelValue("還差", HedgeFormat.money(donation.remaining))
+        HedgeLabelValue("可花欠額（捐款從這裡出）", HedgeFormat.signedMoney(overview.allocation.spendOwed))
+        HedgeHint("捐款從可花的錢裡出，不照比例自動分。每年目標在設定頁的「選擇權設定」改。")
+        OutlinedButton(onClick = { dialogs.transferKind = OptionIncomeTransferKind.DONATE }, modifier = Modifier.fillMaxWidth()) {
+            Text("記一筆捐款")
         }
-        OptionSpreadDialog(
-            initial = target,
-            today = viewModel.today(),
-            startClosed = isClosing,
-            pointValue = pointValue,
-            onDismiss = dismiss,
-            onDelete = if (isClosing) null else ({ confirmDeleteSpread = target }),
-            onConfirm = { input, onResult ->
-                viewModel.save(input) { error ->
-                    onResult(error)
-                    if (error == null) dismiss()
-                }
-            }
-        )
-    }
-
-    confirmDeleteSpread?.let { spread ->
-        HedgeConfirmDialog(
-            title = "刪除這筆價差？",
-            message = "${spread.openDate} ${spread.type.label} ${spread.sellStrike}／${spread.buyStrike} × ${spread.sets} 組。",
-            onConfirm = {
-                viewModel.deleteSpread(spread.id)
-                confirmDeleteSpread = null
-                editing = null
-            },
-            onDismiss = { confirmDeleteSpread = null }
-        )
-    }
-
-    if (showConfig && overview != null) {
-        OptionRentConfigDialog(
-            config = overview.config,
-            onDismiss = { showConfig = false },
-            onReset = {
-                viewModel.resetConfig()
-                showConfig = false
-            },
-            onConfirm = { form, onResult ->
-                viewModel.saveConfig(form) { error ->
-                    onResult(error)
-                    if (error == null) showConfig = false
-                }
-            }
-        )
-    }
-
-    if (transferKind == OptionIncomeTransferKind.BUY_BACK) {
-        OptionBuyBackDialog(
-            today = viewModel.today(),
-            candidates = uiState.buyBackCandidates,
-            accountNames = uiState.accountNames,
-            owed = overview?.allocation?.buyBackOwed,
-            estimateFee = viewModel::estimateBuyBackFee,
-            onDismiss = { transferKind = null },
-            onConfirm = { date, candidate, priceText, sharesText, feeText, note, onResult ->
-                viewModel.recordBuyBack(date, candidate, priceText, sharesText, feeText, note) { error ->
-                    onResult(error)
-                    if (error == null) transferKind = null
-                }
-            }
-        )
-    }
-
-    transferKind?.takeIf { it != OptionIncomeTransferKind.BUY_BACK }?.let { kind ->
-        val allocation = overview?.allocation
-        val owed = when (kind) {
-            OptionIncomeTransferKind.SPEND -> allocation?.spendOwed
-            OptionIncomeTransferKind.BUY_BACK -> allocation?.buyBackOwed
-            OptionIncomeTransferKind.DONATE -> allocation?.donation?.remaining
-        }
-        OptionIncomeTransferDialog(
-            today = viewModel.today(),
-            initialKind = kind,
-            initialAmount = owed,
-            onDismiss = { transferKind = null },
-            onConfirm = { date, selectedKind, amountText, note, onResult ->
-                viewModel.recordTransfer(date, selectedKind, amountText, note) { error ->
-                    onResult(error)
-                    if (error == null) transferKind = null
-                }
-            }
-        )
-    }
-
-    val profitRow = takingProfit
-    if (profitRow != null && overview != null) {
-        OptionTakeProfitDialog(
-            row = profitRow,
-            config = overview.config,
-            today = viewModel.today(),
-            onDismiss = { takingProfit = null },
-            onClear = { onResult ->
-                viewModel.clearTakeProfit(profitRow.spread) { error ->
-                    onResult(error)
-                    if (error == null) takingProfit = null
-                }
-            },
-            onConfirm = { date, amountText, onResult ->
-                viewModel.recordTakeProfit(profitRow.spread, date, amountText) { error ->
-                    onResult(error)
-                    if (error == null) takingProfit = null
-                }
-            }
-        )
-    }
-
-    confirmDeleteTransfer?.let { transfer ->
-        HedgeConfirmDialog(
-            title = "刪除這筆${transfer.kind.label}？",
-            message = "${transfer.date} ${transfer.kind.label} ${HedgeFormat.money(transfer.amount)}。" +
-                if (transfer.coreTransactionId != null) "現貨帳戶裡那筆買進也會一起刪掉。" else "",
-            onConfirm = {
-                viewModel.deleteTransfer(transfer.id)
-                confirmDeleteTransfer = null
-            },
-            onDismiss = { confirmDeleteTransfer = null }
+        TransferList(
+            transfers = overview.transfers.filter { it.kind == OptionIncomeTransferKind.DONATE },
+            missingCoreTransferIds = overview.missingCoreTransferIds,
+            onDeleteTransfer = { dialogs.confirmDeleteTransfer = it }
         )
     }
 }
@@ -432,12 +273,7 @@ private fun AllocationSection(
         HedgeLabelValue("買回現貨欠額", HedgeFormat.signedMoney(allocation.buyBackOwed))
         HedgeHint("記錄買回會一起記成現貨買進，只要記一次。")
         HedgeHint("可花不進空單取利的獎勵帳戶，另外記；從期貨帳戶出金時不要勾「空單取利出金」。")
-        HorizontalDivider()
-        val donation = allocation.donation
-        Text("${donation.year} 年捐款", style = MaterialTheme.typography.titleSmall)
-        HedgeLabelValue("已捐／目標", "${HedgeFormat.money(donation.donated)}／${HedgeFormat.money(donation.target)}", emphasized = true)
-        HedgeLabelValue("今年還差", HedgeFormat.money(donation.remaining))
-        HedgeHint("捐款從可花的錢裡出，不照比例自動分。")
+        HedgeHint("捐款從可花的錢裡出，在「捐款」那張卡記。")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { onRecord(OptionIncomeTransferKind.SPEND) }, modifier = Modifier.weight(1f)) {
                 Text("記錄可花")
@@ -445,28 +281,35 @@ private fun AllocationSection(
             OutlinedButton(onClick = { onRecord(OptionIncomeTransferKind.BUY_BACK) }, modifier = Modifier.weight(1f)) {
                 Text("記錄買回")
             }
-            OutlinedButton(onClick = { onRecord(OptionIncomeTransferKind.DONATE) }, modifier = Modifier.weight(1f)) {
-                Text("記錄捐款")
-            }
         }
-        transfers.forEach { transfer ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("${transfer.date}　${transfer.kind.label}　${HedgeFormat.money(transfer.amount)}", style = MaterialTheme.typography.bodyMedium)
-                    if (transfer.note.isNotBlank()) HedgeHint(transfer.note)
-                    if (transfer.kind == OptionIncomeTransferKind.BUY_BACK) {
-                        when {
-                            transfer.id in missingCoreTransferIds -> HedgeHint(
-                                "現貨帳戶裡那筆買進已經被刪掉了，這筆還算在已記的買回裡；不要的話把這筆也刪掉。",
-                                isError = true
-                            )
-                            transfer.coreTransactionId != null -> HedgeHint("已一起記成現貨買進")
-                            else -> HedgeHint("舊紀錄，沒有連到現貨買進")
-                        }
+        TransferList(transfers, missingCoreTransferIds, onDeleteTransfer)
+    }
+}
+
+/** 可花／買回／捐款紀錄清單，每筆可以刪 */
+@Composable
+private fun TransferList(
+    transfers: List<OptionIncomeTransfer>,
+    missingCoreTransferIds: Set<Long>,
+    onDeleteTransfer: (OptionIncomeTransfer) -> Unit
+) {
+    transfers.forEach { transfer ->
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("${transfer.date}　${transfer.kind.label}　${HedgeFormat.money(transfer.amount)}", style = MaterialTheme.typography.bodyMedium)
+                if (transfer.note.isNotBlank()) HedgeHint(transfer.note)
+                if (transfer.kind == OptionIncomeTransferKind.BUY_BACK) {
+                    when {
+                        transfer.id in missingCoreTransferIds -> HedgeHint(
+                            "現貨帳戶裡那筆買進已經被刪掉了，這筆還算在已記的買回裡；不要的話把這筆也刪掉。",
+                            isError = true
+                        )
+                        transfer.coreTransactionId != null -> HedgeHint("已一起記成現貨買進")
+                        else -> HedgeHint("舊紀錄，沒有連到現貨買進")
                     }
                 }
-                TextButton(onClick = { onDeleteTransfer(transfer) }) { Text("刪除") }
             }
+            TextButton(onClick = { onDeleteTransfer(transfer) }) { Text("刪除") }
         }
     }
 }
