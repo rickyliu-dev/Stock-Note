@@ -25,7 +25,7 @@ import com.example.stock.feature.hedge.common.HedgeNumberField
 import kotlinx.datetime.LocalDate
 
 /**
- * 記錄一筆收租資金的提領或回補（卡 57）。只記錄，不寫核心帳戶。
+ * 記錄一筆收租資金的取利實收、提領或回補（卡 57）。只記錄，不寫核心帳戶。
  *
  * @param initialAmount 預設帶入的欠額（> 0 才帶）
  */
@@ -51,7 +51,7 @@ fun OptionIncomeTransferDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("記錄提領／回補") },
+        title = { Text("記錄取利／提領／回補") },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -67,7 +67,13 @@ fun OptionIncomeTransferDialog(
                         )
                     }
                 }
-                HedgeHint("只記在這頁，不會動現金帳戶。從期貨帳戶出金時，到「期貨出入金」記一筆，不要勾「空單取利出金」。")
+                HedgeHint(
+                    if (kind == OptionIncomeTransferKind.TAKE_PROFIT) {
+                        "從 00685L 賣現貨取利、用來補 OP 虧損的實收金額。只記在這頁，不會動現金帳戶。"
+                    } else {
+                        "只記在這頁，不會動現金帳戶。從期貨帳戶出金時，到「期貨出入金」記一筆，不要勾「空單取利出金」。"
+                    }
+                )
                 HedgeNumberField(value = amountText, onValueChange = { amountText = it; error = null }, label = "金額（元）")
                 OutlinedTextField(
                     value = note,

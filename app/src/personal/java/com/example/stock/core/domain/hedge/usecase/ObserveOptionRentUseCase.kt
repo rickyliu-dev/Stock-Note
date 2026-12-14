@@ -12,8 +12,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
 /**
- * 選擇權收租頁的資料（卡 57）：價差、設定、提領回補，加上週檢視頁的避險基礎與未平倉期貨多單名目（長方名目）。
- * 長方名目和週檢視頁用同一份計算，兩邊數字一致。
+ * 選擇權收租頁的資料（卡 57）：價差、設定、提領回補，加上週檢視頁的長方名目（避險基礎 ＋ 未平倉期貨多單名目）與淨空單名目。
+ * 兩個名目和週檢視頁用同一份計算，數字一致。
  */
 class ObserveOptionRentUseCase @Inject constructor(
     private val spreadRepository: OptionSpreadRepository,
@@ -23,16 +23,17 @@ class ObserveOptionRentUseCase @Inject constructor(
 ) {
 
     operator fun invoke(): Flow<OptionRentOverview> {
-        val longNotional = observeHedgeOverview()
-            .map { it.baseValue + it.notional.grossLong }
+        // 長方名目撐 Call，淨空單名目撐 Put（2026-12-14 決定）
+        val notionals = observeHedgeOverview()
+            .map { (it.baseValue + it.notional.grossLong) to it.notional.net }
             .distinctUntilChanged()
         return combine(
             spreadRepository.observeAll(),
             configRepository.observe(),
             transferRepository.observeAll(),
-            longNotional
-        ) { spreads, config, transfers, long ->
-            OptionRentOverviewBuilder.build(spreads, config, transfers, long)
+            notionals
+        ) { spreads, config, transfers, (long, short) ->
+            OptionRentOverviewBuilder.build(spreads, config, transfers, long, short)
         }
     }
 }

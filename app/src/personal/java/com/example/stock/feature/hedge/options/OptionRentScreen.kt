@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -30,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -42,8 +44,10 @@ import com.example.stock.core.domain.hedge.model.OptionIncomeTransfer
 import com.example.stock.core.domain.hedge.model.OptionIncomeTransferKind
 import com.example.stock.core.domain.hedge.model.OptionRentConfig
 import com.example.stock.core.domain.hedge.model.OptionRiskBudget
+import com.example.stock.core.domain.hedge.model.OptionSideBudget
 import com.example.stock.core.domain.hedge.model.OptionSpread
 import com.example.stock.core.domain.hedge.model.OptionSpreadRow
+import com.example.stock.core.domain.hedge.model.OptionSpreadType
 import com.example.stock.feature.hedge.common.HedgeConfirmDialog
 import com.example.stock.feature.hedge.common.HedgeFormat
 import com.example.stock.feature.hedge.common.HedgeHint
@@ -206,6 +210,8 @@ fun OptionRentScreen(
     transferKind?.let { kind ->
         val allocation = overview?.allocation
         val owed = when (kind) {
+            // 取利實收預設帶入還沒補足的虧損（取利至少要這麼多）
+            OptionIncomeTransferKind.TAKE_PROFIT -> allocation?.uncoveredLoss
             OptionIncomeTransferKind.WITHDRAW -> allocation?.withdrawOwed
             OptionIncomeTransferKind.REPLENISH -> allocation?.replenishOwed
         }
@@ -236,35 +242,53 @@ fun OptionRentScreen(
     }
 }
 
-/** 風險預算（追蹤表「收租部位紀錄」第 5 列）：只拿 Call 未平倉最大虧損對照，Put 只顯示 */
+/** 風險預算（追蹤表「收租部位紀錄」第 5 列）：Call 用長方名目、Put 用淨空單名目，分開算 */
 @Composable
 private fun BudgetSection(budget: OptionRiskBudget) {
     HedgeSectionCard(title = "風險預算") {
-        HedgeLabelValue("長方名目", HedgeFormat.money(budget.longNotional))
-        HedgeLabelValue("風險預算", HedgeFormat.money(budget.budget), emphasized = true)
-        HedgeLabelValue("Call 未平倉最大虧損", HedgeFormat.money(budget.callOpenMaxLoss))
-        HedgeLabelValue("使用率", budget.usage?.let { HedgeFormat.percent(it) } ?: "—")
-        HedgeLabelValue(
-            "狀態",
-            budget.status.label,
-            valueColor = if (budget.status == OptionBudgetStatus.OVER) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
-        )
-        if (budget.remaining >= 0L) {
-            HedgeLabelValue("剩下的預算", HedgeFormat.money(budget.remaining))
-        } else {
-            HedgeLabelValue("超出預算", HedgeFormat.money(-budget.remaining), valueColor = MaterialTheme.colorScheme.error)
-        }
-        HedgeLabelValue("Put 未平倉最大虧損（只顯示）", HedgeFormat.money(budget.putOpenMaxLoss))
+        SideBudget(budget.call, notionalLabel = "長方名目")
         HedgeHint("長方名目 = 避險基礎 ＋ 未平倉期貨多單名目，和週檢視頁同一份計算。")
+        HorizontalDivider()
+        SideBudget(budget.put, notionalLabel = "淨空單名目")
+        HedgeHint("Put 靠避險空單的獲利補，淨空單名目和週檢視頁同一份計算。空單不夠時預算是 0，只提醒，照樣可以新增。")
     }
 }
 
-/** 收租組數試算：輸入寬度與收到點數，算每組最大虧損與還能開幾組（Bear Call） */
+@Composable
+private fun SideBudget(side: OptionSideBudget, notionalLabel: String) {
+    Text(side.type.label, style = MaterialTheme.typography.titleSmall)
+    HedgeLabelValue(notionalLabel, HedgeFormat.money(side.notional))
+    HedgeLabelValue("風險預算", HedgeFormat.money(side.budget), emphasized = true)
+    HedgeLabelValue("未平倉最大虧損", HedgeFormat.money(side.openMaxLoss))
+    HedgeLabelValue("使用率", side.usage?.let { HedgeFormat.percent(it) } ?: "—")
+    HedgeLabelValue(
+        "狀態",
+        side.status.label,
+        valueColor = if (side.status == OptionBudgetStatus.OVER) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+    )
+    if (side.remaining >= 0L) {
+        HedgeLabelValue("剩下的預算", HedgeFormat.money(side.remaining))
+    } else {
+        HedgeLabelValue("超出預算", HedgeFormat.money(-side.remaining), valueColor = MaterialTheme.colorScheme.error)
+    }
+}
+
+/** 收租組數試算：選 Call 或 Put，輸入寬度與收到點數，算每組最大虧損與那一邊還能開幾組 */
 @Composable
 private fun TrialSection(budget: OptionRiskBudget, config: OptionRentConfig) {
+    var type by remember { mutableStateOf(OptionSpreadType.CALL) }
     var widthText by remember { mutableStateOf("") }
     var premiumText by remember { mutableStateOf("") }
-    HedgeSectionCard(title = "收租組數試算（Bear Call）") {
+    HedgeSectionCard(title = "收租組數試算") {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OptionSpreadType.entries.forEach { option ->
+                FilterChip(
+                    selected = type == option,
+                    onClick = { type = option },
+                    label = { Text(option.label) }
+                )
+            }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             HedgeNumberField(
                 value = widthText,
@@ -286,18 +310,19 @@ private fun TrialSection(budget: OptionRiskBudget, config: OptionRentConfig) {
             HedgeHint("例如寬度 50 點、收到 12 點。")
             return@HedgeSectionCard
         }
+        val remaining = budget.of(type).remaining
         val perSet = OptionSpreadCalculator.figures(width, premium, 1L, config.pointValue)
-        val sets = OptionRiskBudgetCalculator.setsAvailable(budget.remaining, perSet.maxLoss)
+        val sets = OptionRiskBudgetCalculator.setsAvailable(remaining, perSet.maxLoss)
         HedgeLabelValue("每組最大虧損", HedgeFormat.money(perSet.maxLoss))
         HedgeLabelValue("每組最大獲利", HedgeFormat.money(perSet.maxProfit))
         when {
             sets == null -> HedgeHint("收到點數要小於寬度才算得出來。", isError = true)
-            sets > 0L -> HedgeLabelValue("還能開", "$sets 組", emphasized = true)
+            sets > 0L -> HedgeLabelValue("${type.label} 還能開", "$sets 組", emphasized = true)
             else -> {
-                HedgeLabelValue("還能開", "0 組", emphasized = true)
+                HedgeLabelValue("${type.label} 還能開", "0 組", emphasized = true)
                 // 小量試做：只提醒，不擋新增
                 HedgeHint(
-                    "預算不夠一組：開 1 組會超出預算 ${HedgeFormat.money(perSet.maxLoss - budget.remaining)}。只是提醒，照樣可以新增紀錄。",
+                    "預算不夠一組：開 1 組會超出 ${type.label} 預算 ${HedgeFormat.money(perSet.maxLoss - remaining)}。只是提醒，照樣可以新增紀錄。",
                     isError = true
                 )
             }
@@ -305,7 +330,7 @@ private fun TrialSection(budget: OptionRiskBudget, config: OptionRentConfig) {
     }
 }
 
-/** 資金分配（追蹤表「資金分配」頁）：收租收入照提領比例拆成提領與回補 */
+/** 資金分配（追蹤表「資金分配」頁）：取利實收 ＋ 價差虧損 ＋ 收租收入照提領比例拆成提領與回補 */
 @Composable
 private fun AllocationSection(
     allocation: OptionIncomeAllocation,
@@ -317,9 +342,21 @@ private fun AllocationSection(
 ) {
     HedgeSectionCard(title = "資金分配") {
         HedgeLabelValue("累計淨收租（已平倉）", HedgeFormat.signedMoney(cumulativeNetRent))
+        HedgeLabelValue("取利實收", HedgeFormat.money(allocation.takeProfit))
+        HedgeLabelValue("價差虧損", HedgeFormat.signedMoney(allocation.lossTotal))
         HedgeLabelValue("收租收入", HedgeFormat.money(allocation.rentIncome))
-        HedgeLabelValue("價差虧損合計（只顯示）", HedgeFormat.money(allocation.lossTotal))
-        HedgeHint("虧損已經在期貨權益數裡，和空單虧損一樣由維持率補回、檢查點賣現貨先補期貨，不從這裡扣。")
+        HedgeLabelValue(
+            "可分配基數",
+            HedgeFormat.signedMoney(allocation.base),
+            valueColor = if (allocation.base < 0L) MaterialTheme.colorScheme.error else Color.Unspecified
+        )
+        if (allocation.uncoveredLoss > 0L) {
+            HedgeHint(
+                "還有 ${HedgeFormat.money(allocation.uncoveredLoss)} 的 OP 虧損沒用取利補足。" +
+                    "漲過 SC 時從 00685L 賣現貨取利，取利要大於 OP 損失，記一筆「取利實收」。",
+                isError = true
+            )
+        }
         HorizontalDivider()
         HedgeLabelValue("提領比例", HedgeFormat.bp(config.withdrawBp))
         HedgeLabelValue("累計提領", HedgeFormat.money(allocation.withdrawn))
@@ -328,6 +365,9 @@ private fun AllocationSection(
         HedgeLabelValue("應提領欠額", HedgeFormat.money(allocation.withdrawOwed))
         HedgeLabelValue("應回補欠額", HedgeFormat.money(allocation.replenishOwed))
         HedgeHint("收租的錢走 50/50，不走空單取利的獎勵比例；從期貨帳戶出金時不要勾「空單取利出金」。")
+        OutlinedButton(onClick = { onRecord(OptionIncomeTransferKind.TAKE_PROFIT) }, modifier = Modifier.fillMaxWidth()) {
+            Text("記錄取利實收")
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { onRecord(OptionIncomeTransferKind.WITHDRAW) }, modifier = Modifier.weight(1f)) {
                 Text("記錄提領")
