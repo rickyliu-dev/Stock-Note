@@ -24,8 +24,8 @@ class OptionIncomeTransferRepositoryImpl @Inject constructor(
 private fun OptionIncomeTransferEntity.toDomain() = OptionIncomeTransfer(
     id = id,
     date = parseStoredDate(date),
-    // 不認得的值當成提領，不讓整個清單讀取失敗
-    kind = OptionIncomeTransferKind.entries.firstOrNull { it.name == kind } ?: OptionIncomeTransferKind.WITHDRAW,
+    // 不認得的值當成可花，不讓整個清單讀取失敗
+    kind = OptionIncomeTransferKind.entries.firstOrNull { it.name == kind } ?: OptionIncomeTransferKind.SPEND,
     amount = amount,
     note = note
 )

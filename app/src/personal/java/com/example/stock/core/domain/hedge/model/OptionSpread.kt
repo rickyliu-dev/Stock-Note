@@ -11,8 +11,9 @@ import kotlinx.datetime.LocalDate
  * @param sets 組數，> 0
  * @param premiumTimes100 收到點數（淨權利金）×100：12 點 → 1200、0.5 點 → 50
  * @param closeDate 出場日（平倉或結算）；null = 未平倉
- * @param realizedPnl 淨已實現損益（元），抄期貨商、已扣手續費稅；平倉時一定要填，未平倉是 null。
- *   虧損一律由現貨取利補（2026-12-14 決定），所以沒有「損失由誰補」欄位
+ * @param realizedPnl 淨已實現損益（元），抄期貨商、已扣手續費稅；平倉時一定要填，未平倉是 null
+ * @param takeProfitDate 突破點位後賣現貨取利的日期；null = 還沒取利。每組只取利一次（未來人不建議重複取利）
+ * @param takeProfitAmount 取利實收（元）；和 [takeProfitDate] 一起有或一起沒有
  */
 data class OptionSpread(
     val id: Long = 0L,
@@ -24,7 +25,11 @@ data class OptionSpread(
     val premiumTimes100: Long,
     val closeDate: LocalDate? = null,
     val realizedPnl: Long? = null,
+    val takeProfitDate: LocalDate? = null,
+    val takeProfitAmount: Long? = null,
     val note: String = ""
 ) {
     val isOpen: Boolean get() = closeDate == null
+
+    val hasTakenProfit: Boolean get() = takeProfitAmount != null
 }

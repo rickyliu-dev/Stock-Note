@@ -6,7 +6,7 @@ import com.example.stock.core.domain.hedge.model.OptionRentOverview
 import com.example.stock.core.domain.hedge.model.OptionSpread
 import com.example.stock.core.domain.hedge.model.OptionSpreadRow
 
-/** 把價差、設定、取利／提領／回補與長方、淨空單名目組成選擇權收租頁的資料（卡 57）。純函式，ObserveOptionRentUseCase 用 */
+/** 把價差、設定、可花／買回紀錄與長方、淨空單名目組成選擇權收租頁的資料（卡 57）。純函式，ObserveOptionRentUseCase 用 */
 object OptionRentOverviewBuilder {
 
     fun build(
@@ -27,7 +27,7 @@ object OptionRentOverviewBuilder {
             closedRows = closedRows,
             budget = OptionRiskBudgetCalculator.budget(longNotional, shortNotional, openRows, config),
             cumulativeNetRent = closedRows.sumOf { it.spread.realizedPnl ?: 0L },
-            allocation = OptionIncomeAllocationCalculator.allocate(spreads, transfers, config.withdrawBp),
+            allocation = OptionIncomeAllocationCalculator.allocate(rows, transfers, config.spendBp),
             transfers = transfers.sortedWith(compareByDescending<OptionIncomeTransfer> { it.date }.thenByDescending { it.id })
         )
     }

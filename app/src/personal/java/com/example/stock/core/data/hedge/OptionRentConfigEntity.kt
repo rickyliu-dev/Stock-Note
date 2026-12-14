@@ -14,8 +14,10 @@ data class OptionRentConfigEntity(
     val strikeDistanceBp: Long,
     /** 虧損佔比上限（bp） */
     val lossShareBp: Long,
-    /** 提領比例（bp），其餘回補 */
-    val withdrawBp: Long
+    /** 取利倍數 ×100：建議取利 = 最大虧損 × 倍數 */
+    val takeProfitMultipleTimes100: Long,
+    /** 可用資金裡可花的比例（bp），其餘買回現貨 */
+    val spendBp: Long
 ) {
     companion object {
         const val SINGLE_ROW_ID = 1L

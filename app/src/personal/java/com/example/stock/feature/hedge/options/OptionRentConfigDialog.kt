@@ -20,7 +20,7 @@ import com.example.stock.feature.hedge.common.HedgeFormat
 import com.example.stock.feature.hedge.common.HedgeHint
 import com.example.stock.feature.hedge.common.HedgeNumberField
 
-/** 選擇權收租的參數（卡 57）：每點金額、履約價距離幅度、虧損佔比上限、提領比例 */
+/** 選擇權收租的參數（卡 57）：每點金額、履約價距離幅度、虧損佔比上限、取利倍數、可花比例 */
 @Composable
 fun OptionRentConfigDialog(
     config: OptionRentConfig,
@@ -30,14 +30,16 @@ fun OptionRentConfigDialog(
         pointValueText: String,
         distanceText: String,
         lossShareText: String,
-        withdrawText: String,
+        multipleText: String,
+        spendText: String,
         onResult: (String?) -> Unit
     ) -> Unit
 ) {
     var pointValueText by remember { mutableStateOf(config.pointValue.toString()) }
     var distanceText by remember { mutableStateOf(HedgeFormat.bpNumber(config.strikeDistanceBp)) }
     var lossShareText by remember { mutableStateOf(HedgeFormat.bpNumber(config.lossShareBp)) }
-    var withdrawText by remember { mutableStateOf(HedgeFormat.bpNumber(config.withdrawBp)) }
+    var multipleText by remember { mutableStateOf(HedgeFormat.priceInput(config.takeProfitMultipleTimes100)) }
+    var spendText by remember { mutableStateOf(HedgeFormat.bpNumber(config.spendBp)) }
     var error by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
@@ -67,20 +69,27 @@ fun OptionRentConfigDialog(
                     decimal = true,
                     supportingText = "預設 33.33%（1/3）"
                 )
-                HedgeHint("風險預算 = 長方名目 × 履約價距離幅度 × 虧損佔比上限。")
+                HedgeHint("風險預算 = 名目（Call 長方、Put 淨空單）× 履約價距離幅度 × 虧損佔比上限。")
                 HedgeNumberField(
-                    value = withdrawText,
-                    onValueChange = { withdrawText = it; error = null },
-                    label = "提領比例（%）",
+                    value = multipleText,
+                    onValueChange = { multipleText = it; error = null },
+                    label = "取利倍數",
                     decimal = true,
-                    supportingText = "其餘回補；說明書第八節是 50%"
+                    supportingText = "建議取利 = 這組最大虧損 × 倍數，預設 2"
+                )
+                HedgeNumberField(
+                    value = spendText,
+                    onValueChange = { spendText = it; error = null },
+                    label = "可花比例（%）",
+                    decimal = true,
+                    supportingText = "可用資金裡可花的比例，其餘買回現貨；預設 50%"
                 )
                 error?.let { HedgeHint(it, isError = true) }
             }
         },
         confirmButton = {
             TextButton(onClick = {
-                onConfirm(pointValueText, distanceText, lossShareText, withdrawText) { error = it }
+                onConfirm(pointValueText, distanceText, lossShareText, multipleText, spendText) { error = it }
             }) { Text("儲存") }
         },
         dismissButton = {

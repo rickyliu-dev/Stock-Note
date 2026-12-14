@@ -37,6 +37,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.stock.core.domain.hedge.calc.OptionRiskBudgetCalculator
 import com.example.stock.core.domain.hedge.calc.OptionSpreadCalculator
+import com.example.stock.core.domain.hedge.calc.OptionTakeProfitCalculator
 import com.example.stock.core.domain.hedge.calc.Times100Parser
 import com.example.stock.core.domain.hedge.model.OptionBudgetStatus
 import com.example.stock.core.domain.hedge.model.OptionIncomeAllocation
@@ -57,7 +58,7 @@ import com.example.stock.feature.hedge.common.HedgeScaffold
 import com.example.stock.feature.hedge.common.HedgeSectionCard
 
 /**
- * 選擇權收租頁（卡 57，架構第十五節）：風險預算、收租組數試算、資金分配（提領／回補）、未平倉與已平倉清單。
+ * 選擇權收租頁（卡 57，架構第十五節）：風險預算、收租組數試算、取利與資金分配（預留金、可花、買回現貨）、未平倉與已平倉清單。
  * 損益在避險那個期貨帳戶裡；價差虧損和空單虧損一樣，由維持率補回與檢查點賣現貨先補期貨處理，這頁只記錄。
  * 不抓選擇權報價；預算不夠一組時只提醒，不擋新增（2026-12-14，小量試做）。
  */
@@ -74,6 +75,7 @@ fun OptionRentScreen(
     var showConfig by remember { mutableStateOf(false) }
     var transferKind by remember { mutableStateOf<OptionIncomeTransferKind?>(null) }
     var confirmDeleteTransfer by remember { mutableStateOf<OptionIncomeTransfer?>(null) }
+    var takingProfit by remember { mutableStateOf<OptionSpreadRow?>(null) }
 
     HedgeScaffold(
         title = "選擇權收租",
@@ -118,7 +120,12 @@ fun OptionRentScreen(
                 item { HedgeHint("沒有未平倉的價差。按右下角新增。") }
             }
             items(overview.openRows, key = { "open-${it.spread.id}" }) { row ->
-                SpreadRowItem(row = row, onClick = { editing = row.spread }, onClose = { closing = row.spread })
+                SpreadRowItem(
+                    row = row,
+                    onClick = { editing = row.spread },
+                    onClose = { closing = row.spread },
+                    onTakeProfit = { takingProfit = row }
+                )
                 HorizontalDivider()
             }
             item { Text("已平倉", style = MaterialTheme.typography.titleMedium) }
@@ -126,7 +133,7 @@ fun OptionRentScreen(
                 item { HedgeHint("還沒有已平倉的價差。") }
             }
             items(overview.closedRows, key = { "closed-${it.spread.id}" }) { row ->
-                SpreadRowItem(row = row, onClick = { editing = row.spread }, onClose = null)
+                SpreadRowItem(row = row, onClick = { editing = row.spread }, onClose = null, onTakeProfit = { takingProfit = row })
                 HorizontalDivider()
             }
             // 底部留白，最後一筆不被新增鈕擋住
@@ -210,10 +217,8 @@ fun OptionRentScreen(
     transferKind?.let { kind ->
         val allocation = overview?.allocation
         val owed = when (kind) {
-            // 取利實收預設帶入還沒補足的虧損（取利至少要這麼多）
-            OptionIncomeTransferKind.TAKE_PROFIT -> allocation?.uncoveredLoss
-            OptionIncomeTransferKind.WITHDRAW -> allocation?.withdrawOwed
-            OptionIncomeTransferKind.REPLENISH -> allocation?.replenishOwed
+            OptionIncomeTransferKind.SPEND -> allocation?.spendOwed
+            OptionIncomeTransferKind.BUY_BACK -> allocation?.buyBackOwed
         }
         OptionIncomeTransferDialog(
             today = viewModel.today(),
@@ -224,6 +229,28 @@ fun OptionRentScreen(
                 viewModel.recordTransfer(date, selectedKind, amountText, note) { error ->
                     onResult(error)
                     if (error == null) transferKind = null
+                }
+            }
+        )
+    }
+
+    val profitRow = takingProfit
+    if (profitRow != null && overview != null) {
+        OptionTakeProfitDialog(
+            row = profitRow,
+            config = overview.config,
+            today = viewModel.today(),
+            onDismiss = { takingProfit = null },
+            onClear = { onResult ->
+                viewModel.clearTakeProfit(profitRow.spread) { error ->
+                    onResult(error)
+                    if (error == null) takingProfit = null
+                }
+            },
+            onConfirm = { date, amountText, onResult ->
+                viewModel.recordTakeProfit(profitRow.spread, date, amountText) { error ->
+                    onResult(error)
+                    if (error == null) takingProfit = null
                 }
             }
         )
@@ -315,6 +342,10 @@ private fun TrialSection(budget: OptionRiskBudget, config: OptionRentConfig) {
         val sets = OptionRiskBudgetCalculator.setsAvailable(remaining, perSet.maxLoss)
         HedgeLabelValue("每組最大虧損", HedgeFormat.money(perSet.maxLoss))
         HedgeLabelValue("每組最大獲利", HedgeFormat.money(perSet.maxProfit))
+        HedgeLabelValue(
+            "突破時建議取利（每組）",
+            HedgeFormat.money(OptionTakeProfitCalculator.suggested(perSet.maxLoss, config.takeProfitMultipleTimes100))
+        )
         when {
             sets == null -> HedgeHint("收到點數要小於寬度才算得出來。", isError = true)
             sets > 0L -> HedgeLabelValue("${type.label} 還能開", "$sets 組", emphasized = true)
@@ -330,7 +361,10 @@ private fun TrialSection(budget: OptionRiskBudget, config: OptionRentConfig) {
     }
 }
 
-/** 資金分配（追蹤表「資金分配」頁）：取利實收 ＋ 價差虧損 ＋ 收租收入照提領比例拆成提領與回補 */
+/**
+ * 資金分配（2026-12-14 決定）：取利先扣預留金，其餘是可用資金；結算後預留金和租金轉可用。
+ * 可用資金照可花比例分成可花與買回現貨。
+ */
 @Composable
 private fun AllocationSection(
     allocation: OptionIncomeAllocation,
@@ -341,39 +375,35 @@ private fun AllocationSection(
     onDeleteTransfer: (OptionIncomeTransfer) -> Unit
 ) {
     HedgeSectionCard(title = "資金分配") {
+        HedgeLabelValue("取利實收合計", HedgeFormat.money(allocation.takeProfitTotal))
+        HedgeLabelValue("預留金（未平倉）", HedgeFormat.money(allocation.reserved))
         HedgeLabelValue("累計淨收租（已平倉）", HedgeFormat.signedMoney(cumulativeNetRent))
-        HedgeLabelValue("取利實收", HedgeFormat.money(allocation.takeProfit))
-        HedgeLabelValue("價差虧損", HedgeFormat.signedMoney(allocation.lossTotal))
-        HedgeLabelValue("收租收入", HedgeFormat.money(allocation.rentIncome))
         HedgeLabelValue(
-            "可分配基數",
-            HedgeFormat.signedMoney(allocation.base),
-            valueColor = if (allocation.base < 0L) MaterialTheme.colorScheme.error else Color.Unspecified
+            "可用資金",
+            HedgeFormat.signedMoney(allocation.available),
+            valueColor = if (allocation.available < 0L) MaterialTheme.colorScheme.error else Color.Unspecified,
+            emphasized = true
         )
-        if (allocation.uncoveredLoss > 0L) {
+        HedgeHint("可用資金 = 取利 − 預留金 ＋ 已平倉損益。虧滿由預留金付；虧一部分，剩下的預留金轉可用；沒被突破，預留金和租金都轉可用。")
+        if (allocation.lossBeyondReserve > 0L) {
             HedgeHint(
-                "還有 ${HedgeFormat.money(allocation.uncoveredLoss)} 的 OP 虧損沒用取利補足。" +
-                    "漲過 SC 時從 00685L 賣現貨取利，取利要大於 OP 損失，記一筆「取利實收」。",
+                "有 ${HedgeFormat.money(allocation.lossBeyondReserve)} 的虧損超過預留金（沒取利或取利不夠），已經從可用資金扣掉。",
                 isError = true
             )
         }
         HorizontalDivider()
-        HedgeLabelValue("提領比例", HedgeFormat.bp(config.withdrawBp))
-        HedgeLabelValue("累計提領", HedgeFormat.money(allocation.withdrawn))
-        HedgeLabelValue("累計回補", HedgeFormat.money(allocation.replenished))
-        HedgeLabelValue("可動用額度", HedgeFormat.money(allocation.available), emphasized = true)
-        HedgeLabelValue("應提領欠額", HedgeFormat.money(allocation.withdrawOwed))
-        HedgeLabelValue("應回補欠額", HedgeFormat.money(allocation.replenishOwed))
-        HedgeHint("收租的錢走 50/50，不走空單取利的獎勵比例；從期貨帳戶出金時不要勾「空單取利出金」。")
-        OutlinedButton(onClick = { onRecord(OptionIncomeTransferKind.TAKE_PROFIT) }, modifier = Modifier.fillMaxWidth()) {
-            Text("記錄取利實收")
-        }
+        HedgeLabelValue("可花比例", HedgeFormat.bp(config.spendBp))
+        HedgeLabelValue("可花：應得／已記", "${HedgeFormat.money(allocation.spendShare)}／${HedgeFormat.money(allocation.spent)}")
+        HedgeLabelValue("可花欠額", HedgeFormat.signedMoney(allocation.spendOwed))
+        HedgeLabelValue("買回現貨：應得／已記", "${HedgeFormat.money(allocation.buyBackShare)}／${HedgeFormat.money(allocation.boughtBack)}")
+        HedgeLabelValue("買回現貨欠額", HedgeFormat.signedMoney(allocation.buyBackOwed))
+        HedgeHint("可花不進空單取利的獎勵帳戶，另外記；從期貨帳戶出金時不要勾「空單取利出金」。")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { onRecord(OptionIncomeTransferKind.WITHDRAW) }, modifier = Modifier.weight(1f)) {
-                Text("記錄提領")
+            OutlinedButton(onClick = { onRecord(OptionIncomeTransferKind.SPEND) }, modifier = Modifier.weight(1f)) {
+                Text("記錄可花")
             }
-            OutlinedButton(onClick = { onRecord(OptionIncomeTransferKind.REPLENISH) }, modifier = Modifier.weight(1f)) {
-                Text("記錄回補")
+            OutlinedButton(onClick = { onRecord(OptionIncomeTransferKind.BUY_BACK) }, modifier = Modifier.weight(1f)) {
+                Text("記錄買回")
             }
         }
         transfers.forEach { transfer ->
@@ -389,7 +419,12 @@ private fun AllocationSection(
 }
 
 @Composable
-private fun SpreadRowItem(row: OptionSpreadRow, onClick: () -> Unit, onClose: (() -> Unit)?) {
+private fun SpreadRowItem(
+    row: OptionSpreadRow,
+    onClick: () -> Unit,
+    onClose: (() -> Unit)?,
+    onTakeProfit: () -> Unit
+) {
     val spread = row.spread
     val figures = row.figures
     Column(
@@ -424,9 +459,16 @@ private fun SpreadRowItem(row: OptionSpreadRow, onClick: () -> Unit, onClose: ((
             "提前平倉門檻 ${HedgeFormat.priceInput(figures.earlyCloseThresholdTimes100)} 點　" +
                 "最大虧損 ${HedgeFormat.money(figures.maxLoss)}　最大獲利 ${HedgeFormat.money(figures.maxProfit)}"
         )
+        spread.takeProfitAmount?.let { amount ->
+            val reserve = OptionTakeProfitCalculator.reserve(amount, figures.maxLoss)
+            HedgeHint("${spread.takeProfitDate} 取利 ${HedgeFormat.money(amount)}：預留金 ${HedgeFormat.money(reserve)}、可用 ${HedgeFormat.money(amount - reserve)}")
+        }
         if (spread.note.isNotBlank()) HedgeHint(spread.note)
-        onClose?.let { close ->
-            TextButton(onClick = close) { Text("平倉") }
+        Row {
+            TextButton(onClick = onTakeProfit) { Text(if (spread.hasTakenProfit) "改取利" else "取利") }
+            onClose?.let { close ->
+                TextButton(onClick = close) { Text("平倉") }
+            }
         }
     }
 }

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.stock.core.domain.hedge.model.OptionIncomeTransfer
 import com.example.stock.core.domain.hedge.model.OptionIncomeTransferKind
 import com.example.stock.core.domain.hedge.model.OptionRentConfig
+import com.example.stock.core.domain.hedge.model.OptionSpread
 import com.example.stock.core.domain.hedge.repository.HedgeClock
 import com.example.stock.core.domain.hedge.repository.OptionIncomeTransferRepository
 import com.example.stock.core.domain.hedge.repository.OptionRentConfigRepository
@@ -56,7 +57,8 @@ class OptionRentViewModel @Inject constructor(
         pointValueText: String,
         distanceText: String,
         lossShareText: String,
-        withdrawText: String,
+        multipleText: String,
+        spendText: String,
         onResult: (String?) -> Unit
     ) {
         launchHedgeInput(onResult) {
@@ -65,9 +67,29 @@ class OptionRentViewModel @Inject constructor(
                     pointValue = HedgeInputParser.wholeNumber(pointValueText, "每點金額"),
                     strikeDistanceBp = HedgeInputParser.percentToBp(distanceText, "履約價距離幅度"),
                     lossShareBp = HedgeInputParser.percentToBp(lossShareText, "虧損佔比上限"),
-                    withdrawBp = HedgeInputParser.percentToBp(withdrawText, "提領比例")
+                    takeProfitMultipleTimes100 = HedgeInputParser.priceTimes100(multipleText, "取利倍數"),
+                    spendBp = HedgeInputParser.percentToBp(spendText, "可花比例")
                 )
             )
+        }
+    }
+
+    /** 記錄（或修改）這組的取利；每組只有一筆取利 */
+    fun recordTakeProfit(spread: OptionSpread, date: LocalDate, amountText: String, onResult: (String?) -> Unit) {
+        launchHedgeInput(onResult) {
+            saveSpread(
+                spread.copy(
+                    takeProfitDate = date,
+                    takeProfitAmount = HedgeInputParser.wholeNumber(amountText, "取利實收")
+                )
+            )
+        }
+    }
+
+    /** 清掉這組的取利（記錯時用） */
+    fun clearTakeProfit(spread: OptionSpread, onResult: (String?) -> Unit) {
+        launchHedgeInput(onResult) {
+            saveSpread(spread.copy(takeProfitDate = null, takeProfitAmount = null))
         }
     }
 

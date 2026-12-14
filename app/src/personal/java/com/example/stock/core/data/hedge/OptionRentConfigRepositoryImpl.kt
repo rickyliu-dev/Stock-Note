@@ -29,7 +29,8 @@ private fun OptionRentConfigEntity.toDomain() = OptionRentConfig(
     pointValue = pointValue,
     strikeDistanceBp = strikeDistanceBp,
     lossShareBp = lossShareBp,
-    withdrawBp = withdrawBp
+    takeProfitMultipleTimes100 = takeProfitMultipleTimes100,
+    spendBp = spendBp
 )
 
 private fun OptionRentConfig.toEntity() = OptionRentConfigEntity(
@@ -37,5 +38,6 @@ private fun OptionRentConfig.toEntity() = OptionRentConfigEntity(
     pointValue = pointValue,
     strikeDistanceBp = strikeDistanceBp,
     lossShareBp = lossShareBp,
-    withdrawBp = withdrawBp
+    takeProfitMultipleTimes100 = takeProfitMultipleTimes100,
+    spendBp = spendBp
 )

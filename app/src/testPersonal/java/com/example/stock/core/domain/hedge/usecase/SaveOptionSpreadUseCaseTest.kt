@@ -85,6 +85,26 @@ class SaveOptionSpreadUseCaseTest {
     }
 
     @Test
+    fun `取利要同時有日期和金額 金額大於 0 日期不早於進場日`() = runTest {
+        assertRejected(call.copy(takeProfitDate = open), "取利要同時有日期和金額")
+        assertRejected(call.copy(takeProfitAmount = 3_000L), "取利要同時有日期和金額")
+        assertRejected(call.copy(takeProfitDate = open, takeProfitAmount = 0L), "取利實收要大於 0")
+        assertRejected(
+            call.copy(takeProfitDate = LocalDate(2026, 11, 30), takeProfitAmount = 3_000L),
+            "取利日不能早於進場日"
+        )
+    }
+
+    @Test
+    fun `取利存在同一組上 改價差不會弄丟`() = runTest {
+        val id = save(call.copy(takeProfitDate = LocalDate(2026, 12, 3), takeProfitAmount = 3_000L))
+        val saved = repository.getById(id)!!
+        save(saved.copy(note = "改備註"))
+        assertEquals(3_000L, repository.getById(id)!!.takeProfitAmount)
+        assertEquals(LocalDate(2026, 12, 3), repository.getById(id)!!.takeProfitDate)
+    }
+
+    @Test
     fun `一組最大虧損超過預算也照樣能存`() = runTest {
         // 寬 100、收 10 點 → 最大虧損 4,500，比 107 萬名目的預算 3,566 大；存檔不檢查預算
         val id = save(call.copy(sellStrike = 49_600L, buyStrike = 49_700L, premiumTimes100 = 1_000L))

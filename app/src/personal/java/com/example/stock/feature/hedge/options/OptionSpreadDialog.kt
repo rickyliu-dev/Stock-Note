@@ -137,7 +137,9 @@ fun OptionSpreadDialog(
                     closed = closed,
                     closeDate = closeDate,
                     realizedPnlText = realizedText,
-                    note = note
+                    note = note,
+                    takeProfitDate = initial?.takeProfitDate,
+                    takeProfitAmount = initial?.takeProfitAmount
                 )
                 onConfirm(input) { error = it }
             }) { Text("儲存") }

@@ -1,16 +1,13 @@
 package com.example.stock.core.domain.hedge.model
 
-/** 收租資金分配的紀錄類型（卡 57，追蹤表「資金分配」頁的取利實收／提領／回補） */
+/**
+ * 收租可用資金的去處（卡 57，2026-12-14 決定）：可用資金照設定的比例分成「可花」和「買回現貨」。
+ * 取利本身記在每組價差上（OptionSpread.takeProfitAmount），不在這裡。
+ */
 enum class OptionIncomeTransferKind(val label: String) {
-    /**
-     * 取利實收：OP 被突破（漲過 SC）時從 00685L 賣現貨取利的實收金額，用來補價差虧損。
-     * 取利金額要大於 OP 損失，多出來的才進 50/50（2026-12-14 決定）
-     */
-    TAKE_PROFIT("取利實收"),
+    /** 可花：生活支出。不進空單取利的 X% 獎勵帳戶，另外顯示 */
+    SPEND("可花"),
 
-    /** 轉到記帳 App 的「可提領」 */
-    WITHDRAW("提領"),
-
-    /** 轉到「回補」，之後買回現貨 */
-    REPLENISH("回補")
+    /** 買回現貨：指數回到建議進場點以下時買回 */
+    BUY_BACK("買回現貨")
 }

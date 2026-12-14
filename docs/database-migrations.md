@@ -68,7 +68,7 @@
 | 14 | 卡 56（AutoMigration）：新增 futures_cash_transfer（期貨出入金紀錄：id 自動產生、date ISO 字串、direction WITHDRAW／DEPOSIT、amount、cashAccountId、coreTransactionId 可為 null、note），不建外鍵；刪除核心帳戶時不刪 |
 | 15 | 雜項 28（AutoMigration）：新增 swing_debt_repayment（季結算以外償還前季欠帳：id 自動產生、date ISO 字串、amount、transactionId 對應核心出金可為 null、createdCoreWithdrawal、note），不建外鍵。金額從日期所在那一季結算的 E 扣掉，對應的核心出金不算進那一季的 C |
 | 16 | 說明書 v0.11 空單取利獎勵（AutoMigration）：hedge_rules 加 shortProfitRewardPct（X%，預設 10，0–100）；futures_cash_transfer 加 rewardAmount（預設 0，空單取利出金轉進獎勵帳戶的金額，核心那筆金額 = amount − rewardAmount；全部進獎勵時 coreTransactionId 為 null） |
-| 17 | 卡 57 選擇權收租（AutoMigration）：新增三張表，不建外鍵。option_spread（收租價差：id 自動產生、openDate ISO、type CALL／PUT、sellStrike、buyStrike、sets、premiumTimes100、closeDate 可為 null、realizedPnl 可為 null、note）、option_rent_config（固定一列 id = 1：pointValue、strikeDistanceBp、lossShareBp、withdrawBp；沒有資料列時用預設 50／100／3333／5000）、option_income_transfer（收租取利實收／提領／回補紀錄：id、date ISO、kind TAKE_PROFIT／WITHDRAW／REPLENISH、amount、note；只記錄，不寫核心帳戶）。`17.json` 第一次編譯時產生，要一起 commit |
+| 17 | 卡 57 選擇權收租（AutoMigration）：新增三張表，不建外鍵。option_spread（收租價差：id 自動產生、openDate ISO、type CALL／PUT、sellStrike、buyStrike、sets、premiumTimes100、closeDate 可為 null、realizedPnl 可為 null、takeProfitDate 可為 null、takeProfitAmount 可為 null、note）、option_rent_config（固定一列 id = 1：pointValue、strikeDistanceBp、lossShareBp、takeProfitMultipleTimes100、spendBp；沒有資料列時用預設 50／100／3333／200／5000）、option_income_transfer（收租可用資金的去處：id、date ISO、kind SPEND（可花）／BUY_BACK（買回現貨）、amount、note；只記錄，不寫核心帳戶）。`17.json` 第一次編譯時產生，要一起 commit |
 
 - 表與表之間不建外鍵（用代碼對應）：刪除契約設定前由 `DeleteFuturesContractSpecUseCase` 檢查有沒有部位在用。
 - `futures_contract_spec` 的四筆預設契約不是在遷移時寫入，而是 `FuturesContractSpecRepositoryImpl` 開始觀察前「表是空的才寫入」，

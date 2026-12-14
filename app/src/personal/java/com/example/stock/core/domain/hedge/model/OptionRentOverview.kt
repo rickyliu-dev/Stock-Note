@@ -6,7 +6,7 @@ package com.example.stock.core.domain.hedge.model
  * @param openRows 未平倉，進場日新的在前
  * @param closedRows 已平倉，出場日新的在前
  * @param cumulativeNetRent 累計淨收租（元）= 已平倉淨已實現損益合計（含虧損）
- * @param transfers 提領／回補紀錄，日期新的在前
+ * @param transfers 可花／買回現貨紀錄，日期新的在前
  */
 data class OptionRentOverview(
     val config: OptionRentConfig,

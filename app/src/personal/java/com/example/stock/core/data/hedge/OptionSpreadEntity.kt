@@ -26,5 +26,9 @@ data class OptionSpreadEntity(
     val closeDate: String?,
     /** 淨已實現損益（元）；未平倉是 null */
     val realizedPnl: Long?,
+    /** 取利日 ISO；null = 還沒取利 */
+    val takeProfitDate: String?,
+    /** 取利實收（元）；null = 還沒取利 */
+    val takeProfitAmount: Long?,
     val note: String
 )

@@ -5,7 +5,7 @@ import com.example.stock.core.domain.hedge.model.OptionIncomeTransfer
 import com.example.stock.core.domain.hedge.repository.OptionIncomeTransferRepository
 import javax.inject.Inject
 
-/** 記錄一筆收租資金的取利實收、提領或回補（卡 57）。只記錄，不寫核心帳戶 */
+/** 記錄一筆收租可用資金的可花或買回現貨（卡 57）。只記錄，不寫核心帳戶 */
 class AddOptionIncomeTransferUseCase @Inject constructor(
     private val repository: OptionIncomeTransferRepository
 ) {
