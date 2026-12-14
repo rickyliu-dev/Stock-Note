@@ -2,16 +2,22 @@ package com.example.stock.feature.hedge.options
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.stock.core.domain.hedge.model.OptionBuyBackInput
 import com.example.stock.core.domain.hedge.model.OptionIncomeTransfer
 import com.example.stock.core.domain.hedge.model.OptionIncomeTransferKind
 import com.example.stock.core.domain.hedge.model.OptionRentConfig
 import com.example.stock.core.domain.hedge.model.OptionSpread
+import com.example.stock.core.domain.hedge.model.HedgeSymbolRow
+import com.example.stock.core.domain.hedge.model.HedgeInputException
+import com.example.stock.core.domain.hedge.repository.CoreSpotBuyWriter
 import com.example.stock.core.domain.hedge.repository.HedgeClock
-import com.example.stock.core.domain.hedge.repository.OptionIncomeTransferRepository
 import com.example.stock.core.domain.hedge.repository.OptionRentConfigRepository
 import com.example.stock.core.domain.hedge.repository.OptionSpreadRepository
 import com.example.stock.core.domain.hedge.usecase.AddOptionIncomeTransferUseCase
+import com.example.stock.core.domain.hedge.usecase.DeleteOptionIncomeTransferUseCase
+import com.example.stock.core.domain.hedge.usecase.ObserveHedgeSymbolsUseCase
 import com.example.stock.core.domain.hedge.usecase.ObserveOptionRentUseCase
+import com.example.stock.core.domain.hedge.usecase.RecordOptionBuyBackUseCase
 import com.example.stock.core.domain.hedge.usecase.SaveOptionSpreadUseCase
 import com.example.stock.core.domain.hedge.usecase.UpdateOptionRentConfigUseCase
 import com.example.stock.feature.hedge.common.HedgeInputParser
@@ -20,7 +26,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
@@ -29,17 +35,27 @@ import kotlinx.datetime.LocalDate
 @HiltViewModel
 class OptionRentViewModel @Inject constructor(
     observeOptionRent: ObserveOptionRentUseCase,
+    observeHedgeSymbols: ObserveHedgeSymbolsUseCase,
     private val saveSpread: SaveOptionSpreadUseCase,
     private val updateConfig: UpdateOptionRentConfigUseCase,
     private val addTransfer: AddOptionIncomeTransferUseCase,
+    private val recordBuyBackUseCase: RecordOptionBuyBackUseCase,
+    private val deleteTransferUseCase: DeleteOptionIncomeTransferUseCase,
+    private val coreSpotBuyWriter: CoreSpotBuyWriter,
     private val spreadRepository: OptionSpreadRepository,
     private val configRepository: OptionRentConfigRepository,
-    private val transferRepository: OptionIncomeTransferRepository,
     private val clock: HedgeClock
 ) : ViewModel() {
 
-    val uiState: StateFlow<OptionRentUiState> = observeOptionRent()
-        .map { OptionRentUiState(overview = it) }
+    val uiState: StateFlow<OptionRentUiState> = combine(observeOptionRent(), observeHedgeSymbols()) { overview, symbols ->
+        OptionRentUiState(
+            overview = overview,
+            buyBackCandidates = symbols.groups
+                .flatMap { it.rows }
+                .filter { it.isHedgeCurrency && (it.hasHolding || it.includeInExposure) },
+            accountNames = symbols.groups.associate { it.accountId to it.accountName }
+        )
+    }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), OptionRentUiState())
 
     fun today(): LocalDate = clock.today()
@@ -112,7 +128,43 @@ class OptionRentViewModel @Inject constructor(
         }
     }
 
+    /** 記錄收租買回：同時寫進核心那個帳戶的現貨買進；手續費空白時自動估 */
+    fun recordBuyBack(
+        date: LocalDate,
+        candidate: HedgeSymbolRow?,
+        priceText: String,
+        sharesText: String,
+        feeText: String,
+        note: String,
+        onResult: (String?) -> Unit
+    ) {
+        launchHedgeInput(onResult) {
+            val picked = candidate ?: throw HedgeInputException("請選要買回的標的")
+            recordBuyBackUseCase(
+                OptionBuyBackInput(
+                    date = date,
+                    accountId = picked.accountId,
+                    symbol = picked.symbol,
+                    name = picked.name,
+                    priceTimes100 = HedgeInputParser.priceTimes100(priceText, "成交價"),
+                    shares = HedgeInputParser.wholeNumber(sharesText, "股數"),
+                    fee = feeText.trim().takeIf { it.isNotEmpty() }?.let { HedgeInputParser.wholeNumber(it, "手續費") },
+                    note = note
+                )
+            )
+        }
+    }
+
+    /** 照台股設定估手續費；成交價或股數還沒填好時回傳 null */
+    suspend fun estimateBuyBackFee(symbol: String, priceText: String, sharesText: String): Long? {
+        val price = runCatching { HedgeInputParser.priceTimes100(priceText, "成交價") }.getOrNull() ?: return null
+        val shares = runCatching { HedgeInputParser.wholeNumber(sharesText, "股數") }.getOrNull() ?: return null
+        if (price <= 0L || shares <= 0L || shares > Int.MAX_VALUE) return null
+        return coreSpotBuyWriter.estimateFee(symbol, price, shares)
+    }
+
+    /** 刪除可花／買回／捐款紀錄；買回會連同核心那筆現貨買進一起刪 */
     fun deleteTransfer(id: Long) {
-        viewModelScope.launch { transferRepository.delete(id) }
+        viewModelScope.launch { deleteTransferUseCase(id) }
     }
 }

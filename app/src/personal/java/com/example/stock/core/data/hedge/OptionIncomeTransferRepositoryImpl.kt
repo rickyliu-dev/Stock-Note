@@ -16,6 +16,8 @@ class OptionIncomeTransferRepositoryImpl @Inject constructor(
     override fun observeAll(): Flow<List<OptionIncomeTransfer>> =
         dao.observeAll().map { list -> list.map { it.toDomain() } }
 
+    override suspend fun getById(id: Long): OptionIncomeTransfer? = dao.getById(id)?.toDomain()
+
     override suspend fun add(transfer: OptionIncomeTransfer): Long = dao.insert(transfer.toEntity())
 
     override suspend fun delete(id: Long) = dao.deleteById(id)
@@ -27,7 +29,8 @@ private fun OptionIncomeTransferEntity.toDomain() = OptionIncomeTransfer(
     // 不認得的值當成可花，不讓整個清單讀取失敗
     kind = OptionIncomeTransferKind.entries.firstOrNull { it.name == kind } ?: OptionIncomeTransferKind.SPEND,
     amount = amount,
-    note = note
+    note = note,
+    coreTransactionId = coreTransactionId
 )
 
 private fun OptionIncomeTransfer.toEntity() = OptionIncomeTransferEntity(
@@ -35,5 +38,6 @@ private fun OptionIncomeTransfer.toEntity() = OptionIncomeTransferEntity(
     date = date.toString(),
     kind = kind.name,
     amount = amount,
-    note = note
+    note = note,
+    coreTransactionId = coreTransactionId
 )

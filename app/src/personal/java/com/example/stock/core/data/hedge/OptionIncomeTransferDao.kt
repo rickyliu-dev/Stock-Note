@@ -12,6 +12,9 @@ interface OptionIncomeTransferDao {
     @Query("SELECT * FROM option_income_transfer ORDER BY date DESC, id DESC")
     fun observeAll(): Flow<List<OptionIncomeTransferEntity>>
 
+    @Query("SELECT * FROM option_income_transfer WHERE id = :id")
+    suspend fun getById(id: Long): OptionIncomeTransferEntity?
+
     @Insert
     suspend fun insert(transfer: OptionIncomeTransferEntity): Long
 

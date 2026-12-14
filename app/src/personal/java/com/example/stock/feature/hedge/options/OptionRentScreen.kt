@@ -110,6 +110,7 @@ fun OptionRentScreen(
                     allocation = overview.allocation,
                     cumulativeNetRent = overview.cumulativeNetRent,
                     transfers = overview.transfers,
+                    missingCoreTransferIds = overview.missingCoreTransferIds,
                     onRecord = { transferKind = it },
                     onDeleteTransfer = { confirmDeleteTransfer = it }
                 )
@@ -213,7 +214,24 @@ fun OptionRentScreen(
         )
     }
 
-    transferKind?.let { kind ->
+    if (transferKind == OptionIncomeTransferKind.BUY_BACK) {
+        OptionBuyBackDialog(
+            today = viewModel.today(),
+            candidates = uiState.buyBackCandidates,
+            accountNames = uiState.accountNames,
+            owed = overview?.allocation?.buyBackOwed,
+            estimateFee = viewModel::estimateBuyBackFee,
+            onDismiss = { transferKind = null },
+            onConfirm = { date, candidate, priceText, sharesText, feeText, note, onResult ->
+                viewModel.recordBuyBack(date, candidate, priceText, sharesText, feeText, note) { error ->
+                    onResult(error)
+                    if (error == null) transferKind = null
+                }
+            }
+        )
+    }
+
+    transferKind?.takeIf { it != OptionIncomeTransferKind.BUY_BACK }?.let { kind ->
         val allocation = overview?.allocation
         val owed = when (kind) {
             OptionIncomeTransferKind.SPEND -> allocation?.spendOwed
@@ -259,7 +277,8 @@ fun OptionRentScreen(
     confirmDeleteTransfer?.let { transfer ->
         HedgeConfirmDialog(
             title = "刪除這筆${transfer.kind.label}？",
-            message = "${transfer.date} ${transfer.kind.label} ${HedgeFormat.money(transfer.amount)}。",
+            message = "${transfer.date} ${transfer.kind.label} ${HedgeFormat.money(transfer.amount)}。" +
+                if (transfer.coreTransactionId != null) "現貨帳戶裡那筆買進也會一起刪掉。" else "",
             onConfirm = {
                 viewModel.deleteTransfer(transfer.id)
                 confirmDeleteTransfer = null
@@ -370,6 +389,7 @@ private fun AllocationSection(
     allocation: OptionIncomeAllocation,
     cumulativeNetRent: Long,
     transfers: List<OptionIncomeTransfer>,
+    missingCoreTransferIds: Set<Long>,
     onRecord: (OptionIncomeTransferKind) -> Unit,
     onDeleteTransfer: (OptionIncomeTransfer) -> Unit
 ) {
@@ -410,6 +430,7 @@ private fun AllocationSection(
         HedgeLabelValue("可花欠額", HedgeFormat.signedMoney(allocation.spendOwed))
         HedgeLabelValue("買回現貨：應得／已記", "${HedgeFormat.money(allocation.buyBackShare)}／${HedgeFormat.money(allocation.boughtBack)}")
         HedgeLabelValue("買回現貨欠額", HedgeFormat.signedMoney(allocation.buyBackOwed))
+        HedgeHint("記錄買回會一起記成現貨買進，只要記一次。")
         HedgeHint("可花不進空單取利的獎勵帳戶，另外記；從期貨帳戶出金時不要勾「空單取利出金」。")
         HorizontalDivider()
         val donation = allocation.donation
@@ -433,6 +454,16 @@ private fun AllocationSection(
                 Column(modifier = Modifier.weight(1f)) {
                     Text("${transfer.date}　${transfer.kind.label}　${HedgeFormat.money(transfer.amount)}", style = MaterialTheme.typography.bodyMedium)
                     if (transfer.note.isNotBlank()) HedgeHint(transfer.note)
+                    if (transfer.kind == OptionIncomeTransferKind.BUY_BACK) {
+                        when {
+                            transfer.id in missingCoreTransferIds -> HedgeHint(
+                                "現貨帳戶裡那筆買進已經被刪掉了，這筆還算在已記的買回裡；不要的話把這筆也刪掉。",
+                                isError = true
+                            )
+                            transfer.coreTransactionId != null -> HedgeHint("已一起記成現貨買進")
+                            else -> HedgeHint("舊紀錄，沒有連到現貨買進")
+                        }
+                    }
                 }
                 TextButton(onClick = { onDeleteTransfer(transfer) }) { Text("刪除") }
             }

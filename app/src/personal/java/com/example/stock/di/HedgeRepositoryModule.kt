@@ -1,6 +1,7 @@
 package com.example.stock.di
 
 import com.example.stock.core.data.hedge.CoreCashTransferWriterImpl
+import com.example.stock.core.data.hedge.CoreSpotBuyWriterImpl
 import com.example.stock.core.data.hedge.CoreSpotHoldingsSource
 import com.example.stock.core.data.hedge.CoreSpotQuoteRefresher
 import com.example.stock.core.data.hedge.HedgeCashAccountConfigRepositoryImpl
@@ -34,6 +35,7 @@ import com.example.stock.core.data.hedge.SystemHedgeClock
 import com.example.stock.core.domain.AccountDeletionHook
 import com.example.stock.core.domain.QuoteRefreshHook
 import com.example.stock.core.domain.hedge.repository.CoreCashTransferWriter
+import com.example.stock.core.domain.hedge.repository.CoreSpotBuyWriter
 import com.example.stock.core.domain.hedge.repository.FuturesCashTransferRepository
 import com.example.stock.core.domain.hedge.repository.FuturesContractSpecRepository
 import com.example.stock.core.domain.hedge.repository.FuturesDisplayPreferences
@@ -117,6 +119,10 @@ abstract class HedgeRepositoryModule {
 
     @Binds
     abstract fun bindCoreCashTransferWriter(impl: CoreCashTransferWriterImpl): CoreCashTransferWriter
+
+    // 卡 57：收租買回和核心現貨買進成對寫入
+    @Binds
+    abstract fun bindCoreSpotBuyWriter(impl: CoreSpotBuyWriterImpl): CoreSpotBuyWriter
 
     // 卡 57：選擇權收租
     @Binds
