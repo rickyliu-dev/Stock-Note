@@ -11,6 +11,7 @@ package com.example.stock.core.domain.hedge.model
  * @param rentKeepBp 結算回收（沒被突破的租金 ＋ 退回的預留金）裡留著當下次虧損準備的比例：3333 bp ≈ 1/3
  * @param rentBuyBackBp 結算回收裡買回現貨的比例：3333 bp ≈ 1/3；可花拿剩下的（≈ 1/3）
  * @param donationYearlyTarget 每年捐款目標（元）：3,600，從收租可花的錢裡捐（2026-12-14 決定，之後再調）
+ * @param strikeIntervalPoints 履約價間距（點）：建議 SC／SP 取整用，預設 50（2026-12-15 Ricky：改成可調）
  */
 data class OptionRentConfig(
     val pointValue: Long = 50L,
@@ -20,7 +21,8 @@ data class OptionRentConfig(
     val takeProfitSpendBp: Long = 5000L,
     val rentKeepBp: Long = 3333L,
     val rentBuyBackBp: Long = 3333L,
-    val donationYearlyTarget: Long = 3_600L
+    val donationYearlyTarget: Long = 3_600L,
+    val strikeIntervalPoints: Long = 50L
 ) {
     /** 結算回收裡可花的比例 = 100% − 留存 − 買回 */
     val rentSpendBp: Long get() = 10_000L - rentKeepBp - rentBuyBackBp

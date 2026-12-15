@@ -119,7 +119,8 @@ class OptionRentViewModel @Inject constructor(
                     takeProfitSpendBp = HedgeInputParser.percentToBp(form.takeProfitSpend, "取利可花比例"),
                     rentKeepBp = HedgeInputParser.percentToBp(form.rentKeep, "收租留存比例"),
                     rentBuyBackBp = HedgeInputParser.percentToBp(form.rentBuyBack, "收租買回比例"),
-                    donationYearlyTarget = HedgeInputParser.wholeNumber(form.donationTarget, "每年捐款目標")
+                    donationYearlyTarget = HedgeInputParser.wholeNumber(form.donationTarget, "每年捐款目標"),
+                    strikeIntervalPoints = HedgeInputParser.wholeNumber(form.strikeInterval, "履約價間距")
                 )
             )
         }

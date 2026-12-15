@@ -67,6 +67,12 @@ fun OptionRentConfigDialog(
                     supportingText = "預設 33.33%（1/3）"
                 )
                 HedgeHint("風險預算 = 名目（Call 長方、Put 淨空單）× 履約價距離幅度 × 虧損佔比上限。")
+                HedgeNumberField(
+                    value = form.strikeInterval,
+                    onValueChange = { v -> update { it.copy(strikeInterval = v) } },
+                    label = "履約價間距（點）",
+                    supportingText = "建議 SC／SP 取到這個點數的整數倍，預設 50"
+                )
                 HorizontalDivider()
                 HedgeNumberField(
                     value = form.multiple,

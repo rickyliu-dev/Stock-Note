@@ -136,7 +136,7 @@ object OptionFormulaText {
     /** 建議 SC／SP 點位的說明 */
     fun strikeItem(type: OptionSpreadType, index: BigDecimal?, config: OptionRentConfig, widthPoints: Long?): FormulaItem {
         val distance = HedgeFormat.bp(config.strikeDistanceBp)
-        val interval = OptionStrikeSuggestionCalculator.DEFAULT_STRIKE_INTERVAL
+        val interval = config.strikeIntervalPoints
         val names = OptionLegNames.of(type)
         val formula = when (type) {
             OptionSpreadType.CALL ->
@@ -145,7 +145,7 @@ object OptionFormulaText {
                 "SP = 加權指數 × (1 − $distance)，往下取到 $interval 點的整數倍；BP = SP − 寬度。往下取，SP 不會比 $distance 更近。"
         }
         val suggestion = index?.let {
-            OptionStrikeSuggestionCalculator.suggest(type, it, config.strikeDistanceBp, widthPoints)
+            OptionStrikeSuggestionCalculator.suggest(type, it, config.strikeDistanceBp, widthPoints, interval)
         }
         val mine = if (index == null || suggestion == null) {
             "還沒有加權指數，到「持有部位」抓最新指數或手動輸入。"

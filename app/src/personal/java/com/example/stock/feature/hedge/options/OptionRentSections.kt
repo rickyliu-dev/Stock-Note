@@ -256,7 +256,7 @@ private fun TrialSection(budget: OptionRiskBudget, config: OptionRentConfig, ind
                 modifier = Modifier.weight(1f)
             )
         }
-        StrikeSuggestionLine(type, index, config.strikeDistanceBp, width)
+        StrikeSuggestionLine(type, index, config, width)
         if (width == null || premium == null) {
             HedgeHint("例如寬度 50 點、收到 12 點。")
             return@HedgeSectionCard
@@ -351,13 +351,15 @@ private fun AllocationSection(
 }
 
 /**
- * 建議的 SC／SP 點位（2026-12-15）：指數 × (1 ± 履約價距離幅度)，Call 往上、Put 往下取到 50 點。
+ * 建議的 SC／SP 點位（2026-12-15）：指數 × (1 ± 履約價距離幅度)，Call 往上、Put 往下取到履約價間距（設定，預設 50 點）。
  * 有寬度時連買方一起列；沒有指數時提示去抓。
  */
 @Composable
-internal fun StrikeSuggestionLine(type: OptionSpreadType, index: BigDecimal?, strikeDistanceBp: Long, widthPoints: Long?) {
+internal fun StrikeSuggestionLine(type: OptionSpreadType, index: BigDecimal?, config: OptionRentConfig, widthPoints: Long?) {
     val names = OptionLegNames.of(type)
-    val suggestion = index?.let { OptionStrikeSuggestionCalculator.suggest(type, it, strikeDistanceBp, widthPoints) }
+    val suggestion = index?.let {
+        OptionStrikeSuggestionCalculator.suggest(type, it, config.strikeDistanceBp, widthPoints, config.strikeIntervalPoints)
+    }
     if (index == null || suggestion == null) {
         HedgeHint("有加權指數時，這裡會建議 ${names.sell} 點位。到「持有部位」抓最新指數或手動輸入。")
         return
@@ -367,7 +369,7 @@ internal fun StrikeSuggestionLine(type: OptionSpreadType, index: BigDecimal?, st
         suggestion.sellStrike.toString() + (suggestion.buyStrike?.let { "／$it" } ?: ""),
         emphasized = true
     )
-    HedgeHint(StrikeSuggestionText.basis(suggestion, index, strikeDistanceBp))
+    HedgeHint(StrikeSuggestionText.basis(suggestion, index, config.strikeDistanceBp))
 }
 
 /** 可花／買回／捐款紀錄清單，每筆可以刪 */

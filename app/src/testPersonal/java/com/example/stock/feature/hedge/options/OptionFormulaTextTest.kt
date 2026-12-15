@@ -82,6 +82,18 @@ class OptionFormulaTextTest {
     }
 
     @Test
+    fun `建議點位 照設定的履約價間距取整`() {
+        val item = OptionFormulaText.strikeItem(
+            OptionSpreadType.CALL,
+            BigDecimal("27936.5"),
+            config.copy(strikeIntervalPoints = 100L),
+            null
+        )
+        assertTrue(item.formula.contains("100 點的整數倍"))
+        assertTrue(item.mine!!.endsWith("SC 28300"))
+    }
+
+    @Test
     fun `持有部位 最大虧損合計列出每組`() {
         fun row(sell: Long, buy: Long, maxLoss: Long) = OptionSpreadRow(
             spread = OptionSpread(

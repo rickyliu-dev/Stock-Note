@@ -12,7 +12,8 @@ data class OptionRentConfigForm(
     val takeProfitSpend: String,
     val rentKeep: String,
     val rentBuyBack: String,
-    val donationTarget: String
+    val donationTarget: String,
+    val strikeInterval: String
 ) {
     companion object {
         fun from(config: OptionRentConfig) = OptionRentConfigForm(
@@ -23,7 +24,8 @@ data class OptionRentConfigForm(
             takeProfitSpend = HedgeFormat.bpNumber(config.takeProfitSpendBp),
             rentKeep = HedgeFormat.bpNumber(config.rentKeepBp),
             rentBuyBack = HedgeFormat.bpNumber(config.rentBuyBackBp),
-            donationTarget = config.donationYearlyTarget.toString()
+            donationTarget = config.donationYearlyTarget.toString(),
+            strikeInterval = config.strikeIntervalPoints.toString()
         )
     }
 }

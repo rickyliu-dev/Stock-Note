@@ -13,11 +13,11 @@ import java.math.RoundingMode
  * Bull Put ：SP = 指數 × (1 − 履約價距離幅度)，往下取到履約價間距的整數倍；BP = SP − 寬度
  * ```
  * Call 往上、Put 往下取整，兩邊都離指數遠一點，不會比 1% 更近。
- * 履約價間距先用 50 點（台指選擇權近月）；之後要改成設定，只要換 [interval] 參數。
+ * 履約價間距在選擇權設定裡可調（OptionRentConfig.strikeIntervalPoints，預設 50 點，台指選擇權近月）。
  */
 object OptionStrikeSuggestionCalculator {
 
-    /** 台指選擇權近月的履約價間距（點） */
+    /** 台指選擇權近月的履約價間距（點）；實際用設定裡的值 */
     const val DEFAULT_STRIKE_INTERVAL: Long = 50L
 
     /**

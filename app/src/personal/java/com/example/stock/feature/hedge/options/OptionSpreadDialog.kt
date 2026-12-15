@@ -45,6 +45,7 @@ import kotlinx.datetime.LocalDate
  * @param onDelete 修改時才有：刪除這筆（呼叫端先跳確認）
  * @param index 加權指數；新增時用來建議 SC／SP，按一下帶入賣方履約價（2026-12-15）
  * @param strikeDistanceBp 履約價距離幅度（選擇權設定）
+ * @param strikeInterval 履約價間距（點，選擇權設定）
  */
 @Composable
 fun OptionSpreadDialog(
@@ -56,6 +57,7 @@ fun OptionSpreadDialog(
     onDelete: (() -> Unit)? = null,
     index: BigDecimal? = null,
     strikeDistanceBp: Long = OptionRentConfig.DEFAULT.strikeDistanceBp,
+    strikeInterval: Long = OptionRentConfig.DEFAULT.strikeIntervalPoints,
     onConfirm: (input: OptionSpreadInput, onResult: (String?) -> Unit) -> Unit
 ) {
     var openDate by remember { mutableStateOf(initial?.openDate ?: today) }
@@ -125,7 +127,7 @@ fun OptionSpreadDialog(
                     }
                 )
                 if (initial == null) {
-                    SuggestedSellStrike(type, index, strikeDistanceBp, onFill = { sellText = it.toString(); error = null })
+                    SuggestedSellStrike(type, index, strikeDistanceBp, strikeInterval, onFill = { sellText = it.toString(); error = null })
                 }
                 HedgeNumberField(value = sellText, onValueChange = { sellText = it; error = null }, label = "賣方履約價")
                 HedgeNumberField(value = buyText, onValueChange = { buyText = it; error = null }, label = "買方履約價")
@@ -191,9 +193,15 @@ fun OptionSpreadDialog(
 
 /** 新增時：建議的 SC／SP，按「帶入」填進賣方履約價；沒有指數時不顯示，免得多一行字 */
 @Composable
-private fun SuggestedSellStrike(type: OptionSpreadType, index: BigDecimal?, strikeDistanceBp: Long, onFill: (Long) -> Unit) {
+private fun SuggestedSellStrike(
+    type: OptionSpreadType,
+    index: BigDecimal?,
+    strikeDistanceBp: Long,
+    strikeInterval: Long,
+    onFill: (Long) -> Unit
+) {
     if (index == null) return
-    val suggestion = OptionStrikeSuggestionCalculator.suggest(type, index, strikeDistanceBp) ?: return
+    val suggestion = OptionStrikeSuggestionCalculator.suggest(type, index, strikeDistanceBp, interval = strikeInterval) ?: return
     val name = OptionLegNames.of(type).sell
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(modifier = Modifier.weight(1f)) {

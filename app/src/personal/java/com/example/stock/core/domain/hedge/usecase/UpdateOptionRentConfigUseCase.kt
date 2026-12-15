@@ -5,7 +5,7 @@ import com.example.stock.core.domain.hedge.model.OptionRentConfig
 import com.example.stock.core.domain.hedge.repository.OptionRentConfigRepository
 import javax.inject.Inject
 
-/** 改選擇權收租的參數（卡 57）：每點金額 > 0，距離與虧損佔比 1–10000 bp，取利倍數 > 0，取利可花比例 0–10000 bp，收租留存＋買回 ≤ 10000 bp，捐款目標 ≥ 0 */
+/** 改選擇權收租的參數（卡 57）：每點金額 > 0，距離與虧損佔比 1–10000 bp，取利倍數 > 0，取利可花比例 0–10000 bp，收租留存＋買回 ≤ 10000 bp，捐款目標 ≥ 0，履約價間距 > 0 */
 class UpdateOptionRentConfigUseCase @Inject constructor(
     private val repository: OptionRentConfigRepository
 ) {
@@ -20,6 +20,7 @@ class UpdateOptionRentConfigUseCase @Inject constructor(
             throw HedgeInputException("收租留存和買回比例加起來要在 0%～100% 之間")
         }
         if (config.donationYearlyTarget < 0L) throw HedgeInputException("每年捐款目標不能是負數")
+        if (config.strikeIntervalPoints <= 0L) throw HedgeInputException("履約價間距要大於 0")
         repository.save(config)
     }
 }

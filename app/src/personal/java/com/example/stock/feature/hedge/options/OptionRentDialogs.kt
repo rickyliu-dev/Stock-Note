@@ -83,6 +83,7 @@ fun OptionRentDialogs(
             onDismiss = { state.adding = false },
             index = uiState.index?.value,
             strikeDistanceBp = overview?.config?.strikeDistanceBp ?: OptionRentConfig.DEFAULT.strikeDistanceBp,
+            strikeInterval = overview?.config?.strikeIntervalPoints ?: OptionRentConfig.DEFAULT.strikeIntervalPoints,
             onConfirm = { input, onResult ->
                 viewModel.save(input) { error ->
                     onResult(error)

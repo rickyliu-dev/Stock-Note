@@ -1,9 +1,10 @@
 package com.example.stock.core.data.hedge
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
-/** option_rent_config 表（v17，卡 57）：選擇權收租參數，固定一列 id = 1；沒有資料列時用預設值 */
+/** option_rent_config 表（v17，卡 57；v20 加 strikeIntervalPoints）：選擇權收租參數，固定一列 id = 1；沒有資料列時用預設值 */
 @Entity(tableName = "option_rent_config")
 data class OptionRentConfigEntity(
     @PrimaryKey
@@ -23,7 +24,10 @@ data class OptionRentConfigEntity(
     /** 結算回收裡買回現貨的比例（bp），可花拿剩下的 */
     val rentBuyBackBp: Long,
     /** 每年捐款目標（元） */
-    val donationYearlyTarget: Long
+    val donationYearlyTarget: Long,
+    /** 履約價間距（點），建議 SC／SP 取整用；v20 加，舊資料預設 50 */
+    @ColumnInfo(defaultValue = "50")
+    val strikeIntervalPoints: Long = 50L
 ) {
     companion object {
         const val SINGLE_ROW_ID = 1L
