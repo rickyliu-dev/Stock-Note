@@ -1,0 +1,295 @@
+package com.example.stock.feature.hedge.options
+
+import com.example.stock.core.domain.hedge.calc.OptionIndexDistanceCalculator
+import com.example.stock.core.domain.hedge.calc.OptionRiskBudgetCalculator
+import com.example.stock.core.domain.hedge.calc.OptionSpreadCalculator
+import com.example.stock.core.domain.hedge.calc.OptionStrikeSuggestionCalculator
+import com.example.stock.core.domain.hedge.calc.OptionTakeProfitCalculator
+import com.example.stock.core.domain.hedge.model.OptionIncomeAllocation
+import com.example.stock.core.domain.hedge.model.OptionRentConfig
+import com.example.stock.core.domain.hedge.model.OptionRiskBudget
+import com.example.stock.core.domain.hedge.model.OptionSideBudget
+import com.example.stock.core.domain.hedge.model.OptionSpreadRow
+import com.example.stock.core.domain.hedge.model.OptionSpreadType
+import com.example.stock.feature.hedge.common.FormulaExplanation
+import com.example.stock.feature.hedge.common.FormulaItem
+import com.example.stock.feature.hedge.common.HedgeFormat
+import java.math.BigDecimal
+import java.math.RoundingMode
+import kotlin.math.abs
+
+/**
+ * 選擇權收租各區塊的公式說明（2026-12-15，點標題旁的 i）。
+ * 只把既有計算的公式寫成白話，再用你現在的數字代一次；不另外算一套規則。
+ */
+object OptionFormulaText {
+
+    /** 還沒填試算時，舉例用的寬度與收到點數 */
+    private const val EXAMPLE_WIDTH = 50L
+    private const val EXAMPLE_PREMIUM_TIMES100 = 1_200L
+
+    /** 風險預算：Call、Put 各一份 */
+    fun budget(budget: OptionRiskBudget, config: OptionRentConfig): FormulaExplanation {
+        val distance = HedgeFormat.bp(config.strikeDistanceBp)
+        val lossShare = share(config.lossShareBp)
+        return FormulaExplanation(
+            title = "風險預算怎麼算",
+            intro = "風險預算是收租最多願意虧多少。指數動 $distance，撐這邊的部位大約賺「名目 × $distance」，" +
+                "只拿其中 $lossShare 去冒險。Call 用長方名目撐（指數漲時長方在賺），Put 用淨空單名目撐（指數跌時空單在賺）。",
+            items = sideItems(budget.call, "長方名目", config) + sideItems(budget.put, "淨空單名目", config)
+        )
+    }
+
+    private fun sideItems(side: OptionSideBudget, notionalLabel: String, config: OptionRentConfig): List<FormulaItem> {
+        val label = side.type.label
+        val budgetItem = FormulaItem(
+            name = "$label 風險預算",
+            formula = "$notionalLabel × 履約價距離幅度 ${HedgeFormat.bp(config.strikeDistanceBp)} × 虧損佔比上限 ${share(config.lossShareBp)}",
+            mine = "${HedgeFormat.money(side.notional)} × ${HedgeFormat.bp(config.strikeDistanceBp)} × " +
+                "${HedgeFormat.bp(config.lossShareBp)} = ${HedgeFormat.money(side.budget)}"
+        )
+        val usageItem = FormulaItem(
+            name = "$label 使用率",
+            formula = "未平倉最大虧損 ÷ 風險預算。超過 80% 算接近上限，超過 100% 算超出。",
+            mine = side.usage?.let {
+                "${HedgeFormat.money(side.openMaxLoss)} ÷ ${HedgeFormat.money(side.budget)} = ${HedgeFormat.percent(it)}"
+            } ?: "風險預算是 0，算不出使用率。"
+        )
+        val remainingItem = FormulaItem(
+            name = "$label 剩下的預算",
+            formula = "風險預算 − 未平倉最大虧損（這邊還沒平倉的每組最大虧損加起來）。負數代表超出。",
+            mine = "${HedgeFormat.money(side.budget)} − ${HedgeFormat.money(side.openMaxLoss)} = ${HedgeFormat.money(side.remaining)}"
+        )
+        return listOf(budgetItem, usageItem, remainingItem)
+    }
+
+    /**
+     * 收租組數試算。寬度或收到點數還沒填時，用寬度 50、收 12 點舉例。
+     *
+     * @param remaining 選的那一邊剩下的預算
+     * @param index 加權指數；沒有時建議點位只寫公式
+     */
+    fun trial(
+        type: OptionSpreadType,
+        widthPoints: Long?,
+        premiumTimes100: Long?,
+        remaining: Long,
+        config: OptionRentConfig,
+        index: BigDecimal?
+    ): FormulaExplanation {
+        val filled = widthPoints != null && premiumTimes100 != null
+        val width = widthPoints ?: EXAMPLE_WIDTH
+        val premium = premiumTimes100 ?: EXAMPLE_PREMIUM_TIMES100
+        val premiumText = HedgeFormat.priceInput(premium)
+        val pointValue = config.pointValue
+        val perSet = OptionSpreadCalculator.figures(width, premium, 1L, pointValue)
+        val threshold = HedgeFormat.priceInput(perSet.earlyCloseThresholdTimes100)
+        val sets = OptionRiskBudgetCalculator.setsAvailable(remaining, perSet.maxLoss)
+        val multiple = HedgeFormat.priceInput(config.takeProfitMultipleTimes100)
+        val setsMine = when {
+            sets == null -> "收到點數要小於寬度才算得出來。"
+            remaining <= 0L -> "剩下的預算 ${HedgeFormat.money(remaining)}，不夠一組 → 0 組"
+            else -> {
+                val exact = BigDecimal.valueOf(remaining).divide(BigDecimal.valueOf(perSet.maxLoss), 2, RoundingMode.DOWN)
+                "${HedgeFormat.money(remaining)} ÷ ${HedgeFormat.money(perSet.maxLoss)} = ${exact.toPlainString()}，小數捨去 → $sets 組"
+            }
+        }
+        return FormulaExplanation(
+            title = "收租組數試算怎麼算",
+            intro = if (filled) {
+                "台指選擇權每點 ${HedgeFormat.money(pointValue)} 元。下面用你填的寬度 $width 點、收到 $premiumText 點代入。"
+            } else {
+                "台指選擇權每點 ${HedgeFormat.money(pointValue)} 元。還沒填寬度和收到點數，先用寬度 $width 點、收到 $premiumText 點舉例。"
+            },
+            items = listOf(
+                FormulaItem(
+                    name = "提前平倉門檻",
+                    formula = "寬度 − 收到點數，也就是每組最多會虧的點數。",
+                    mine = "$width − $premiumText = $threshold 點"
+                ),
+                FormulaItem(
+                    name = "每組最大虧損",
+                    formula = "（寬度 − 收到點數）× 每點 ${HedgeFormat.money(pointValue)} 元。指數一路衝過買方履約價時虧這麼多。",
+                    mine = "($width − $premiumText) × ${HedgeFormat.money(pointValue)} = ${HedgeFormat.money(perSet.maxLoss)}"
+                ),
+                FormulaItem(
+                    name = "每組最大獲利",
+                    formula = "收到點數 × 每點 ${HedgeFormat.money(pointValue)} 元。到期沒碰到賣方履約價，收到的全部留下。",
+                    mine = "$premiumText × ${HedgeFormat.money(pointValue)} = ${HedgeFormat.money(perSet.maxProfit)}"
+                ),
+                FormulaItem(
+                    name = "突破時建議取利（每組）",
+                    formula = "每組最大虧損 × 取利倍數 $multiple。指數碰到 SC 時賣這麼多現貨取利，先留一份最大虧損當預留金。",
+                    mine = "${HedgeFormat.money(perSet.maxLoss)} × $multiple = " +
+                        HedgeFormat.money(OptionTakeProfitCalculator.suggested(perSet.maxLoss, config.takeProfitMultipleTimes100))
+                ),
+                FormulaItem(
+                    name = "${type.label} 還能開幾組",
+                    formula = "剩下的預算 ÷ 每組最大虧損，小數捨去。剩下的預算 = 風險預算 − 這邊未平倉最大虧損。",
+                    mine = setsMine
+                ),
+                strikeItem(type, index, config, widthPoints)
+            )
+        )
+    }
+
+    /** 建議 SC／SP 點位的說明 */
+    fun strikeItem(type: OptionSpreadType, index: BigDecimal?, config: OptionRentConfig, widthPoints: Long?): FormulaItem {
+        val distance = HedgeFormat.bp(config.strikeDistanceBp)
+        val interval = OptionStrikeSuggestionCalculator.DEFAULT_STRIKE_INTERVAL
+        val names = OptionLegNames.of(type)
+        val formula = when (type) {
+            OptionSpreadType.CALL ->
+                "SC = 加權指數 × (1 + $distance)，往上取到 $interval 點的整數倍；BC = SC ＋ 寬度。往上取，SC 不會比 $distance 更近。"
+            OptionSpreadType.PUT ->
+                "SP = 加權指數 × (1 − $distance)，往下取到 $interval 點的整數倍；BP = SP − 寬度。往下取，SP 不會比 $distance 更近。"
+        }
+        val suggestion = index?.let {
+            OptionStrikeSuggestionCalculator.suggest(type, it, config.strikeDistanceBp, widthPoints)
+        }
+        val mine = if (index == null || suggestion == null) {
+            "還沒有加權指數，到「持有部位」抓最新指數或手動輸入。"
+        } else {
+            val sign = if (type == OptionSpreadType.CALL) "+" else "−"
+            val factor = BigDecimal.ONE.let {
+                val d = BigDecimal.valueOf(config.strikeDistanceBp).movePointLeft(4)
+                if (type == OptionSpreadType.CALL) it + d else it - d
+            }.stripTrailingZeros().toPlainString()
+            "${HedgeFormat.spotPrice(index)} × $factor（1 $sign $distance）= ${point(suggestion.targetPrice)} → ${names.sell} ${suggestion.sellStrike}" +
+                (suggestion.buyStrike?.let { "，${names.buy} $it" } ?: "")
+        }
+        return FormulaItem(name = "建議 ${names.sell} 點位", formula = formula, mine = mine)
+    }
+
+    /** 持有部位：每組的門檻、最大虧損／獲利、離 SC／BC 幾點，以及最大虧損合計 */
+    fun positions(openRows: List<OptionSpreadRow>, index: BigDecimal?, config: OptionRentConfig): FormulaExplanation {
+        val pointValue = HedgeFormat.money(config.pointValue)
+        val sample = openRows.firstOrNull()
+        val items = mutableListOf<FormulaItem>()
+        if (sample == null) {
+            items += FormulaItem("提前平倉門檻", "寬度 − 收到點數（點）。寬度 = 賣方和買方履約價差幾點。")
+            items += FormulaItem("最大虧損", "（寬度 − 收到點數）× 每點 $pointValue 元 × 組數")
+            items += FormulaItem("最大獲利", "收到點數 × 每點 $pointValue 元 × 組數")
+            items += FormulaItem("最大虧損合計", "每組未平倉的最大虧損加起來。", "目前沒有未平倉的價差。")
+        } else {
+            val spread = sample.spread
+            val figures = sample.figures
+            val names = OptionLegNames.of(spread.type)
+            val width = abs(spread.sellStrike - spread.buyStrike)
+            val premium = HedgeFormat.priceInput(spread.premiumTimes100)
+            val head = "${spread.type.label} ${spread.sellStrike}／${spread.buyStrike} × ${spread.sets} 組"
+            items += FormulaItem(
+                "提前平倉門檻",
+                "寬度 − 收到點數（點）。寬度 = 賣方和買方履約價差幾點。",
+                "$head：$width − $premium = ${HedgeFormat.priceInput(figures.earlyCloseThresholdTimes100)} 點"
+            )
+            items += FormulaItem(
+                "最大虧損",
+                "（寬度 − 收到點數）× 每點 $pointValue 元 × 組數",
+                "($width − $premium) × $pointValue × ${spread.sets} = ${HedgeFormat.money(figures.maxLoss)}"
+            )
+            items += FormulaItem(
+                "最大獲利",
+                "收到點數 × 每點 $pointValue 元 × 組數",
+                "$premium × $pointValue × ${spread.sets} = ${HedgeFormat.money(figures.maxProfit)}"
+            )
+            val losses = openRows.map { it.figures.maxLoss }
+            items += FormulaItem(
+                "最大虧損合計",
+                "每組未平倉的最大虧損加起來。",
+                if (losses.size > 1) {
+                    losses.joinToString(" ＋ ") { HedgeFormat.money(it) } + " = ${HedgeFormat.money(losses.sum())}"
+                } else {
+                    HedgeFormat.money(losses.sum())
+                }
+            )
+            val distanceFormula = when (spread.type) {
+                OptionSpreadType.CALL -> "離 SC = SC − 指數，離 BC = BC − 指數。變 0 以下就是碰到了：碰到 SC 可以取利，碰到 BC 考慮提前平倉。"
+                OptionSpreadType.PUT -> "離 SP = 指數 − SP，離 BP = 指數 − BP。變 0 以下就是碰到了，碰到 BP 考慮提前平倉。"
+            }
+            val distanceMine = index?.let {
+                val distance = OptionIndexDistanceCalculator.of(spread, it)
+                val idx = HedgeFormat.spotPrice(it)
+                when (spread.type) {
+                    OptionSpreadType.CALL ->
+                        "${spread.sellStrike} − $idx ≈ ${distance.toSell} 點；${spread.buyStrike} − $idx ≈ ${distance.toBuy} 點"
+                    OptionSpreadType.PUT ->
+                        "$idx − ${spread.sellStrike} ≈ ${distance.toSell} 點；$idx − ${spread.buyStrike} ≈ ${distance.toBuy} 點"
+                }
+            } ?: "還沒有加權指數，抓到或手動輸入後才算得出來。"
+            items += FormulaItem("離 ${names.sell}／${names.buy} 幾點", distanceFormula, distanceMine)
+        }
+        return FormulaExplanation(
+            title = "持有部位怎麼算",
+            intro = if (sample != null && openRows.size > 1) "下面用第一組代入，其他組算法一樣。" else null,
+            items = items
+        )
+    }
+
+    /** 資金分配：取利與結算回收兩筆錢各自的比例 */
+    fun allocation(allocation: OptionIncomeAllocation, config: OptionRentConfig): FormulaExplanation {
+        val a = allocation
+        val m = HedgeFormat::money
+        val takeProfitReserved = a.takeProfitTotal - a.takeProfitAvailable
+        return FormulaExplanation(
+            title = "資金分配怎麼算",
+            intro = "收租有兩筆錢：一是指數碰到 SC 時賣現貨取利，二是平倉後拿回來的錢。兩筆各照固定比例分。",
+            items = listOf(
+                FormulaItem(
+                    "預留金（未平倉）",
+                    "每組取利時先留 min(取利, 這組最大虧損)，萬一虧滿就用它付。這裡是還沒平倉那些組的合計。",
+                    m(a.reserved)
+                ),
+                FormulaItem(
+                    "取利可用",
+                    "取利實收 − 每組留下的預留金",
+                    "${m(a.takeProfitTotal)} − ${m(takeProfitReserved)} = ${m(a.takeProfitAvailable)}"
+                ),
+                FormulaItem(
+                    "取利的可花／買回",
+                    "可花 = 取利可用 × ${share(config.takeProfitSpendBp)}；買回現貨 = 取利可用 − 可花",
+                    "${m(a.takeProfitAvailable)} × ${HedgeFormat.bp(config.takeProfitSpendBp)} = ${m(a.takeProfitSpend)}；" +
+                        "${m(a.takeProfitAvailable)} − ${m(a.takeProfitSpend)} = ${m(a.takeProfitBuyBack)}"
+                ),
+                FormulaItem(
+                    "結算回收",
+                    "每組平倉後：退回的預留金 ＋ 結算損益。正的加起來是結算回收，負的算「超過預留金的虧損」。",
+                    m(a.settlementReturn)
+                ),
+                FormulaItem(
+                    "結算回收的留存／買回／可花",
+                    "留存 = 結算回收 × ${share(config.rentKeepBp)}；買回 = 結算回收 × ${share(config.rentBuyBackBp)}；可花 = 剩下的",
+                    "${m(a.settlementReturn)} × ${HedgeFormat.bp(config.rentKeepBp)} = ${m(a.rentKeep)}；" +
+                        "${m(a.settlementReturn)} × ${HedgeFormat.bp(config.rentBuyBackBp)} = ${m(a.rentBuyBack)}；" +
+                        "${m(a.settlementReturn)} − ${m(a.rentKeep)} − ${m(a.rentBuyBack)} = ${m(a.rentSpend)}"
+                ),
+                FormulaItem(
+                    "虧損準備餘額",
+                    "留存 − 超過預留金的虧損。負數代表留存不夠，差額從現貨取利補。",
+                    "${m(a.rentKeep)} − ${m(a.lossBeyondReserve)} = ${m(a.lossReserveBalance)}"
+                ),
+                FormulaItem(
+                    "可花欠額",
+                    "可花應得（取利可花 ＋ 結算可花）− 已花 − 已捐",
+                    "(${m(a.takeProfitSpend)} ＋ ${m(a.rentSpend)}) − ${m(a.spent)} − ${m(a.donatedTotal)} = ${m(a.spendOwed)}"
+                ),
+                FormulaItem(
+                    "買回現貨欠額",
+                    "買回應得（取利買回 ＋ 結算買回）− 已記的買回",
+                    "(${m(a.takeProfitBuyBack)} ＋ ${m(a.rentBuyBack)}) − ${m(a.boughtBack)} = ${m(a.buyBackOwed)}"
+                )
+            )
+        )
+    }
+
+    /** 比例的白話：3333 → 約 1/3（33.33%） */
+    private fun share(bp: Long): String = when (bp) {
+        3333L -> "約 1/3（33.33%）"
+        5000L -> "一半（50%）"
+        else -> HedgeFormat.bp(bp)
+    }
+
+    /** 點位保留兩位小數、去掉多的 0 */
+    private fun point(value: BigDecimal): String =
+        HedgeFormat.spotPrice(value.setScale(2, RoundingMode.HALF_UP))
+}

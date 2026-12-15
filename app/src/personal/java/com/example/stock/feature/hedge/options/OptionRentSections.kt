@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import com.example.stock.core.domain.hedge.calc.OptionIndexDistanceCalculator
 import com.example.stock.core.domain.hedge.calc.OptionRiskBudgetCalculator
 import com.example.stock.core.domain.hedge.calc.OptionSpreadCalculator
+import com.example.stock.core.domain.hedge.calc.OptionStrikeSuggestionCalculator
 import com.example.stock.core.domain.hedge.calc.OptionTakeProfitCalculator
 import com.example.stock.core.domain.hedge.calc.Times100Parser
 import com.example.stock.core.domain.hedge.model.OptionBudgetStatus
@@ -68,7 +69,7 @@ fun OptionPositionsDetail(
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         IndexSection(uiState, onRefreshIndex = onRefreshIndex, onManual = { dialogs.enteringIndex = true })
         Button(onClick = { dialogs.adding = true }, modifier = Modifier.fillMaxWidth()) { Text("新增價差") }
-        HedgeSectionCard(title = "未平倉") {
+        HedgeSectionCard(title = "未平倉", info = OptionFormulaText.positions(overview.openRows, index, overview.config)) {
             if (overview.openRows.isEmpty()) {
                 HedgeHint("沒有未平倉的價差。")
             } else {
@@ -128,12 +129,15 @@ private fun IndexSection(uiState: OptionRentUiState, onRefreshIndex: () -> Unit,
     }
 }
 
-/** 風險預算詳細頁：Call／Put 預算與組數試算 */
+/**
+ * 風險預算詳細頁：Call／Put 預算與組數試算。
+ * @param index 加權指數，用來建議 SC／SP 點位；沒有時只提示
+ */
 @Composable
-fun OptionBudgetDetail(overview: OptionRentOverview) {
+fun OptionBudgetDetail(overview: OptionRentOverview, index: BigDecimal? = null) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        BudgetSection(overview.budget)
-        TrialSection(overview.budget, overview.config)
+        BudgetSection(overview.budget, overview.config)
+        TrialSection(overview.budget, overview.config, index)
     }
 }
 
@@ -150,6 +154,7 @@ fun OptionCashDetail(overview: OptionRentOverview, dialogs: OptionRentDialogStat
         ) { Text("記錄取利") }
         AllocationSection(
             allocation = overview.allocation,
+            config = overview.config,
             cumulativeNetRent = overview.cumulativeNetRent,
             transfers = overview.transfers.filter { it.kind != OptionIncomeTransferKind.DONATE },
             missingCoreTransferIds = overview.missingCoreTransferIds,
@@ -182,8 +187,8 @@ fun OptionDonationDetail(overview: OptionRentOverview, dialogs: OptionRentDialog
 
 /** 風險預算（追蹤表「收租部位紀錄」第 5 列）：Call 用長方名目、Put 用淨空單名目，分開算 */
 @Composable
-private fun BudgetSection(budget: OptionRiskBudget) {
-    HedgeSectionCard(title = "風險預算") {
+private fun BudgetSection(budget: OptionRiskBudget, config: OptionRentConfig) {
+    HedgeSectionCard(title = "風險預算", info = OptionFormulaText.budget(budget, config)) {
         SideBudget(budget.call, notionalLabel = "長方名目")
         HedgeHint("長方名目 = 避險基礎 ＋ 未平倉期貨多單名目，和週檢視頁同一份計算。")
         HorizontalDivider()
@@ -211,13 +216,22 @@ private fun SideBudget(side: OptionSideBudget, notionalLabel: String) {
     }
 }
 
-/** 收租組數試算：選 Call 或 Put，輸入寬度與收到點數，算每組最大虧損與那一邊還能開幾組 */
+/**
+ * 收租組數試算：選 Call 或 Put，輸入寬度與收到點數，算每組最大虧損與那一邊還能開幾組。
+ * 2026-12-15：有加權指數時先列建議的 SC／SP 點位（填了寬度連 BC／BP 一起列）。
+ */
 @Composable
-private fun TrialSection(budget: OptionRiskBudget, config: OptionRentConfig) {
+private fun TrialSection(budget: OptionRiskBudget, config: OptionRentConfig, index: BigDecimal?) {
     var type by remember { mutableStateOf(OptionSpreadType.CALL) }
     var widthText by remember { mutableStateOf("") }
     var premiumText by remember { mutableStateOf("") }
-    HedgeSectionCard(title = "收租組數試算") {
+    val width = widthText.replace(",", "").trim().toLongOrNull()?.takeIf { it > 0L }
+    val premium = Times100Parser.parse(premiumText)
+    val remaining = budget.of(type).remaining
+    HedgeSectionCard(
+        title = "收租組數試算",
+        info = OptionFormulaText.trial(type, width, premium, remaining, config, index)
+    ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OptionSpreadType.entries.forEach { option ->
                 FilterChip(
@@ -242,13 +256,11 @@ private fun TrialSection(budget: OptionRiskBudget, config: OptionRentConfig) {
                 modifier = Modifier.weight(1f)
             )
         }
-        val width = widthText.replace(",", "").trim().toLongOrNull()?.takeIf { it > 0L }
-        val premium = Times100Parser.parse(premiumText)
+        StrikeSuggestionLine(type, index, config.strikeDistanceBp, width)
         if (width == null || premium == null) {
             HedgeHint("例如寬度 50 點、收到 12 點。")
             return@HedgeSectionCard
         }
-        val remaining = budget.of(type).remaining
         val perSet = OptionSpreadCalculator.figures(width, premium, 1L, config.pointValue)
         val sets = OptionRiskBudgetCalculator.setsAvailable(remaining, perSet.maxLoss)
         HedgeLabelValue("每組最大虧損", HedgeFormat.money(perSet.maxLoss))
@@ -279,6 +291,7 @@ private fun TrialSection(budget: OptionRiskBudget, config: OptionRentConfig) {
 @Composable
 private fun AllocationSection(
     allocation: OptionIncomeAllocation,
+    config: OptionRentConfig,
     cumulativeNetRent: Long,
     transfers: List<OptionIncomeTransfer>,
     missingCoreTransferIds: Set<Long>,
@@ -286,7 +299,7 @@ private fun AllocationSection(
     onDeleteTransfer: (OptionIncomeTransfer) -> Unit
 ) {
     val error = MaterialTheme.colorScheme.error
-    HedgeSectionCard(title = "資金分配") {
+    HedgeSectionCard(title = "資金分配", info = OptionFormulaText.allocation(allocation, config)) {
         Text("取利（突破後賣現貨）", style = MaterialTheme.typography.titleSmall)
         HedgeLabelValue("取利實收合計", HedgeFormat.money(allocation.takeProfitTotal))
         HedgeLabelValue("預留金（未平倉）", HedgeFormat.money(allocation.reserved))
@@ -335,6 +348,26 @@ private fun AllocationSection(
         }
         TransferList(transfers, missingCoreTransferIds, onDeleteTransfer)
     }
+}
+
+/**
+ * 建議的 SC／SP 點位（2026-12-15）：指數 × (1 ± 履約價距離幅度)，Call 往上、Put 往下取到 50 點。
+ * 有寬度時連買方一起列；沒有指數時提示去抓。
+ */
+@Composable
+internal fun StrikeSuggestionLine(type: OptionSpreadType, index: BigDecimal?, strikeDistanceBp: Long, widthPoints: Long?) {
+    val names = OptionLegNames.of(type)
+    val suggestion = index?.let { OptionStrikeSuggestionCalculator.suggest(type, it, strikeDistanceBp, widthPoints) }
+    if (index == null || suggestion == null) {
+        HedgeHint("有加權指數時，這裡會建議 ${names.sell} 點位。到「持有部位」抓最新指數或手動輸入。")
+        return
+    }
+    HedgeLabelValue(
+        "建議 ${names.sell}" + if (suggestion.buyStrike != null) "／${names.buy}" else "",
+        suggestion.sellStrike.toString() + (suggestion.buyStrike?.let { "／$it" } ?: ""),
+        emphasized = true
+    )
+    HedgeHint(StrikeSuggestionText.basis(suggestion, index, strikeDistanceBp))
 }
 
 /** 可花／買回／捐款紀錄清單，每筆可以刪 */

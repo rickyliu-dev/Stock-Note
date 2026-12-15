@@ -23,13 +23,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.stock.core.domain.hedge.calc.OptionExpiryDefaults
 import com.example.stock.core.domain.hedge.calc.OptionSpreadCalculator
+import com.example.stock.core.domain.hedge.calc.OptionStrikeSuggestionCalculator
 import com.example.stock.core.domain.hedge.calc.Times100Parser
+import com.example.stock.core.domain.hedge.model.OptionRentConfig
 import com.example.stock.core.domain.hedge.model.OptionSpread
 import com.example.stock.core.domain.hedge.model.OptionSpreadType
 import com.example.stock.feature.hedge.common.HedgeDateField
 import com.example.stock.feature.hedge.common.HedgeFormat
 import com.example.stock.feature.hedge.common.HedgeHint
 import com.example.stock.feature.hedge.common.HedgeNumberField
+import java.math.BigDecimal
 import kotlin.math.abs
 import kotlinx.datetime.LocalDate
 
@@ -40,6 +43,8 @@ import kotlinx.datetime.LocalDate
  * @param startClosed 從清單按「平倉」進來時直接勾「已平倉」
  * @param pointValue 每點金額，用來預覽最大虧損／最大獲利
  * @param onDelete 修改時才有：刪除這筆（呼叫端先跳確認）
+ * @param index 加權指數；新增時用來建議 SC／SP，按一下帶入賣方履約價（2026-12-15）
+ * @param strikeDistanceBp 履約價距離幅度（選擇權設定）
  */
 @Composable
 fun OptionSpreadDialog(
@@ -49,6 +54,8 @@ fun OptionSpreadDialog(
     pointValue: Long,
     onDismiss: () -> Unit,
     onDelete: (() -> Unit)? = null,
+    index: BigDecimal? = null,
+    strikeDistanceBp: Long = OptionRentConfig.DEFAULT.strikeDistanceBp,
     onConfirm: (input: OptionSpreadInput, onResult: (String?) -> Unit) -> Unit
 ) {
     var openDate by remember { mutableStateOf(initial?.openDate ?: today) }
@@ -117,6 +124,9 @@ fun OptionSpreadDialog(
                         OptionSpreadType.PUT -> "賣高履約價 Put、買低履約價 Put；最大虧損只顯示，不算進風險預算。"
                     }
                 )
+                if (initial == null) {
+                    SuggestedSellStrike(type, index, strikeDistanceBp, onFill = { sellText = it.toString(); error = null })
+                }
                 HedgeNumberField(value = sellText, onValueChange = { sellText = it; error = null }, label = "賣方履約價")
                 HedgeNumberField(value = buyText, onValueChange = { buyText = it; error = null }, label = "買方履約價")
                 HedgeNumberField(value = setsText, onValueChange = { setsText = it; error = null }, label = "組數")
@@ -177,6 +187,21 @@ fun OptionSpreadDialog(
             }
         }
     )
+}
+
+/** 新增時：建議的 SC／SP，按「帶入」填進賣方履約價；沒有指數時不顯示，免得多一行字 */
+@Composable
+private fun SuggestedSellStrike(type: OptionSpreadType, index: BigDecimal?, strikeDistanceBp: Long, onFill: (Long) -> Unit) {
+    if (index == null) return
+    val suggestion = OptionStrikeSuggestionCalculator.suggest(type, index, strikeDistanceBp) ?: return
+    val name = OptionLegNames.of(type).sell
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text("建議 $name ${suggestion.sellStrike}", style = MaterialTheme.typography.bodyMedium)
+            HedgeHint(StrikeSuggestionText.basis(suggestion, index, strikeDistanceBp))
+        }
+        TextButton(onClick = { onFill(suggestion.sellStrike) }) { Text("帶入") }
+    }
 }
 
 /** 存檔前預覽寬度、提前平倉門檻、最大虧損／獲利；欄位還沒填好時只顯示提示 */

@@ -1,0 +1,121 @@
+package com.example.stock.feature.hedge.options
+
+import com.example.stock.core.domain.hedge.model.OptionBudgetStatus
+import com.example.stock.core.domain.hedge.model.OptionDonationProgress
+import com.example.stock.core.domain.hedge.model.OptionIncomeAllocation
+import com.example.stock.core.domain.hedge.model.OptionRentConfig
+import com.example.stock.core.domain.hedge.model.OptionRiskBudget
+import com.example.stock.core.domain.hedge.model.OptionSideBudget
+import com.example.stock.core.domain.hedge.model.OptionSpread
+import com.example.stock.core.domain.hedge.model.OptionSpreadFigures
+import com.example.stock.core.domain.hedge.model.OptionSpreadRow
+import com.example.stock.core.domain.hedge.model.OptionSpreadType
+import com.example.stock.feature.hedge.common.FormulaExplanation
+import java.math.BigDecimal
+import kotlinx.datetime.LocalDate
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** 公式說明（點 i）：用你的數字代入，結果要和畫面上的數字一樣 */
+class OptionFormulaTextTest {
+
+    private val config = OptionRentConfig.DEFAULT
+
+    private fun FormulaExplanation.mine(name: String): String =
+        items.first { it.name == name }.mine ?: error("$name 沒有代入")
+
+    private val budget = OptionRiskBudget(
+        call = OptionSideBudget(
+            type = OptionSpreadType.CALL,
+            notional = 3_000_000L,
+            budget = 9_999L,
+            openMaxLoss = 1_500L,
+            usage = BigDecimal("0.150015"),
+            status = OptionBudgetStatus.WITHIN,
+            remaining = 8_499L
+        ),
+        put = OptionSideBudget(
+            type = OptionSpreadType.PUT,
+            notional = 0L,
+            budget = 0L,
+            openMaxLoss = 0L,
+            usage = null,
+            status = OptionBudgetStatus.NO_OPEN,
+            remaining = 0L
+        )
+    )
+
+    @Test
+    fun `風險預算 代入名目 1% 和 1 除以 3`() {
+        val text = OptionFormulaText.budget(budget, config)
+        assertEquals("3,000,000 × 1% × 33.33% = 9,999", text.mine("Bear Call 風險預算"))
+        assertEquals("1,500 ÷ 9,999 = 15.0%", text.mine("Bear Call 使用率"))
+        assertEquals("9,999 − 1,500 = 8,499", text.mine("Bear Call 剩下的預算"))
+        assertEquals("風險預算是 0，算不出使用率。", text.mine("Bull Put 使用率"))
+    }
+
+    @Test
+    fun `組數試算 寬 40 收 10 每組虧 1,500 還能開 5 組`() {
+        val text = OptionFormulaText.trial(OptionSpreadType.CALL, 40L, 1_000L, 8_499L, config, null)
+        assertEquals("40 − 10 = 30 點", text.mine("提前平倉門檻"))
+        assertEquals("(40 − 10) × 50 = 1,500", text.mine("每組最大虧損"))
+        assertEquals("10 × 50 = 500", text.mine("每組最大獲利"))
+        assertEquals("1,500 × 2 = 3,000", text.mine("突破時建議取利（每組）"))
+        assertEquals("8,499 ÷ 1,500 = 5.66，小數捨去 → 5 組", text.mine("Bear Call 還能開幾組"))
+    }
+
+    @Test
+    fun `組數試算 還沒填時用寬度 50 收 12 舉例`() {
+        val text = OptionFormulaText.trial(OptionSpreadType.PUT, null, null, 0L, config, null)
+        assertTrue(text.intro!!.contains("舉例"))
+        assertEquals("(50 − 12) × 50 = 1,900", text.mine("每組最大虧損"))
+        assertEquals("剩下的預算 0，不夠一組 → 0 組", text.mine("Bull Put 還能開幾組"))
+    }
+
+    @Test
+    fun `建議點位 有指數時代入`() {
+        val call = OptionFormulaText.strikeItem(OptionSpreadType.CALL, BigDecimal("27936.5"), config, 50L)
+        assertEquals("27,936.5 × 1.01（1 + 1%）= 28,215.87 → SC 28250，BC 28300", call.mine)
+        val put = OptionFormulaText.strikeItem(OptionSpreadType.PUT, null, config, null)
+        assertTrue(put.mine!!.contains("還沒有加權指數"))
+    }
+
+    @Test
+    fun `持有部位 最大虧損合計列出每組`() {
+        fun row(sell: Long, buy: Long, maxLoss: Long) = OptionSpreadRow(
+            spread = OptionSpread(
+                openDate = LocalDate(2026, 12, 14),
+                type = OptionSpreadType.CALL,
+                sellStrike = sell,
+                buyStrike = buy,
+                sets = 1L,
+                premiumTimes100 = 1_000L
+            ),
+            figures = OptionSpreadFigures(widthPoints = buy - sell, earlyCloseThresholdTimes100 = 3_000L, maxLoss = maxLoss, maxProfit = 500L)
+        )
+        val text = OptionFormulaText.positions(
+            listOf(row(28_000L, 28_040L, 1_500L), row(28_100L, 28_150L, 2_000L)),
+            BigDecimal("27900"),
+            config
+        )
+        assertEquals("1,500 ＋ 2,000 = 3,500", text.mine("最大虧損合計"))
+        assertEquals("(40 − 10) × 50 × 1 = 1,500", text.mine("最大虧損"))
+        assertEquals("28000 − 27,900 ≈ 100 點；28040 − 27,900 ≈ 140 點", text.mine("離 SC／BC 幾點"))
+    }
+
+    @Test
+    fun `資金分配 取利扣預留金後一半可花`() {
+        val allocation = OptionIncomeAllocation(
+            takeProfitTotal = 3_000L, reserved = 1_500L, takeProfitAvailable = 1_500L, takeProfitSpend = 750L,
+            takeProfitBuyBack = 750L, settlementReturn = 0L, rentKeep = 0L, rentBuyBack = 0L, rentSpend = 0L,
+            lossBeyondReserve = 0L, lossReserveBalance = 0L, spendShare = 750L, buyBackShare = 750L, spent = 0L,
+            donatedTotal = 300L, boughtBack = 0L, spendOwed = 450L, buyBackOwed = 750L,
+            donation = OptionDonationProgress(year = 2026, target = 3_600L, donated = 300L, remaining = 3_300L)
+        )
+        val text = OptionFormulaText.allocation(allocation, config)
+        assertEquals("3,000 − 1,500 = 1,500", text.mine("取利可用"))
+        assertEquals("1,500 × 50% = 750；1,500 − 750 = 750", text.mine("取利的可花／買回"))
+        assertEquals("(750 ＋ 0) − 0 − 300 = 450", text.mine("可花欠額"))
+    }
+}

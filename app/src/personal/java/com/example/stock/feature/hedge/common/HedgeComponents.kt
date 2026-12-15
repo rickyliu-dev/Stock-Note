@@ -8,8 +8,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material3.AlertDialog
@@ -80,13 +83,19 @@ fun HedgeScaffold(
     )
 }
 
-/** 週檢視頁等處的一個區塊：標題＋內容 */
+/**
+ * 週檢視頁等處的一個區塊：標題＋內容。
+ *
+ * @param info 有給時標題右邊多一個 i 圖示，點了跳出公式說明（2026-12-15）
+ */
 @Composable
 fun HedgeSectionCard(
     title: String,
     modifier: Modifier = Modifier,
+    info: FormulaExplanation? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    var showingInfo by remember { mutableStateOf(false) }
     Card(
         modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
@@ -95,14 +104,60 @@ fun HedgeSectionCard(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.primary
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.weight(1f)
+                )
+                if (info != null) {
+                    IconButton(onClick = { showingInfo = true }) {
+                        Icon(
+                            imageVector = Icons.Outlined.Info,
+                            contentDescription = "${title}的公式說明",
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            }
             content()
         }
     }
+    if (showingInfo && info != null) {
+        FormulaDialog(info, onDismiss = { showingInfo = false })
+    }
+}
+
+/** 公式說明對話框：每個數字一段，公式下面是代入你的數字 */
+@Composable
+fun FormulaDialog(explanation: FormulaExplanation, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(explanation.title) },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                explanation.intro?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                explanation.items.forEach { item ->
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(item.name, style = MaterialTheme.typography.titleSmall)
+                        Text(item.formula, style = MaterialTheme.typography.bodyMedium)
+                        item.mine?.let {
+                            Text(
+                                "你的數字：$it",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("知道了") } }
+    )
 }
 
 /** 一行「標籤 …… 數值」 */

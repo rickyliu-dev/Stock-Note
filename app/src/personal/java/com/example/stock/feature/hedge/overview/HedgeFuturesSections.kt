@@ -78,7 +78,7 @@ internal fun MaintenanceSection(
     onAddMargin: () -> Unit,
     onRecordTransfer: (FuturesCashTransferDirection, Long) -> Unit
 ) {
-    HedgeSectionCard(title = "維持率") {
+    HedgeSectionCard(title = "維持率", info = FuturesFormulaText.maintenance(overview)) {
         val record = overview.latestMargin
         val maintenance = overview.maintenance
         if (record == null || maintenance == null) {
@@ -171,7 +171,7 @@ internal data class TransferRequest(
 internal fun CheckpointSection(overview: HedgeOverview) {
     val checkpoint = overview.checkpoint
     val rules = overview.rules
-    HedgeSectionCard(title = "檢查點") {
+    HedgeSectionCard(title = "檢查點", info = FuturesFormulaText.checkpoint(overview)) {
         when (val status = checkpoint.status) {
             CheckpointStatus.NoBaseline -> {
                 Text("尚未建立基準", fontWeight = FontWeight.Bold)
@@ -306,7 +306,7 @@ internal fun QuoteSection(uiState: HedgeOverviewUiState, onRefresh: () -> Unit) 
 internal fun RatioSection(overview: HedgeOverview, symbolConflictCount: Int, onAskConflicts: () -> Unit) {
     val rules = overview.rules
     val ratio = overview.ratio
-    HedgeSectionCard(title = "避險比例") {
+    HedgeSectionCard(title = "避險比例", info = FuturesFormulaText.ratio(overview)) {
         if (symbolConflictCount > 0) {
             // 雜項 19：還原舊備份留下的 .TW／.TWO 兩筆設定，選好之前那檔不計入避險基礎
             HedgeHint("有 $symbolConflictCount 檔舊的避險設定待確認，確認前不計入避險基礎，比例可能偏高。", isError = true)

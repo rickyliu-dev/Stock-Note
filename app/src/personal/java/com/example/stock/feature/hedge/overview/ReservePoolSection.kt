@@ -29,7 +29,7 @@ fun ReservePoolSection(
     rewardBalance: Long = 0L,
     onOpenCashAccounts: () -> Unit
 ) {
-    HedgeSectionCard(title = "備用金池") {
+    HedgeSectionCard(title = "備用金池", info = FuturesFormulaText.reservePool(pool, rules)) {
         HedgeLabelValue("現金合計", HedgeFormat.money(pool.cashTotal))
         if (!pool.hasCashAccount) HedgeHint("尚未選擇現金帳戶，現金當作 0。")
         HedgeLabelValue("期貨權益", HedgeFormat.money(pool.equity))

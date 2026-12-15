@@ -279,7 +279,7 @@ fun HedgeOverviewScreen(
                             dialogs = optionDialogs,
                             onRefreshIndex = { optionViewModel.refreshIndex() }
                         )
-                        current == HedgeDetail.OPTION_BUDGET -> OptionBudgetDetail(optionOverview)
+                        current == HedgeDetail.OPTION_BUDGET -> OptionBudgetDetail(optionOverview, optionUiState.index?.value)
                         current == HedgeDetail.OPTION_CASH -> OptionCashDetail(optionOverview, optionDialogs)
                         else -> OptionDonationDetail(optionOverview, optionDialogs)
                     }
