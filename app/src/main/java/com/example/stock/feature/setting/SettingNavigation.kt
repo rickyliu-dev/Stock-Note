@@ -6,6 +6,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
 import com.example.stock.feature.setting.dataimport.ImportPreviewScreen
 import com.example.stock.feature.setting.display.DisplaySettingsScreen
+import com.example.stock.feature.setting.dividend.DividendReminderSettingsScreen
 import com.example.stock.feature.setting.twStock.DashboardSortingScreen
 import com.example.stock.feature.setting.twStock.TaiwanStockSettingsScreen
 import com.example.stock.navigation.AllScreens
@@ -38,6 +39,13 @@ fun NavGraphBuilder.settingsGraph(
         // 顯示設定（雜項 14）
         composable(route = AllScreens.DisplaySettings.route) {
             DisplaySettingsScreen(
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        // 配息提醒（2026-12-15）
+        composable(route = AllScreens.DividendReminderSettings.route) {
+            DividendReminderSettingsScreen(
                 onBack = { navController.popBackStack() }
             )
         }

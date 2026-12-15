@@ -13,6 +13,9 @@ sealed class AllScreens(val route: String) {
     object AccountManagement : AllScreens("account_management")
     object CloudBackup : AllScreens("cloud_backup")
     object DisplaySettings : AllScreens("display_settings")
+
+    /** 配息提醒的開關與類型（2026-12-15） */
+    object DividendReminderSettings : AllScreens("dividend_reminder_settings")
     object Report : AllScreens("report")
 
     /** 從其他 App 轉入的預覽匯入（卡 2a） */

@@ -1,6 +1,6 @@
-package com.example.stock.core.domain.hedge.repository
+package com.example.stock.core.domain.dividend.repository
 
-import com.example.stock.core.domain.hedge.model.ExDividendEvent
+import com.example.stock.core.domain.dividend.model.ExDividendEvent
 import kotlinx.coroutines.flow.Flow
 
 /**

@@ -3,9 +3,7 @@ package com.example.stock.core.data.hedge
 import com.example.stock.core.domain.repository.TransactionRepository
 import com.example.stock.core.domain.FinancialCalculator
 import com.example.stock.core.domain.GetStockInventoryUseCase
-import com.example.stock.core.domain.model.TransactionType
 import com.example.stock.core.domain.hedge.model.SpotAccount
-import com.example.stock.core.domain.hedge.model.SpotDividendRecord
 import com.example.stock.core.domain.hedge.model.SpotHolding
 import com.example.stock.core.domain.hedge.model.SpotTrade
 import com.example.stock.core.domain.hedge.repository.SpotHoldingsSource
@@ -125,14 +123,6 @@ class CoreSpotHoldingsSource @Inject constructor(
             CoreSpotTradeMapper.toSpotTrade(trade, currency, financialCalculator)
         }
     }.flowOn(Dispatchers.Default)
-
-    /** 配息提醒（2026-12-15）：記過的現金股息，除息日之後記過就不再提醒 */
-    override fun observeDividendRecords(): Flow<List<SpotDividendRecord>> =
-        transactionRepository.transactionsDesc.map { transactions ->
-            transactions
-                .filter { it.type == TransactionType.DIVIDEND }
-                .map { SpotDividendRecord(symbol = it.symbol, date = it.date) }
-        }
 
     private class AccountInfo(
         val id: Long,

@@ -1,4 +1,4 @@
-package com.example.stock.core.data.hedge
+package com.example.stock.core.data.dividend
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
@@ -6,9 +6,8 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
-import com.example.stock.core.domain.hedge.model.ExDividendEvent
-import com.example.stock.core.domain.hedge.repository.ExDividendScheduleRepository
-import com.example.stock.core.domain.hedge.repository.HedgeClock
+import com.example.stock.core.domain.dividend.model.ExDividendEvent
+import com.example.stock.core.domain.dividend.repository.ExDividendScheduleRepository
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -18,9 +17,12 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.Clock
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
 import kotlinx.datetime.minus
+import kotlinx.datetime.todayIn
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -34,7 +36,7 @@ import okhttp3.Request
 
 /**
  * 除息預告（配息提醒，2026-12-15）：證交所「除權除息預告表」公開資料，不需要登入或 key。資料來源：臺灣證券交易所。
- * 存在核心的 user_settings DataStore（JSON 字串），不升避險資料庫版本。
+ * 存在核心的 user_settings DataStore（JSON 字串），不動資料庫。Basic 和 Pro 共用（現貨配息提醒下放 Basic）。
  *
  * 預告表只列還沒除息的，所以每次抓到的會和存著的合併：同一檔同一個除息日用新的，
  * 除息日超過 [KEEP_DAYS] 天的丟掉。抓不到時回說明文字，存著的照用。
@@ -43,7 +45,7 @@ import okhttp3.Request
 class ExDividendScheduleRepositoryImpl @Inject constructor(
     private val dataStore: DataStore<Preferences>,
     private val client: OkHttpClient,
-    private val clock: HedgeClock
+    private val clock: Clock
 ) : ExDividendScheduleRepository {
 
     override val events: Flow<List<ExDividendEvent>> = dataStore.data.map { prefs -> decode(prefs[EVENTS]) }
@@ -57,7 +59,7 @@ class ExDividendScheduleRepositoryImpl @Inject constructor(
         }
         return try {
             val fresh = ExDividendScheduleParser.parse(get())
-            val today = clock.today()
+            val today = clock.todayIn(TimeZone.currentSystemDefault())
             dataStore.edit { prefs ->
                 val merged = merge(decode(prefs[EVENTS]), fresh, today)
                 prefs[EVENTS] = encode(merged)

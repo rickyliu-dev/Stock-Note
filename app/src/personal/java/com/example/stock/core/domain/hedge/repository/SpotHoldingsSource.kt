@@ -1,12 +1,10 @@
 package com.example.stock.core.domain.hedge.repository
 
 import com.example.stock.core.domain.hedge.model.SpotAccount
-import com.example.stock.core.domain.hedge.model.SpotDividendRecord
 import com.example.stock.core.domain.hedge.model.SpotHolding
 import com.example.stock.core.domain.hedge.model.SpotTrade
 import java.math.BigDecimal
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOf
 
 /**
  * 向核心取現貨資料的介面。避險這邊一律經過它，不直接碰核心的 Repository，
@@ -34,9 +32,4 @@ interface SpotHoldingsSource {
      * 金額和核心算現金餘額的公式相同；現金股息、股票股利、分割、入金、出金、調整不列。
      */
     fun observeTrades(): Flow<List<SpotTrade>>
-
-    /**
-     * 所有帳戶記過的現金股息（配息提醒，2026-12-15）。預設是空的，測試用的假資料不用跟著改。
-     */
-    fun observeDividendRecords(): Flow<List<SpotDividendRecord>> = flowOf(emptyList())
 }

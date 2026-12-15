@@ -4,7 +4,6 @@ import com.example.stock.core.data.hedge.CoreCashTransferWriterImpl
 import com.example.stock.core.data.hedge.CoreSpotBuyWriterImpl
 import com.example.stock.core.data.hedge.CoreSpotHoldingsSource
 import com.example.stock.core.data.hedge.CoreSpotQuoteRefresher
-import com.example.stock.core.data.hedge.ExDividendScheduleRepositoryImpl
 import com.example.stock.core.data.hedge.FuturesCashTransferRepositoryImpl
 import com.example.stock.core.data.hedge.FuturesContractSpecRepositoryImpl
 import com.example.stock.core.data.hedge.FuturesDisplayPreferencesImpl
@@ -32,7 +31,6 @@ import com.example.stock.core.domain.AccountDeletionHook
 import com.example.stock.core.domain.QuoteRefreshHook
 import com.example.stock.core.domain.hedge.repository.CoreCashTransferWriter
 import com.example.stock.core.domain.hedge.repository.CoreSpotBuyWriter
-import com.example.stock.core.domain.hedge.repository.ExDividendScheduleRepository
 import com.example.stock.core.domain.hedge.repository.FuturesCashTransferRepository
 import com.example.stock.core.domain.hedge.repository.FuturesContractSpecRepository
 import com.example.stock.core.domain.hedge.repository.FuturesDisplayPreferences
@@ -159,7 +157,4 @@ abstract class HedgeRepositoryModule {
 
     @Binds
     abstract fun bindTaiexIndexRepository(impl: TaiexIndexRepositoryImpl): TaiexIndexRepository
-
-    @Binds
-    abstract fun bindExDividendScheduleRepository(impl: ExDividendScheduleRepositoryImpl): ExDividendScheduleRepository
 }

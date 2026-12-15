@@ -79,6 +79,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.stock.core.ui.component.item.StockRowItem
 import com.example.stock.feature.home.component.DashboardHeader
+import com.example.stock.feature.home.dividend.HomeDividendReminderCard
 import com.example.stock.core.domain.model.Account
 import com.example.stock.core.domain.model.HomeSortOrder
 import com.example.stock.core.domain.model.TransactionItem
@@ -367,6 +368,11 @@ fun HomeScreen(
                     onAssetChartModeSelected = { mode -> viewModel.selectAssetChartMode(mode) },
                     onTimeRangeSelected = { range -> viewModel.selectAssetRange(range) }
                 )
+            }
+
+            // 配息提醒（2026-12-15，Basic、Pro 都有）：沒有提醒時不佔位置
+            item {
+                HomeDividendReminderCard()
             }
 
             // 🔍 搜尋欄位

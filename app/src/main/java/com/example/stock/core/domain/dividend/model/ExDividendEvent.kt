@@ -1,4 +1,4 @@
-package com.example.stock.core.domain.hedge.model
+package com.example.stock.core.domain.dividend.model
 
 import java.math.BigDecimal
 import kotlinx.datetime.LocalDate

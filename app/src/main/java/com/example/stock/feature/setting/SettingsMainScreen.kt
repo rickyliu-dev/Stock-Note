@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.SaveAlt
 import androidx.compose.material.icons.filled.UploadFile
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material.icons.filled.Wallet
 import androidx.compose.material3.AlertDialog
@@ -271,6 +272,19 @@ fun SettingsMainScreen(
                         )
                     },
                     modifier = Modifier.clickable { onNavigate(AllScreens.DisplaySettings.route) }
+                )
+                // 配息提醒（2026-12-15）：開關與要看哪幾種
+                ListItem(
+                    headlineContent = { Text("配息提醒") },
+                    supportingContent = { Text("快除息、記股息提醒的開關與類型") },
+                    leadingContent = {
+                        Icon(
+                            imageVector = Icons.Default.Notifications,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    },
+                    modifier = Modifier.clickable { onNavigate(AllScreens.DividendReminderSettings.route) }
                 )
             }
 

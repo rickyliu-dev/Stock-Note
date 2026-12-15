@@ -49,7 +49,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
-import com.example.stock.core.domain.hedge.model.DividendReminder
+import com.example.stock.core.domain.hedge.model.FuturesDividendReminder
 import com.example.stock.core.domain.hedge.model.FuturesCashTransferDirection
 import com.example.stock.core.domain.hedge.model.HedgeOverview
 import com.example.stock.core.domain.hedge.model.MarginPrefill
@@ -380,7 +380,7 @@ private fun ColumnScope.FuturesTab(
     overview: HedgeOverview,
     uiState: HedgeOverviewUiState,
     dividendUiState: DividendReminderUiState,
-    onDismissDividend: (DividendReminder) -> Unit,
+    onDismissDividend: (FuturesDividendReminder) -> Unit,
     onOpen: (HedgeDetail) -> Unit,
     onRefresh: () -> Unit,
     onRebalance: () -> Unit,

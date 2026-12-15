@@ -1,6 +1,6 @@
-package com.example.stock.core.data.hedge
+package com.example.stock.core.data.dividend
 
-import com.example.stock.core.domain.hedge.model.ExDividendEvent
+import com.example.stock.core.domain.dividend.model.ExDividendEvent
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
