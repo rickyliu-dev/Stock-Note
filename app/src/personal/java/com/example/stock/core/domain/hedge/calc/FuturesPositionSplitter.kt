@@ -13,7 +13,7 @@ import kotlinx.datetime.LocalDate
 object FuturesPositionSplitter {
 
     /**
-     * 進場手續費稅依口數比例分攤：已平倉那列四捨五入到元，餘數留在剩下那列。
+     * 進場手續費稅、除息調整依口數比例分攤：已平倉那列四捨五入到元，餘數留在剩下那列。
      * 全部平倉（closeLots == 口數）時不拆列。
      */
     fun close(
@@ -38,11 +38,13 @@ object FuturesPositionSplitter {
             .multiply(BigDecimal(closeLots))
             .divide(BigDecimal(position.lots), 0, RoundingMode.HALF_UP)
             .toLong()
+        val closedDividend = proportion(position.dividendAdjustment, closeLots, position.lots)
 
         return FuturesCloseSplit(
             closed = position.copy(
                 lots = closeLots,
                 openFeeAndTax = closedOpenFee,
+                dividendAdjustment = closedDividend,
                 closeDate = closeDate,
                 closePriceTimes100 = closePriceTimes100,
                 closeFeeAndTax = closeFeeAndTax
@@ -50,8 +52,23 @@ object FuturesPositionSplitter {
             remaining = position.copy(
                 id = 0L,
                 lots = position.lots - closeLots,
-                openFeeAndTax = position.openFeeAndTax - closedOpenFee
+                openFeeAndTax = position.openFeeAndTax - closedOpenFee,
+                dividendAdjustment = position.dividendAdjustment - closedDividend
             )
         )
     }
+
+    /** 只拿其中幾口時（例如試算平倉），除息調整照口數比例算，四捨五入到元 */
+    fun portion(position: FuturesPosition, lots: Long): FuturesPosition =
+        if (lots >= position.lots) {
+            position
+        } else {
+            position.copy(lots = lots, dividendAdjustment = proportion(position.dividendAdjustment, lots, position.lots))
+        }
+
+    private fun proportion(amount: Long, part: Long, whole: Long): Long =
+        BigDecimal(amount)
+            .multiply(BigDecimal(part))
+            .divide(BigDecimal(whole), 0, RoundingMode.HALF_UP)
+            .toLong()
 }

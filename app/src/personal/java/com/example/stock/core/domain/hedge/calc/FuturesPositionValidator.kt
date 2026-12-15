@@ -18,6 +18,7 @@ object FuturesPositionValidator {
         if (position.lots <= 0L) throw HedgeInputException("口數要大於 0")
         if (position.openPriceTimes100 <= 0L) throw HedgeInputException("進場價要大於 0")
         if (position.openFeeAndTax < 0L) throw HedgeInputException("進場手續費稅不可以是負數")
+        if (position.dividendAdjustment < 0L) throw HedgeInputException("除息扣款不可以是負數")
 
         val closeDate = position.closeDate
         val closePrice = position.closePriceTimes100

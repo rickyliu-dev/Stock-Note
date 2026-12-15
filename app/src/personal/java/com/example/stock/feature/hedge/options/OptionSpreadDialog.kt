@@ -21,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.example.stock.core.domain.hedge.calc.OptionExpiryDefaults
 import com.example.stock.core.domain.hedge.calc.OptionSpreadCalculator
 import com.example.stock.core.domain.hedge.calc.Times100Parser
 import com.example.stock.core.domain.hedge.model.OptionSpread
@@ -60,6 +61,11 @@ fun OptionSpreadDialog(
     var closeDate by remember { mutableStateOf(initial?.closeDate ?: today) }
     var realizedText by remember { mutableStateOf(initial?.realizedPnl?.toString().orEmpty()) }
     var note by remember { mutableStateOf(initial?.note.orEmpty()) }
+    // 結算日：預設進場日後的下一個週三；自己改過（或舊資料已有）就不再跟著進場日變
+    var expiryDate by remember {
+        mutableStateOf(initial?.expiryDate ?: OptionExpiryDefaults.nextWednesday(initial?.openDate ?: today))
+    }
+    var expiryEdited by remember { mutableStateOf(initial?.expiryDate != null) }
     var error by remember { mutableStateOf<String?>(null) }
 
     val title = when {
@@ -76,7 +82,26 @@ fun OptionSpreadDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                HedgeDateField(label = "進場日", date = openDate, onDateChange = { openDate = it })
+                HedgeDateField(
+                    label = "進場日",
+                    date = openDate,
+                    onDateChange = {
+                        openDate = it
+                        if (!expiryEdited) expiryDate = OptionExpiryDefaults.nextWednesday(it)
+                    }
+                )
+                HedgeDateField(
+                    label = "結算日",
+                    date = expiryDate,
+                    onDateChange = { expiryDate = it; expiryEdited = true; error = null }
+                )
+                HedgeHint(
+                    if (initial != null && initial.expiryDate == null) {
+                        "這組還沒有結算日，先帶下一個週三，不對再改。"
+                    } else {
+                        "預設下一個週三；遇到假日延後結算時自己改。"
+                    }
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OptionSpreadType.entries.forEach { option ->
                         FilterChip(
@@ -139,7 +164,8 @@ fun OptionSpreadDialog(
                     realizedPnlText = realizedText,
                     note = note,
                     takeProfitDate = initial?.takeProfitDate,
-                    takeProfitAmount = initial?.takeProfitAmount
+                    takeProfitAmount = initial?.takeProfitAmount,
+                    expiryDate = expiryDate
                 )
                 onConfirm(input) { error = it }
             }) { Text("儲存") }

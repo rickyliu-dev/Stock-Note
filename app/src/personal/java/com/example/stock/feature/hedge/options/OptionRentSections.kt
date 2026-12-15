@@ -22,18 +22,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.example.stock.core.domain.hedge.calc.OptionIndexDistanceCalculator
 import com.example.stock.core.domain.hedge.calc.OptionRiskBudgetCalculator
 import com.example.stock.core.domain.hedge.calc.OptionSpreadCalculator
 import com.example.stock.core.domain.hedge.calc.OptionTakeProfitCalculator
 import com.example.stock.core.domain.hedge.calc.Times100Parser
 import com.example.stock.core.domain.hedge.model.OptionBudgetStatus
 import com.example.stock.core.domain.hedge.model.OptionIncomeAllocation
+import com.example.stock.core.domain.hedge.model.OptionIndexZone
 import com.example.stock.core.domain.hedge.model.OptionIncomeTransfer
 import com.example.stock.core.domain.hedge.model.OptionIncomeTransferKind
 import com.example.stock.core.domain.hedge.model.OptionRentConfig
 import com.example.stock.core.domain.hedge.model.OptionRentOverview
 import com.example.stock.core.domain.hedge.model.OptionRiskBudget
 import com.example.stock.core.domain.hedge.model.OptionSideBudget
+import com.example.stock.core.domain.hedge.model.OptionSpread
 import com.example.stock.core.domain.hedge.model.OptionSpreadRow
 import com.example.stock.core.domain.hedge.model.OptionSpreadType
 import com.example.stock.feature.hedge.common.HedgeFormat
@@ -41,6 +44,7 @@ import com.example.stock.feature.hedge.common.HedgeHint
 import com.example.stock.feature.hedge.common.HedgeLabelValue
 import com.example.stock.feature.hedge.common.HedgeNumberField
 import com.example.stock.feature.hedge.common.HedgeSectionCard
+import java.math.BigDecimal
 
 /**
  * 選擇權收租的各區塊（卡 57，架構第十五節）：風險預算、收租組數試算、取利與資金分配（預留金、留存、可花、買回現貨）、捐款、價差清單。
@@ -49,30 +53,77 @@ import com.example.stock.feature.hedge.common.HedgeSectionCard
  * 不抓選擇權報價；預算不夠一組時只提醒，不擋新增（2026-12-14，小量試做）。
  */
 
-/** 持有部位詳細頁：未平倉與已平倉的價差，按一筆可以修改，另有取利、平倉 */
+/**
+ * 持有部位詳細頁：加權指數、未平倉與已平倉的價差，按一筆可以修改，另有取利、平倉。
+ * 2026-12-15：每組未平倉顯示指數離 SC／BC 幾點，碰到就變色；最大虧損合計放在這裡。
+ */
 @Composable
-fun OptionPositionsDetail(overview: OptionRentOverview, dialogs: OptionRentDialogState) {
+fun OptionPositionsDetail(
+    overview: OptionRentOverview,
+    uiState: OptionRentUiState,
+    dialogs: OptionRentDialogState,
+    onRefreshIndex: () -> Unit
+) {
+    val index = uiState.index?.value
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        IndexSection(uiState, onRefreshIndex = onRefreshIndex, onManual = { dialogs.enteringIndex = true })
         Button(onClick = { dialogs.adding = true }, modifier = Modifier.fillMaxWidth()) { Text("新增價差") }
         HedgeSectionCard(title = "未平倉") {
-            if (overview.openRows.isEmpty()) HedgeHint("沒有未平倉的價差。")
-            overview.openRows.forEachIndexed { index, row ->
-                if (index > 0) HorizontalDivider()
+            if (overview.openRows.isEmpty()) {
+                HedgeHint("沒有未平倉的價差。")
+            } else {
+                HedgeLabelValue("最大虧損合計", HedgeFormat.money(overview.openRows.sumOf { it.figures.maxLoss }))
+            }
+            overview.openRows.forEach { row ->
+                HorizontalDivider()
                 SpreadRowItem(
                     row = row,
+                    index = index,
                     onClick = { dialogs.editing = row.spread },
                     onClose = { dialogs.closing = row.spread },
                     onTakeProfit = { dialogs.takingProfit = row }
                 )
             }
-            HedgeHint("提前平倉門檻 = 寬度 − 收到點數。不抓選擇權報價，離門檻還有幾點要自己看。")
+            HedgeHint("Bear Call：指數碰到 SC 可以取利，碰到 BC 考慮提前平倉。Bull Put 看指數往下碰到 SP、BP。")
         }
         HedgeSectionCard(title = "已平倉") {
             if (overview.closedRows.isEmpty()) HedgeHint("還沒有已平倉的價差。")
-            overview.closedRows.forEachIndexed { index, row ->
-                if (index > 0) HorizontalDivider()
-                SpreadRowItem(row = row, onClick = { dialogs.editing = row.spread }, onClose = null, onTakeProfit = { dialogs.takingProfit = row })
+            overview.closedRows.forEachIndexed { i, row ->
+                if (i > 0) HorizontalDivider()
+                SpreadRowItem(
+                    row = row,
+                    index = null,
+                    onClick = { dialogs.editing = row.spread },
+                    onClose = null,
+                    onTakeProfit = { dialogs.takingProfit = row }
+                )
             }
+        }
+    }
+}
+
+/** 加權指數：證交所公開即時行情，抓不到時手動輸入 */
+@Composable
+private fun IndexSection(uiState: OptionRentUiState, onRefreshIndex: () -> Unit, onManual: () -> Unit) {
+    HedgeSectionCard(title = "加權指數") {
+        val reading = uiState.index
+        if (reading == null) {
+            HedgeHint("還沒有指數。按「抓最新指數」，抓不到再手動輸入。")
+        } else {
+            HedgeLabelValue("指數", HedgeFormat.spotPrice(reading.value), emphasized = true)
+            val source = when {
+                reading.manual -> "手動輸入"
+                reading.isPreviousClose -> "證交所，還沒開盤先用昨收" + (reading.quoteTime?.let { "（$it）" } ?: "")
+                else -> "證交所" + (reading.quoteTime?.let { " $it" } ?: "")
+            }
+            HedgeHint(source)
+        }
+        uiState.indexError?.let { HedgeHint(it, isError = true) }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            OutlinedButton(onClick = onRefreshIndex, enabled = !uiState.isRefreshingIndex, modifier = Modifier.weight(1f)) {
+                Text(if (uiState.isRefreshingIndex) "抓取中…" else "抓最新指數")
+            }
+            OutlinedButton(onClick = onManual, modifier = Modifier.weight(1f)) { Text("手動輸入") }
         }
     }
 }
@@ -317,6 +368,7 @@ private fun TransferList(
 @Composable
 private fun SpreadRowItem(
     row: OptionSpreadRow,
+    index: BigDecimal?,
     onClick: () -> Unit,
     onClose: (() -> Unit)?,
     onTakeProfit: () -> Unit
@@ -346,7 +398,8 @@ private fun SpreadRowItem(
             }
         }
         Text(
-            "進場 ${spread.openDate}" + (spread.closeDate?.let { "　出場 $it" } ?: "") +
+            "進場 ${spread.openDate}" + (spread.expiryDate?.let { "　結算 $it" } ?: "") +
+                (spread.closeDate?.let { "　出場 $it" } ?: "") +
                 "　收 ${HedgeFormat.priceInput(spread.premiumTimes100)} 點",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -355,6 +408,8 @@ private fun SpreadRowItem(
             "提前平倉門檻 ${HedgeFormat.priceInput(figures.earlyCloseThresholdTimes100)} 點　" +
                 "最大虧損 ${HedgeFormat.money(figures.maxLoss)}　最大獲利 ${HedgeFormat.money(figures.maxProfit)}"
         )
+        if (index != null && spread.isOpen) IndexDistanceLines(spread, index)
+        if (spread.isOpen && spread.expiryDate == null) HedgeHint("還沒填結算日，點這筆補上。")
         spread.takeProfitAmount?.let { amount ->
             val reserve = OptionTakeProfitCalculator.reserve(amount, figures.maxLoss)
             HedgeHint("${spread.takeProfitDate} 取利 ${HedgeFormat.money(amount)}：預留金 ${HedgeFormat.money(reserve)}、可用 ${HedgeFormat.money(amount - reserve)}")
@@ -367,4 +422,27 @@ private fun SpreadRowItem(
             }
         }
     }
+}
+
+/** 指數離兩腳幾點；碰到賣方用橘字，碰到買方用紅字（狀態色，不跟主題換） */
+@Composable
+private fun IndexDistanceLines(spread: OptionSpread, index: BigDecimal) {
+    val distance = OptionIndexDistanceCalculator.of(spread, index)
+    val names = OptionLegNames.of(spread.type)
+    val sellText = if (distance.toSell > 0L) {
+        "離 ${names.sell} ${distance.toSell} 點"
+    } else {
+        "已碰到 ${names.sell}（超過 ${-distance.toSell} 點）" + if (spread.type == OptionSpreadType.CALL) "，可以取利" else ""
+    }
+    val buyText = if (distance.toBuy > 0L) {
+        "離 ${names.buy} ${distance.toBuy} 點"
+    } else {
+        "已碰到 ${names.buy}（超過 ${-distance.toBuy} 點），考慮提前平倉"
+    }
+    val color = when (distance.zone) {
+        OptionIndexZone.SAFE -> MaterialTheme.colorScheme.onSurface
+        OptionIndexZone.SELL_TOUCHED -> Color(0xFFF57C00)
+        OptionIndexZone.BUY_TOUCHED -> MaterialTheme.colorScheme.error
+    }
+    Text("$sellText　$buyText", style = MaterialTheme.typography.bodyMedium, color = color)
 }

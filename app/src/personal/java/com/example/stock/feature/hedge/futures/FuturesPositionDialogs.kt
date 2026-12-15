@@ -19,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.example.stock.core.domain.hedge.calc.FuturesPnlCalculator
 import com.example.stock.core.domain.hedge.model.ClosePrefill
 import com.example.stock.core.domain.hedge.model.FuturesContractSpec
 import com.example.stock.core.domain.hedge.model.FuturesPosition
@@ -44,7 +45,7 @@ internal fun FuturesPositionDialog(
 
     // 卡 31：新增時依契約設定、口數與進場價自動帶入手續費與期交稅；使用者改過的欄位不再覆蓋
     fun update(newForm: FuturesPositionForm) {
-        form = if (newForm.isNew) {
+        val withFees = if (newForm.isNew) {
             val suggestion = FeeTaxSuggestion.of(
                 specs.firstOrNull { it.code == newForm.contractCode }, newForm.lotsText, newForm.openPriceText
             )
@@ -52,6 +53,7 @@ internal fun FuturesPositionDialog(
         } else {
             newForm
         }
+        form = withFees.withDividendSuggestion(specs.firstOrNull { it.code == newForm.contractCode })
         error = null
     }
     val spec = specs.firstOrNull { it.code == form.contractCode }
@@ -155,6 +157,7 @@ internal fun FuturesPositionDialog(
                         update(form.copy(closeFeeText = it.toString()))
                     }
                 }
+                DividendFields(form = form, onChange = { update(it) })
                 OutlinedTextField(
                     value = form.note,
                     onValueChange = { update(form.copy(note = it)) },
@@ -307,4 +310,39 @@ internal fun ManualPriceDialog(
             }
         }
     )
+}
+
+/**
+ * 除息（2026-12-15）：部位跨過除息日時，期交所在除息當天把「配息 × 乘數 × 口數」從空方權益數扣掉、加給多方。
+ * 填每股配息會照這個契約的乘數和口數幫忙算；也可以直接照對帳單填金額。
+ */
+@Composable
+private fun DividendFields(form: FuturesPositionForm, onChange: (FuturesPositionForm) -> Unit) {
+    val isShort = form.side == FuturesSide.SHORT
+    HedgeNumberField(
+        value = form.dividendPerShareText,
+        onValueChange = { onChange(form.copy(dividendPerShareText = it)) },
+        label = "每股配息（遇到除息才填）",
+        decimal = true,
+        supportingText = "例如 0.6，會乘上乘數和口數算出下面的金額"
+    )
+    HedgeNumberField(
+        // 直接改金額時清掉每股配息，免得又被算的蓋掉
+        value = form.dividendText,
+        onValueChange = { onChange(form.copy(dividendText = it, dividendPerShareText = "")) },
+        label = if (isShort) "除息扣款（元）" else "除息入帳（元）",
+        supportingText = if (isShort) {
+            "除息當天從權益數扣的錢，會從這筆損益扣掉；以對帳單為準"
+        } else {
+            "除息當天加進權益數的錢，會加進這筆損益；以對帳單為準"
+        }
+    )
+}
+
+/** 填了每股配息、口數也合法時，用契約乘數算出除息金額 */
+private fun FuturesPositionForm.withDividendSuggestion(spec: FuturesContractSpec?): FuturesPositionForm {
+    if (spec == null || dividendPerShareText.isBlank()) return this
+    val perShare = dividendPerShareText.trim().toBigDecimalOrNull()?.takeIf { it.signum() > 0 } ?: return this
+    val lots = lotsText.trim().toLongOrNull()?.takeIf { it > 0L } ?: return this
+    return copy(dividendText = FuturesPnlCalculator.dividendAdjustment(perShare, spec.multiplier, lots).toString())
 }

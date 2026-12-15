@@ -38,7 +38,8 @@ private fun OptionSpreadEntity.toDomain() = OptionSpread(
     realizedPnl = realizedPnl,
     takeProfitDate = takeProfitDate?.let { parseStoredDate(it) },
     takeProfitAmount = takeProfitAmount,
-    note = note
+    note = note,
+    expiryDate = expiryDate?.let { parseStoredDate(it) }
 )
 
 private fun OptionSpread.toEntity() = OptionSpreadEntity(
@@ -53,5 +54,6 @@ private fun OptionSpread.toEntity() = OptionSpreadEntity(
     realizedPnl = realizedPnl,
     takeProfitDate = takeProfitDate?.toString(),
     takeProfitAmount = takeProfitAmount,
-    note = note
+    note = note,
+    expiryDate = expiryDate?.toString()
 )

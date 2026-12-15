@@ -6,6 +6,7 @@ import androidx.room.PrimaryKey
 /**
  * option_spread 表（v17，卡 57）：收租價差，一列 = 一個價位組合。
  * 不跟期貨部位綁在一起；之後拆出選擇權帳戶時再加帳戶欄位（AutoMigration）。
+ * v19 加 expiryDate（結算日），手寫 HedgeMigration18To19。
  */
 @Entity(tableName = "option_spread")
 data class OptionSpreadEntity(
@@ -30,5 +31,7 @@ data class OptionSpreadEntity(
     val takeProfitDate: String?,
     /** 取利實收（元）；null = 還沒取利 */
     val takeProfitAmount: Long?,
-    val note: String
+    val note: String,
+    /** 結算日 ISO（v19）；舊資料是 null */
+    val expiryDate: String? = null
 )

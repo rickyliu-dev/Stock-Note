@@ -567,6 +567,13 @@ private fun PositionDetails(
             "手續費＋稅",
             HedgeFormat.money(position.openFeeAndTax + (position.closeFeeAndTax ?: 0L))
         )
+        if (position.dividendAdjustment != 0L) {
+            // 2026-12-15：跨過除息日，損益已經扣掉（空單）或加上（多單）這筆
+            HedgeLabelValue(
+                if (position.side == FuturesSide.SHORT) "除息扣款（已算進損益）" else "除息入帳（已算進損益）",
+                HedgeFormat.money(position.dividendAdjustment)
+            )
+        }
 
         if (position.note.isNotBlank()) HedgeHint(position.note)
 

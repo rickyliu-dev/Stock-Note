@@ -13,6 +13,7 @@ import com.example.stock.core.domain.hedge.repository.CoreSpotBuyWriter
 import com.example.stock.core.domain.hedge.repository.HedgeClock
 import com.example.stock.core.domain.hedge.repository.OptionRentConfigRepository
 import com.example.stock.core.domain.hedge.repository.OptionSpreadRepository
+import com.example.stock.core.domain.hedge.repository.TaiexIndexRepository
 import com.example.stock.core.domain.hedge.usecase.AddOptionIncomeTransferUseCase
 import com.example.stock.core.domain.hedge.usecase.DeleteOptionIncomeTransferUseCase
 import com.example.stock.core.domain.hedge.usecase.ObserveHedgeSymbolsUseCase
@@ -24,6 +25,7 @@ import com.example.stock.feature.hedge.common.HedgeInputParser
 import com.example.stock.feature.hedge.common.launchHedgeInput
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -44,11 +46,23 @@ class OptionRentViewModel @Inject constructor(
     private val coreSpotBuyWriter: CoreSpotBuyWriter,
     private val spreadRepository: OptionSpreadRepository,
     private val configRepository: OptionRentConfigRepository,
-    private val clock: HedgeClock
+    private val clock: HedgeClock,
+    private val indexRepository: TaiexIndexRepository
 ) : ViewModel() {
 
-    val uiState: StateFlow<OptionRentUiState> = combine(observeOptionRent(), observeHedgeSymbols()) { overview, symbols ->
+    /** 抓指數的進行狀態：first = 正在抓，second = 上次失敗的說明 */
+    private val indexStatus = MutableStateFlow<Pair<Boolean, String?>>(false to null)
+
+    val uiState: StateFlow<OptionRentUiState> = combine(
+        observeOptionRent(),
+        observeHedgeSymbols(),
+        indexRepository.reading,
+        indexStatus
+    ) { overview, symbols, index, status ->
         OptionRentUiState(
+            index = index,
+            isRefreshingIndex = status.first,
+            indexError = status.second,
             overview = overview,
             buyBackCandidates = symbols.groups
                 .flatMap { it.rows }
@@ -58,7 +72,32 @@ class OptionRentViewModel @Inject constructor(
     }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), OptionRentUiState())
 
+    init {
+        // 打開避險頁時抓一次；一分鐘內抓過就不再抓
+        refreshIndex(minAgeSeconds = 60L)
+    }
+
     fun today(): LocalDate = clock.today()
+
+    /** 抓最新加權指數；失敗只記下說明，不影響其他報價更新 */
+    fun refreshIndex(minAgeSeconds: Long = 0L) {
+        if (indexStatus.value.first) return
+        indexStatus.value = true to indexStatus.value.second
+        viewModelScope.launch {
+            val error = indexRepository.refresh(minAgeSeconds)
+            indexStatus.value = false to error
+        }
+    }
+
+    /** 抓不到時手動輸入指數 */
+    fun setManualIndex(text: String, onResult: (String?) -> Unit) {
+        launchHedgeInput(onResult) {
+            val times100 = HedgeInputParser.priceTimes100(text, "加權指數")
+            if (times100 <= 0L) throw HedgeInputException("加權指數要大於 0")
+            indexRepository.setManual(java.math.BigDecimal.valueOf(times100, 2))
+            indexStatus.value = false to null
+        }
+    }
 
     /** 新增、修改或平倉一筆價差 */
     fun save(input: OptionSpreadInput, onResult: (String?) -> Unit) {

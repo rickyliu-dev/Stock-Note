@@ -49,6 +49,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import com.example.stock.core.domain.hedge.model.DividendReminder
 import com.example.stock.core.domain.hedge.model.FuturesCashTransferDirection
 import com.example.stock.core.domain.hedge.model.HedgeOverview
 import com.example.stock.core.domain.hedge.model.MarginPrefill
@@ -101,10 +102,12 @@ fun HedgeOverviewScreen(
     onBack: () -> Unit,
     onNavigate: (route: String) -> Unit,
     viewModel: HedgeOverviewViewModel = hiltViewModel(),
-    optionViewModel: OptionRentViewModel = hiltViewModel()
+    optionViewModel: OptionRentViewModel = hiltViewModel(),
+    dividendViewModel: DividendReminderViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val optionUiState by optionViewModel.uiState.collectAsStateWithLifecycle()
+    val dividendUiState by dividendViewModel.uiState.collectAsStateWithLifecycle()
 
     // 雜項 24 第二段：看得到這頁的時候，期貨交易時段每 1 分鐘更新即時價；離開或切到背景就停止
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -126,6 +129,10 @@ fun HedgeOverviewScreen(
     BackHandler(enabled = detail != null) { detail = null }
 
     val refreshQuotes: () -> Unit = {
+        // 2026-12-15：順便抓加權指數（收租價差看指數離 SC／BC 幾點）；抓不到只在持有部位提示，不影響其他報價
+        optionViewModel.refreshIndex()
+        // 配息提醒：順便重抓除息預告，抓不到只在提醒區塊說明
+        dividendViewModel.refresh()
         viewModel.refreshQuotes { spot, futures, margins ->
             val spotText = when {
                 spot.requestedSymbols.isEmpty() -> "沒有需要更新的現貨"
@@ -196,6 +203,8 @@ fun HedgeOverviewScreen(
                         HedgeTab.FUTURES -> FuturesTab(
                             overview = overview,
                             uiState = uiState,
+                            dividendUiState = dividendUiState,
+                            onDismissDividend = { dividendViewModel.dismiss(it) },
                             onOpen = { detail = it },
                             onRefresh = refreshQuotes,
                             onRebalance = { showRebalanceDialog = true },
@@ -264,7 +273,12 @@ fun HedgeOverviewScreen(
                         optionOverview == null -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                             CircularProgressIndicator()
                         }
-                        current == HedgeDetail.OPTION_POSITIONS -> OptionPositionsDetail(optionOverview, optionDialogs)
+                        current == HedgeDetail.OPTION_POSITIONS -> OptionPositionsDetail(
+                            overview = optionOverview,
+                            uiState = optionUiState,
+                            dialogs = optionDialogs,
+                            onRefreshIndex = { optionViewModel.refreshIndex() }
+                        )
                         current == HedgeDetail.OPTION_BUDGET -> OptionBudgetDetail(optionOverview)
                         current == HedgeDetail.OPTION_CASH -> OptionCashDetail(optionOverview, optionDialogs)
                         else -> OptionDonationDetail(optionOverview, optionDialogs)
@@ -365,12 +379,17 @@ fun HedgeOverviewScreen(
 private fun ColumnScope.FuturesTab(
     overview: HedgeOverview,
     uiState: HedgeOverviewUiState,
+    dividendUiState: DividendReminderUiState,
+    onDismissDividend: (DividendReminder) -> Unit,
     onOpen: (HedgeDetail) -> Unit,
     onRefresh: () -> Unit,
     onRebalance: () -> Unit,
     onSaveSnapshot: () -> Unit,
     onNavigate: (route: String) -> Unit
 ) {
+    // 2026-12-15：快除息、已除息待記股息；沒有提醒時不佔位置
+    DividendReminderSection(uiState = dividendUiState, onDismiss = onDismissDividend)
+
     SummaryGrid(
         first = HedgeSummaryText.maintenance(overview) to { onOpen(HedgeDetail.MAINTENANCE) },
         second = HedgeSummaryText.ratio(overview) to { onOpen(HedgeDetail.RATIO) },
@@ -423,7 +442,7 @@ private fun ColumnScope.OptionsTab(
         return
     }
     SummaryGrid(
-        first = HedgeSummaryText.optionPositions(overview) to { onOpen(HedgeDetail.OPTION_POSITIONS) },
+        first = HedgeSummaryText.optionPositions(overview, uiState.index?.value) to { onOpen(HedgeDetail.OPTION_POSITIONS) },
         second = HedgeSummaryText.optionBudget(overview) to { onOpen(HedgeDetail.OPTION_BUDGET) },
         third = HedgeSummaryText.optionCash(overview) to { onOpen(HedgeDetail.OPTION_CASH) },
         fourth = HedgeSummaryText.optionDonation(overview) to { onOpen(HedgeDetail.OPTION_DONATION) }

@@ -24,6 +24,7 @@ import com.example.stock.core.domain.hedge.model.OptionSpreadRow
 import com.example.stock.feature.hedge.common.HedgeConfirmDialog
 import com.example.stock.feature.hedge.common.HedgeFormat
 import com.example.stock.feature.hedge.common.HedgeHint
+import com.example.stock.feature.hedge.common.HedgeNumberField
 
 /**
  * 選擇權收租的對話框開關（卡 57）。原本放在選擇權收租頁裡，
@@ -36,6 +37,9 @@ class OptionRentDialogState {
     var closing by mutableStateOf<OptionSpread?>(null)
     var confirmDeleteSpread by mutableStateOf<OptionSpread?>(null)
     var showConfig by mutableStateOf(false)
+
+    /** 手動輸入加權指數（抓不到時用） */
+    var enteringIndex by mutableStateOf(false)
     var transferKind by mutableStateOf<OptionIncomeTransferKind?>(null)
     var confirmDeleteTransfer by mutableStateOf<OptionIncomeTransfer?>(null)
     var takingProfit by mutableStateOf<OptionSpreadRow?>(null)
@@ -56,6 +60,19 @@ fun OptionRentDialogs(
 ) {
     val overview = uiState.overview
     val pointValue = overview?.config?.pointValue ?: OptionRentConfig.DEFAULT.pointValue
+
+    if (state.enteringIndex) {
+        ManualIndexDialog(
+            initial = uiState.index?.value?.toPlainString().orEmpty(),
+            onDismiss = { state.enteringIndex = false },
+            onConfirm = { text, onResult ->
+                viewModel.setManualIndex(text) { error ->
+                    onResult(error)
+                    if (error == null) state.enteringIndex = false
+                }
+            }
+        )
+    }
 
     if (state.adding) {
         OptionSpreadDialog(
@@ -240,5 +257,29 @@ private fun TakeProfitPickerDialog(
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("取消") } }
+    )
+}
+
+/** 手動輸入加權指數：證交所抓不到時用，之後按「抓最新指數」會換回自動的 */
+@Composable
+private fun ManualIndexDialog(
+    initial: String,
+    onDismiss: () -> Unit,
+    onConfirm: (text: String, onResult: (String?) -> Unit) -> Unit
+) {
+    var text by remember { mutableStateOf(initial) }
+    var error by remember { mutableStateOf<String?>(null) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("手動輸入加權指數") },
+        text = {
+            Column {
+                HedgeNumberField(value = text, onValueChange = { text = it; error = null }, label = "加權指數（點）", decimal = true)
+                HedgeHint("用來算每組價差離 SC／BC 幾點。之後按「抓最新指數」會換回證交所的數字。")
+                error?.let { HedgeHint(it, isError = true) }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onConfirm(text) { error = it } }) { Text("儲存") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } }
     )
 }

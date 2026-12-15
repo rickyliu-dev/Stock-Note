@@ -12,6 +12,8 @@ import kotlinx.datetime.LocalDate
  * @param isClosed 編輯的是已平倉的部位（對話框多顯示出場欄位）
  * @param openFee 進場手續費。新增時依契約設定自動帶入（卡 31）；編輯既有部位時放的是「手續費＋稅」合計
  * @param openTax 進場期交稅，只有新增時使用；存的時候和 [openFee] 加總成 openFeeAndTax
+ * @param dividendText 除息調整（元）；空的當作 0
+ * @param dividendPerShareText 每股配息，只用來幫忙算 [dividendText]，不存
  */
 data class FuturesPositionForm(
     val editingId: Long? = null,
@@ -27,7 +29,9 @@ data class FuturesPositionForm(
     val isClosed: Boolean = false,
     val closeDate: LocalDate? = null,
     val closePriceText: String = "",
-    val closeFeeText: String = ""
+    val closeFeeText: String = "",
+    val dividendText: String = "",
+    val dividendPerShareText: String = ""
 ) {
     val isNew: Boolean get() = editingId == null
 
@@ -47,7 +51,8 @@ data class FuturesPositionForm(
             closeDate = position.closeDate,
             closePriceText = position.closePriceTimes100
                 ?.let { HedgeFormat.price(it).replace(",", "") }.orEmpty(),
-            closeFeeText = position.closeFeeAndTax?.toString().orEmpty()
+            closeFeeText = position.closeFeeAndTax?.toString().orEmpty(),
+            dividendText = position.dividendAdjustment.takeIf { it != 0L }?.toString().orEmpty()
         )
     }
 }

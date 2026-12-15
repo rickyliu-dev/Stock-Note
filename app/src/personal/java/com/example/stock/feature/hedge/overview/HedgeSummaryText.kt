@@ -1,14 +1,18 @@
 package com.example.stock.feature.hedge.overview
 
+import com.example.stock.core.domain.hedge.calc.OptionIndexDistanceCalculator
 import com.example.stock.core.domain.hedge.model.CheckpointStatus
 import com.example.stock.core.domain.hedge.model.HedgeBandStatus
 import com.example.stock.core.domain.hedge.model.HedgeOverview
 import com.example.stock.core.domain.hedge.model.MaintenanceAction
 import com.example.stock.core.domain.hedge.model.OptionBudgetStatus
+import com.example.stock.core.domain.hedge.model.OptionIndexZone
 import com.example.stock.core.domain.hedge.model.OptionRentOverview
 import com.example.stock.feature.hedge.common.HedgeFormat
 import com.example.stock.feature.hedge.history.label
 import com.example.stock.feature.hedge.margin.ratioText
+import com.example.stock.feature.hedge.options.OptionLegNames
+import java.math.BigDecimal
 
 /** 摘要卡數字的語氣：畫面依這個上色。狀態色固定，不跟主題換（只有 ACCENT 用主題主色） */
 enum class SummaryTone { NORMAL, GOOD, WARN, ERROR, INFO, ACCENT }
@@ -102,13 +106,28 @@ object HedgeSummaryText {
         return SummaryCardText("備用金池", HedgeFormat.money(pool.pool), "達成率 $rate", emphasizeSmall = true)
     }
 
-    /** 持有部位：未平倉幾組＋最大虧損合計（價差沒有存結算日，所以不顯示最近結算日） */
-    fun optionPositions(overview: OptionRentOverview): SummaryCardText {
-        val rows = overview.openRows
-        if (rows.isEmpty()) return SummaryCardText("持有部位", "0 組", "沒有未平倉的價差")
-        val sets = rows.sumOf { it.spread.sets }
-        val maxLoss = rows.sumOf { it.figures.maxLoss }
-        return SummaryCardText("持有部位", "$sets 組", "最大虧損合計 ${HedgeFormat.money(maxLoss)}")
+    /**
+     * 持有部位（2026-12-15 改）：最大獲利與虧損都已鎖定，剩下只看指數走到哪，
+     * 所以重點數字是「最需要注意的那組離 SC 還幾點」，補充幾組與最近結算日；最大虧損合計放詳細頁。
+     */
+    fun optionPositions(overview: OptionRentOverview, index: BigDecimal?): SummaryCardText {
+        val spreads = overview.openRows.map { it.spread }
+        if (spreads.isEmpty()) return SummaryCardText("持有部位", "0 組", "沒有未平倉的價差")
+        val sets = spreads.sumOf { it.sets }
+        val expiry = spreads.mapNotNull { it.expiryDate }.minOrNull()
+        val sub = "$sets 組，" + if (expiry != null) "最近結算 ${expiry.monthNumber}/${expiry.dayOfMonth}" else "結算日未填"
+        val nearest = OptionIndexDistanceCalculator.nearest(spreads, index)
+            ?: return SummaryCardText("持有部位", "$sets 組", sub.substringAfter("，") + "，沒有指數", emphasizeSmall = true)
+        val (spread, distance) = nearest
+        val names = OptionLegNames.of(spread.type)
+        return when (distance.zone) {
+            OptionIndexZone.SAFE ->
+                SummaryCardText("持有部位", "離 ${names.sell} ${distance.toSell} 點", sub, emphasizeSmall = true)
+            OptionIndexZone.SELL_TOUCHED ->
+                SummaryCardText("持有部位", "碰到 ${names.sell}", "離 ${names.buy} ${distance.toBuy} 點；$sub", SummaryTone.WARN, emphasizeSmall = true)
+            OptionIndexZone.BUY_TOUCHED ->
+                SummaryCardText("持有部位", "碰到 ${names.buy}", "考慮提前平倉；$sub", SummaryTone.ERROR, emphasizeSmall = true)
+        }
     }
 
     /** 風險預算：已用（未平倉最大虧損合計）／預算，Call、Put 加總 */

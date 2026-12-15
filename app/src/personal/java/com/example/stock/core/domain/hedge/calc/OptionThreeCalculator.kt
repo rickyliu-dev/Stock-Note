@@ -72,7 +72,7 @@ object OptionThreeCalculator {
             val spec = valuation.spec ?: continue
             val price = valuation.price ?: continue
             val lots = minOf(remaining, valuation.position.lots)
-            val portion = valuation.position.copy(lots = lots)
+            val portion = FuturesPositionSplitter.portion(valuation.position, lots)
             portions += ClosedPortion(
                 position = valuation.position,
                 lots = lots,

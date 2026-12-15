@@ -28,6 +28,9 @@ object OptionSpreadValidator {
         val widthTimes100 = (spread.buyStrike - spread.sellStrike).let { if (it < 0) -it else it } * 100L
         if (spread.premiumTimes100 >= widthTimes100) throw HedgeInputException("收到點數要小於價差寬度")
 
+        val expiryDate = spread.expiryDate
+        if (expiryDate != null && expiryDate < spread.openDate) throw HedgeInputException("結算日不能早於進場日")
+
         val takeProfitDate = spread.takeProfitDate
         val takeProfitAmount = spread.takeProfitAmount
         if ((takeProfitDate == null) != (takeProfitAmount == null)) throw HedgeInputException("取利要同時有日期和金額")

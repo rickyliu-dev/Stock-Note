@@ -1,5 +1,6 @@
 package com.example.stock.core.data.hedge
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
@@ -28,5 +29,8 @@ data class FuturesPositionEntity(
     val closeDate: String?,
     val closePriceTimes100: Long?,
     val closeFeeAndTax: Long?,
-    val note: String
+    val note: String,
+    /** 除息調整（元，≥ 0），v19 加；空單是被扣的、多單是拿到的 */
+    @ColumnInfo(defaultValue = "0")
+    val dividendAdjustment: Long = 0L
 )

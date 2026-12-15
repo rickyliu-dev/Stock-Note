@@ -2,6 +2,7 @@ package com.example.stock.feature.hedge.futures
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.stock.core.domain.hedge.calc.FuturesPositionOrdering
 import com.example.stock.core.domain.hedge.model.FuturesPosition
 import com.example.stock.core.domain.hedge.repository.FuturesContractSpecRepository
 import com.example.stock.core.domain.hedge.repository.FuturesDisplayPreferences
@@ -51,7 +52,8 @@ class FuturesPositionsViewModel @Inject constructor(
     ) { valuations, specs, manualPrices, quotes, grouped ->
         FuturesPositionsUiState(
             isLoading = false,
-            open = valuations.filter { it.position.isOpen },
+            // 2026-12-15：照一口的合約價值小到大（小型0050、微台、小台、大台）
+            open = FuturesPositionOrdering.byContractValue(valuations.filter { it.position.isOpen }),
             // 已平倉的清單：最近出場的在最上面
             closed = valuations.filter { !it.position.isOpen }.sortedByDescending { it.position.closeDate },
             specs = specs,
@@ -101,7 +103,8 @@ class FuturesPositionsViewModel @Inject constructor(
                 } else {
                     null
                 },
-                note = form.note.trim()
+                note = form.note.trim(),
+                dividendAdjustment = HedgeInputParser.wholeNumber(form.dividendText, "除息扣款", emptyAs = 0L)
             )
             if (form.editingId == null) addFuturesPosition(position) else updateFuturesPosition(position)
         }

@@ -49,7 +49,8 @@ private fun FuturesPositionEntity.toDomain() = FuturesPosition(
     closeDate = closeDate?.let { parseStoredDate(it) },
     closePriceTimes100 = closePriceTimes100,
     closeFeeAndTax = closeFeeAndTax,
-    note = note
+    note = note,
+    dividendAdjustment = dividendAdjustment
 )
 
 private fun FuturesPosition.toEntity() = FuturesPositionEntity(
@@ -64,5 +65,6 @@ private fun FuturesPosition.toEntity() = FuturesPositionEntity(
     closeDate = closeDate?.toString(),
     closePriceTimes100 = closePriceTimes100,
     closeFeeAndTax = closeFeeAndTax,
-    note = note
+    note = note,
+    dividendAdjustment = dividendAdjustment
 )

@@ -10,6 +10,7 @@ import kotlinx.datetime.LocalDate
  *
  * @param closed 已平倉：出場日與淨已實現損益才有用
  * @param takeProfitDate 取利在另一個對話框記，這裡原樣帶過去，改價差時不會弄丟
+ * @param expiryDate 結算日（v19）
  */
 data class OptionSpreadInput(
     val id: Long,
@@ -24,7 +25,8 @@ data class OptionSpreadInput(
     val realizedPnlText: String,
     val note: String,
     val takeProfitDate: LocalDate? = null,
-    val takeProfitAmount: Long? = null
+    val takeProfitAmount: Long? = null,
+    val expiryDate: LocalDate? = null
 ) {
     fun toSpread(): OptionSpread = OptionSpread(
         id = id,
@@ -38,6 +40,7 @@ data class OptionSpreadInput(
         realizedPnl = if (closed) HedgeInputParser.signedWholeNumber(realizedPnlText, "淨已實現損益") else null,
         takeProfitDate = takeProfitDate,
         takeProfitAmount = takeProfitAmount,
-        note = note.trim()
+        note = note.trim(),
+        expiryDate = expiryDate
     )
 }

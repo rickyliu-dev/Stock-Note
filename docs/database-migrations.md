@@ -5,7 +5,7 @@
 | 資料庫 | 手機上的檔名 | 存在於 | 目前版本 |
 |---|---|---|---|
 | `StockDatabase`（核心） | `stock_database` | basic、personal | 29 |
-| `HedgeDatabase`（避險，`src/personal`） | `hedge_database` | 只有 personal | 18 |
+| `HedgeDatabase`（避險，`src/personal`） | `hedge_database` | 只有 personal | 19 |
 | `MarketCacheDatabase`（市場資料快取） | `market_cache` | basic、personal | 2 |
 
 下面的規範三個資料庫都適用。
@@ -70,6 +70,7 @@
 | 16 | 說明書 v0.11 空單取利獎勵（AutoMigration）：hedge_rules 加 shortProfitRewardPct（X%，預設 10，0–100）；futures_cash_transfer 加 rewardAmount（預設 0，空單取利出金轉進獎勵帳戶的金額，核心那筆金額 = amount − rewardAmount；全部進獎勵時 coreTransactionId 為 null） |
 | 17 | 卡 57 選擇權收租（AutoMigration）：新增三張表，不建外鍵。option_spread（收租價差：id 自動產生、openDate ISO、type CALL／PUT、sellStrike、buyStrike、sets、premiumTimes100、closeDate 可為 null、realizedPnl 可為 null、takeProfitDate 可為 null、takeProfitAmount 可為 null、note）、option_rent_config（固定一列 id = 1：pointValue、strikeDistanceBp、lossShareBp、takeProfitMultipleTimes100、takeProfitSpendBp、rentKeepBp、rentBuyBackBp、donationYearlyTarget；沒有資料列時用預設 50／100／3333／200／5000／3333／3333／3600）、option_income_transfer（收租可用資金的去處：id、date ISO、kind SPEND（可花）／BUY_BACK（買回現貨）／DONATE（捐款）、amount、note；只記錄，不寫核心帳戶）。`17.json` 第一次編譯時產生，要一起 commit |
 | 18 | 卡 57 收租買回連動現貨（手寫 `HedgeMigration17To18`，因為 v17 已裝到手機測試、`17.json` 還沒 commit）：option_income_transfer 加 coreTransactionId（INTEGER，可為 null）。買回現貨改成和核心帳戶的現貨買進成對寫入、成對刪除；可花、捐款和舊的買回紀錄是 null。`17.json`、`18.json` 要一起 commit；`17.json` 在上次編譯 v17 的電腦上，AutoMigration 16→17 需要它 |
+| 19 | 避險頁改版（手寫 `HedgeMigration18To19`，因為 `17.json`、`18.json` 還沒 commit）：option_spread 加 expiryDate（TEXT ISO 日期，可為 null）。新增價差時預設下一個週三，自己確認或修改；舊的價差是 null，到修改對話框補。futures_position 加 dividendAdjustment（INTEGER NOT NULL DEFAULT 0，除息調整，元；舊部位是 0）。`19.json` 第一次編譯時產生，和 `17.json`、`18.json` 一起 commit |
 
 - 表與表之間不建外鍵（用代碼對應）：刪除契約設定前由 `DeleteFuturesContractSpecUseCase` 檢查有沒有部位在用。
 - `futures_contract_spec` 的四筆預設契約不是在遷移時寫入，而是 `FuturesContractSpecRepositoryImpl` 開始觀察前「表是空的才寫入」，

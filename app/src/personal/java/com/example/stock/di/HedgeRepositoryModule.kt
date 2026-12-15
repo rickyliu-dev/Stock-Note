@@ -4,54 +4,58 @@ import com.example.stock.core.data.hedge.CoreCashTransferWriterImpl
 import com.example.stock.core.data.hedge.CoreSpotBuyWriterImpl
 import com.example.stock.core.data.hedge.CoreSpotHoldingsSource
 import com.example.stock.core.data.hedge.CoreSpotQuoteRefresher
-import com.example.stock.core.data.hedge.HedgeCashAccountConfigRepositoryImpl
-import com.example.stock.core.data.hedge.TaifexFuturesMarginFetcher
-import com.example.stock.core.data.hedge.TaifexFuturesMisFetcher
-import com.example.stock.core.domain.hedge.repository.SpotQuoteRefresher
+import com.example.stock.core.data.hedge.ExDividendScheduleRepositoryImpl
 import com.example.stock.core.data.hedge.FuturesCashTransferRepositoryImpl
 import com.example.stock.core.data.hedge.FuturesContractSpecRepositoryImpl
 import com.example.stock.core.data.hedge.FuturesDisplayPreferencesImpl
-import com.example.stock.core.data.hedge.HedgeThemePreferencesImpl
 import com.example.stock.core.data.hedge.FuturesManualPriceRepositoryImpl
 import com.example.stock.core.data.hedge.FuturesPositionRepositoryImpl
 import com.example.stock.core.data.hedge.FuturesQuoteRepositoryImpl
-import com.example.stock.core.data.hedge.TaifexFuturesQuoteFetcher
-import com.example.stock.core.domain.hedge.repository.FuturesQuoteFetcher
-import com.example.stock.core.domain.hedge.repository.FuturesQuoteRepository
-import com.example.stock.core.data.hedge.HedgeCashBalanceRepositoryImpl
-import com.example.stock.core.domain.hedge.repository.HedgeCashAccountConfigRepository
-import com.example.stock.core.domain.hedge.repository.FuturesMarginFetcher
-import com.example.stock.core.domain.hedge.repository.FuturesMisFetcher
-import com.example.stock.core.domain.hedge.repository.HedgeCashBalanceRepository
 import com.example.stock.core.data.hedge.HedgeAccountDeletionHook
+import com.example.stock.core.data.hedge.HedgeCashAccountConfigRepositoryImpl
+import com.example.stock.core.data.hedge.HedgeCashBalanceRepositoryImpl
 import com.example.stock.core.data.hedge.HedgeQuoteRefreshHook
 import com.example.stock.core.data.hedge.HedgeRulesRepositoryImpl
 import com.example.stock.core.data.hedge.HedgeSnapshotRepositoryImpl
+import com.example.stock.core.data.hedge.HedgeThemePreferencesImpl
 import com.example.stock.core.data.hedge.MarginRecordRepositoryImpl
 import com.example.stock.core.data.hedge.OptionIncomeTransferRepositoryImpl
 import com.example.stock.core.data.hedge.OptionRentConfigRepositoryImpl
 import com.example.stock.core.data.hedge.OptionSpreadRepositoryImpl
 import com.example.stock.core.data.hedge.RebalanceRecordRepositoryImpl
 import com.example.stock.core.data.hedge.SystemHedgeClock
+import com.example.stock.core.data.hedge.TaiexIndexRepositoryImpl
+import com.example.stock.core.data.hedge.TaifexFuturesMarginFetcher
+import com.example.stock.core.data.hedge.TaifexFuturesMisFetcher
+import com.example.stock.core.data.hedge.TaifexFuturesQuoteFetcher
 import com.example.stock.core.domain.AccountDeletionHook
 import com.example.stock.core.domain.QuoteRefreshHook
 import com.example.stock.core.domain.hedge.repository.CoreCashTransferWriter
 import com.example.stock.core.domain.hedge.repository.CoreSpotBuyWriter
+import com.example.stock.core.domain.hedge.repository.ExDividendScheduleRepository
 import com.example.stock.core.domain.hedge.repository.FuturesCashTransferRepository
 import com.example.stock.core.domain.hedge.repository.FuturesContractSpecRepository
 import com.example.stock.core.domain.hedge.repository.FuturesDisplayPreferences
-import com.example.stock.core.domain.hedge.repository.HedgeThemePreferences
 import com.example.stock.core.domain.hedge.repository.FuturesManualPriceRepository
+import com.example.stock.core.domain.hedge.repository.FuturesMarginFetcher
+import com.example.stock.core.domain.hedge.repository.FuturesMisFetcher
 import com.example.stock.core.domain.hedge.repository.FuturesPositionRepository
+import com.example.stock.core.domain.hedge.repository.FuturesQuoteFetcher
+import com.example.stock.core.domain.hedge.repository.FuturesQuoteRepository
+import com.example.stock.core.domain.hedge.repository.HedgeCashAccountConfigRepository
+import com.example.stock.core.domain.hedge.repository.HedgeCashBalanceRepository
 import com.example.stock.core.domain.hedge.repository.HedgeClock
 import com.example.stock.core.domain.hedge.repository.HedgeRulesRepository
 import com.example.stock.core.domain.hedge.repository.HedgeSnapshotRepository
+import com.example.stock.core.domain.hedge.repository.HedgeThemePreferences
 import com.example.stock.core.domain.hedge.repository.MarginRecordRepository
 import com.example.stock.core.domain.hedge.repository.OptionIncomeTransferRepository
 import com.example.stock.core.domain.hedge.repository.OptionRentConfigRepository
 import com.example.stock.core.domain.hedge.repository.OptionSpreadRepository
 import com.example.stock.core.domain.hedge.repository.RebalanceRecordRepository
 import com.example.stock.core.domain.hedge.repository.SpotHoldingsSource
+import com.example.stock.core.domain.hedge.repository.SpotQuoteRefresher
+import com.example.stock.core.domain.hedge.repository.TaiexIndexRepository
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -152,4 +156,10 @@ abstract class HedgeRepositoryModule {
     // 避險頁改版：主題顏色
     @Binds
     abstract fun bindHedgeThemePreferences(impl: HedgeThemePreferencesImpl): HedgeThemePreferences
+
+    @Binds
+    abstract fun bindTaiexIndexRepository(impl: TaiexIndexRepositoryImpl): TaiexIndexRepository
+
+    @Binds
+    abstract fun bindExDividendScheduleRepository(impl: ExDividendScheduleRepositoryImpl): ExDividendScheduleRepository
 }
