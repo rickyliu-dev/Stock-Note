@@ -11,6 +11,6 @@ enum class OptionIncomeTransferKind(val label: String) {
     /** 買回現貨：指數回到建議進場點以下時買回 */
     BUY_BACK("買回現貨"),
 
-    /** 捐款：從可花的錢裡出，算進今年的捐款進度 */
-    DONATE("捐款")
+    /** 撥到捐款帳戶：從可花的錢裡出，算進今年已撥捐款；之後真的捐出去時不再記（2026-12-15） */
+    DONATE("撥到捐款帳戶")
 }

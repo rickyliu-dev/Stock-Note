@@ -164,18 +164,18 @@ fun OptionCashDetail(overview: OptionRentOverview, dialogs: OptionRentDialogStat
     }
 }
 
-/** 捐款詳細頁：今年進度與捐款紀錄 */
+/** 捐款詳細頁：今年已撥捐款與撥款紀錄（2026-12-15：記的是撥到捐款帳戶，不是真的捐出去） */
 @Composable
 fun OptionDonationDetail(overview: OptionRentOverview, dialogs: OptionRentDialogState) {
     val donation = overview.allocation.donation
     HedgeSectionCard(title = "${donation.year} 年捐款") {
         HedgeLabelValue("今年目標", HedgeFormat.money(donation.target))
-        HedgeLabelValue("已捐", HedgeFormat.money(donation.donated), emphasized = true)
+        HedgeLabelValue("已撥捐款", HedgeFormat.money(donation.donated), emphasized = true)
         HedgeLabelValue("還差", HedgeFormat.money(donation.remaining))
-        HedgeLabelValue("可花欠額（捐款從這裡出）", HedgeFormat.signedMoney(overview.allocation.spendOwed))
-        HedgeHint("捐款從可花的錢裡出，不照比例自動分。每年目標在設定頁的「選擇權設定」改。")
+        HedgeLabelValue("可花欠額（撥捐款從這裡出）", HedgeFormat.signedMoney(overview.allocation.spendOwed))
+        HedgeHint("撥到捐款帳戶時記一筆，錢從可花出，不照比例自動分。之後從捐款帳戶真的捐出去時不用再記。每年目標在設定頁的「選擇權設定」改。")
         OutlinedButton(onClick = { dialogs.transferKind = OptionIncomeTransferKind.DONATE }, modifier = Modifier.fillMaxWidth()) {
-            Text("記一筆捐款")
+            Text("記錄撥到捐款帳戶")
         }
         TransferList(
             transfers = overview.transfers.filter { it.kind == OptionIncomeTransferKind.DONATE },
@@ -329,7 +329,7 @@ private fun AllocationSection(
         }
         HorizontalDivider()
         HedgeLabelValue(
-            "可花：應得／已花／已捐",
+            "可花：應得／已花／已撥捐款",
             "${HedgeFormat.money(allocation.spendShare)}／${HedgeFormat.money(allocation.spent)}／${HedgeFormat.money(allocation.donatedTotal)}"
         )
         HedgeLabelValue("可花欠額", HedgeFormat.signedMoney(allocation.spendOwed))
@@ -337,7 +337,7 @@ private fun AllocationSection(
         HedgeLabelValue("買回現貨欠額", HedgeFormat.signedMoney(allocation.buyBackOwed))
         HedgeHint("記錄買回會一起記成現貨買進，只要記一次。")
         HedgeHint("可花不進空單取利的獎勵帳戶，另外記；從期貨帳戶出金時不要勾「空單取利出金」。")
-        HedgeHint("捐款從可花的錢裡出，在「捐款」那張卡記。")
+        HedgeHint("撥捐款從可花的錢裡出，在「捐款」那張卡記。")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { onRecord(OptionIncomeTransferKind.SPEND) }, modifier = Modifier.weight(1f)) {
                 Text("記錄可花")

@@ -127,10 +127,10 @@ class HedgeSummaryTextOptionsTest {
             overview(donation = OptionDonationProgress(year = 2026, target = 3_600L, donated = 3_600L, remaining = 0L))
         )
         assertEquals(SummaryTone.GOOD, done.tone)
-        assertEquals("2026 年進度，已達成", done.sub)
+        assertEquals("2026 年已撥，已達成", done.sub)
 
         val notYet = HedgeSummaryText.optionDonation(overview())
         assertEquals(SummaryTone.NORMAL, notYet.tone)
-        assertEquals("2026 年進度", notYet.sub)
+        assertEquals("2026 年已撥", notYet.sub)
     }
 }

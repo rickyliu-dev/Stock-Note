@@ -270,7 +270,7 @@ object OptionFormulaText {
                 ),
                 FormulaItem(
                     "可花欠額",
-                    "可花應得（取利可花 ＋ 結算可花）− 已花 − 已捐",
+                    "可花應得（取利可花 ＋ 結算可花）− 已花 − 已撥捐款",
                     "(${m(a.takeProfitSpend)} ＋ ${m(a.rentSpend)}) − ${m(a.spent)} − ${m(a.donatedTotal)} = ${m(a.spendOwed)}"
                 ),
                 FormulaItem(

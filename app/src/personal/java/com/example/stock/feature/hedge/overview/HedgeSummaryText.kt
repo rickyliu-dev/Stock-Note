@@ -157,14 +157,14 @@ object HedgeSummaryText {
         )
     }
 
-    /** 捐款：今年已捐／目標 */
+    /** 捐款：今年已撥捐款／目標 */
     fun optionDonation(overview: OptionRentOverview): SummaryCardText {
         val donation = overview.allocation.donation
         val done = donation.target > 0L && donation.remaining == 0L
         return SummaryCardText(
             "捐款",
             "${HedgeFormat.money(donation.donated)}／${HedgeFormat.money(donation.target)}",
-            "${donation.year} 年進度" + if (done) "，已達成" else "",
+            "${donation.year} 年已撥" + if (done) "，已達成" else "",
             if (done) SummaryTone.GOOD else SummaryTone.NORMAL,
             emphasizeSmall = true
         )

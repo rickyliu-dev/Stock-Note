@@ -109,7 +109,7 @@ fun OptionRentConfigDialog(
                     value = form.donationTarget,
                     onValueChange = { v -> update { it.copy(donationTarget = v) } },
                     label = "每年捐款目標（元）",
-                    supportingText = "從可花的錢裡捐；預設 3,600"
+                    supportingText = "從可花的錢撥到捐款帳戶；預設 3,600"
                 )
                 error?.let { HedgeHint(it, isError = true) }
             }
