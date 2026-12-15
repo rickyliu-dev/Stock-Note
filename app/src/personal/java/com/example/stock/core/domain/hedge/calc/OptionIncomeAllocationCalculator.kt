@@ -22,6 +22,7 @@ import java.math.RoundingMode
  *            S < 0：超過預留金的虧損 += −S       → 先從留存扣
  * ```
  * 可花欠額 = 可花應得 − 已花 − 已捐。
+ * 捐款進度算的年份 = max(今年, 設定的捐款起始年)；撥款紀錄照日期的年份歸。
  */
 object OptionIncomeAllocationCalculator {
 
@@ -31,6 +32,7 @@ object OptionIncomeAllocationCalculator {
         config: OptionRentConfig,
         year: Int
     ): OptionIncomeAllocation {
+        val donationYear = config.donationYear(year)
         var takeProfitTotal = 0L
         var reserved = 0L
         var takeProfitAvailable = 0L
@@ -63,7 +65,7 @@ object OptionIncomeAllocationCalculator {
         val spendShare = takeProfitSpend + rentSpend
         val buyBackShare = takeProfitBuyBack + rentBuyBack
         val donatedThisYear = transfers
-            .filter { it.kind == OptionIncomeTransferKind.DONATE && it.date.year == year }
+            .filter { it.kind == OptionIncomeTransferKind.DONATE && it.date.year == donationYear }
             .sumOf { it.amount }
         return OptionIncomeAllocation(
             takeProfitTotal = takeProfitTotal,
@@ -85,7 +87,7 @@ object OptionIncomeAllocationCalculator {
             spendOwed = spendShare - spent - donatedTotal,
             buyBackOwed = buyBackShare - boughtBack,
             donation = OptionDonationProgress(
-                year = year,
+                year = donationYear,
                 target = config.donationYearlyTarget,
                 donated = donatedThisYear,
                 remaining = (config.donationYearlyTarget - donatedThisYear).coerceAtLeast(0L)

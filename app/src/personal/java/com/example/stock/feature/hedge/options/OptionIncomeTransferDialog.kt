@@ -75,7 +75,7 @@ fun OptionIncomeTransferDialog(
                         OptionIncomeTransferKind.BUY_BACK ->
                             "買回現貨請用「記錄買回」，會一起記成現貨買進。"
                         OptionIncomeTransferKind.DONATE ->
-                            "從收租可花的錢撥到捐款帳戶時記這一筆，會從可花欠額扣掉，算進今年已撥捐款。只記在這頁，不會動你的帳戶，轉帳要自己做；之後真的捐出去時不用再記。"
+                            "從收租可花的錢撥到捐款帳戶時記這一筆，會從可花欠額扣掉，照日期的年份算進那一年的已撥捐款。只記在這頁，不會動你的帳戶，轉帳要自己做；之後真的捐出去時不用再記。"
                     }
                 )
                 HedgeNumberField(value = amountText, onValueChange = { amountText = it; error = null }, label = "金額（元）")

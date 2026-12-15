@@ -111,6 +111,12 @@ fun OptionRentConfigDialog(
                     label = "每年捐款目標（元）",
                     supportingText = "從可花的錢撥到捐款帳戶；預設 3,600"
                 )
+                HedgeNumberField(
+                    value = form.donationStartYear,
+                    onValueChange = { v -> update { it.copy(donationStartYear = v) } },
+                    label = "捐款從哪一年開始（西元年）",
+                    supportingText = "空白 = 今年；填 2027 的話，明年以前捐款卡都算 2027 年"
+                )
                 error?.let { HedgeHint(it, isError = true) }
             }
         },

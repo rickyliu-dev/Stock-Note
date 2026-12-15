@@ -328,6 +328,27 @@ class OptionRentCalculatorsTest {
     }
 
     @Test
+    fun `捐款起始年 晚於今年時 進度算起始年 撥款照日期的年份歸`() {
+        val transfers = listOf(
+            transfer(OptionIncomeTransferKind.DONATE, 3_600L, LocalDate(2026, 3, 1)),
+            transfer(OptionIncomeTransferKind.DONATE, 500L, LocalDate(2027, 1, 2))
+        )
+        val startNext = config.copy(donationStartYear = 2027)
+        val a = OptionIncomeAllocationCalculator.allocate(emptyList(), transfers, startNext, 2026)
+        assertEquals(2027, a.donation.year)
+        assertEquals(500L, a.donation.donated)
+        assertEquals(3_100L, a.donation.remaining)
+        // 可花欠額照樣扣掉所有已撥捐款
+        assertEquals(4_100L, a.donatedTotal)
+
+        // 到了 2028 年，照今年算
+        assertEquals(2028, OptionIncomeAllocationCalculator.allocate(emptyList(), transfers, startNext, 2028).donation.year)
+        // 起始年早於今年或沒設定，都算今年
+        assertEquals(2026, config.copy(donationStartYear = 2020).donationYear(2026))
+        assertEquals(2026, config.donationYear(2026))
+    }
+
+    @Test
     fun `整頁資料 未平倉與已平倉分開 累計淨收租含虧損`() {
         val spreads = listOf(
             spread(OptionSpreadType.CALL, 48_500L, 48_550L, 1_200L, closeDate = LocalDate(2026, 12, 3), realized = 130L, id = 1L),

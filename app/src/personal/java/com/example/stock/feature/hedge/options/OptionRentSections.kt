@@ -169,11 +169,11 @@ fun OptionCashDetail(overview: OptionRentOverview, dialogs: OptionRentDialogStat
 fun OptionDonationDetail(overview: OptionRentOverview, dialogs: OptionRentDialogState) {
     val donation = overview.allocation.donation
     HedgeSectionCard(title = "${donation.year} 年捐款") {
-        HedgeLabelValue("今年目標", HedgeFormat.money(donation.target))
+        HedgeLabelValue("每年目標", HedgeFormat.money(donation.target))
         HedgeLabelValue("已撥捐款", HedgeFormat.money(donation.donated), emphasized = true)
         HedgeLabelValue("還差", HedgeFormat.money(donation.remaining))
         HedgeLabelValue("可花欠額（撥捐款從這裡出）", HedgeFormat.signedMoney(overview.allocation.spendOwed))
-        HedgeHint("撥到捐款帳戶時記一筆，錢從可花出，不照比例自動分。之後從捐款帳戶真的捐出去時不用再記。每年目標在設定頁的「選擇權設定」改。")
+        HedgeHint("撥到捐款帳戶時記一筆，日期選在 ${donation.year} 年才算進這一年。錢從可花出，不照比例自動分。之後從捐款帳戶真的捐出去時不用再記。每年目標和從哪一年開始，在設定頁的「選擇權設定」改。")
         OutlinedButton(onClick = { dialogs.transferKind = OptionIncomeTransferKind.DONATE }, modifier = Modifier.fillMaxWidth()) {
             Text("記錄撥到捐款帳戶")
         }
