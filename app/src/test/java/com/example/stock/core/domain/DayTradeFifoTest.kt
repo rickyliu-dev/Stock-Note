@@ -10,7 +10,7 @@ import org.junit.Test
 
 /**
  * 先進先出加上現沖規則：同一天、同一檔的買賣先互相抵銷 (相同數量算現沖)，
- * 剩下的賣出才從最早的庫存開始扣；跟輸入的先後順序無關
+ * 剩下的賣出才從最早的庫存開始扣；跟輸入的先後順序無關。零股 (不到一張的部分) 不能現沖
  */
 class DayTradeFifoTest {
 
@@ -142,5 +142,54 @@ class DayTradeFifoTest {
             method = CostBasisMethod.AVERAGE_COST
         )
         assertClose(45000.0 - 1.0 - 35000.0, r.inventoryMap.getValue("2330").realizedProfit)
+    }
+
+    // ---------- 零股不能現沖 ----------
+
+    @Test
+    fun `當天買賣零股不抵銷，賣出照先進先出扣舊庫存`() {
+        val old = buy(1000, 30.0, day = 1)
+        val today = buy(500, 40.0, day = 4)
+        val r = base(old, today, sell(500, 45.0, day = 4))
+
+        assertClose(500 * 45.0 - 1.0 - 500 * 30.0, r.inventoryMap.getValue("2330").realizedProfit)
+        val lots = r.openLots.getValue("2330")
+        assertEquals(listOf(old.id, today.id), lots.map { it.buyId })
+        assertClose(500.0, lots[0].shares)
+    }
+
+    @Test
+    fun `一張又 500 股：整張現沖，零股照先進先出`() {
+        val old = buy(1000, 30.0, day = 1)
+        val today = buy(1500, 40.0, day = 4)
+        val r = base(old, today, sell(1500, 45.0, day = 4))
+
+        // 1000 股現沖 @40，500 股零股扣舊庫存 @30
+        assertClose(1500 * 45.0 - 1.0 - (40000.0 + 15000.0), r.inventoryMap.getValue("2330").realizedProfit)
+        val lots = r.openLots.getValue("2330")
+        assertEquals(listOf(old.id, today.id), lots.map { it.buyId })
+        assertClose(500.0, lots[0].shares)
+        assertClose(500.0, lots[1].shares)
+    }
+
+    @Test
+    fun `當天買一張、分兩次賣零股，不算現沖`() {
+        val old = buy(1000, 30.0, day = 1)
+        val today = buy(1000, 40.0, day = 4)
+        val r = base(old, today, sell(500, 45.0, day = 4), sell(500, 45.0, day = 4))
+
+        assertClose(1000 * 45.0 - 2.0 - 30000.0, r.inventoryMap.getValue("2330").realizedProfit)
+        assertEquals(listOf(today.id), r.openLots.getValue("2330").map { it.buyId })
+    }
+
+    @Test
+    fun `隔天不能再用前一天的現沖額度`() {
+        val first = buy(1000, 30.0, day = 4)
+        val second = buy(1000, 40.0, day = 5)
+        // 第 5 天賣，只能抵第 5 天的買入
+        val r = base(first, second, sell(1000, 45.0, day = 5))
+
+        assertClose(45000.0 - 1.0 - 40000.0, r.inventoryMap.getValue("2330").realizedProfit)
+        assertEquals(listOf(first.id), r.openLots.getValue("2330").map { it.buyId })
     }
 }

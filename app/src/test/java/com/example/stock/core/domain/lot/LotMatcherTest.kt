@@ -108,36 +108,51 @@ class LotMatcherTest {
     // ---------- 先進先出＋現沖 ----------
 
     @Test
-    fun `現沖先扣同一天的買入，剩下的再扣最早的`() {
-        val l = lots()
-        // 第 2、3 筆是當天買的
-        val cost = consumeDayTradeFirst(l, 600.0) { it.buyId != 1L }
+    fun `現沖先扣同一天整張的買入，剩下的再扣最早的`() {
+        val l = mutableListOf(
+            OpenLot(buyId = 1, shares = 1000.0, unitCost = 100.0),   // 舊庫存
+            OpenLot(buyId = 2, shares = 2000.0, unitCost = 120.0)    // 當天買
+        )
+        val capacity = mutableMapOf(2L to 2000.0)
+        val cost = consumeDayTradeFirst(l, 2500.0, dayTradeLimit = 2000.0, dayTradeCapacity = capacity)
 
-        // 當天 530 股 (500 @120 + 30 @130)，再扣最早那筆 70 股 @100
-        assertClose(500 * 120.0 + 30 * 130.0 + 70 * 100.0, cost)
+        // 2000 股現沖 @120，零股 500 股照先進先出扣舊庫存 @100
+        assertClose(2000 * 120.0 + 500 * 100.0, cost)
         assertEquals(listOf(1L), l.map { it.buyId })
-        assertClose(930.0, l[0].shares)
+        assertClose(500.0, l[0].shares)
+        assertClose(0.0, capacity.getValue(2L))
     }
 
     @Test
-    fun `現沖當天的買入夠扣時不動舊庫存，順序不變`() {
-        val l = lots()
-        val cost = consumeDayTradeFirst(l, 200.0) { it.buyId == 2L }
+    fun `當天的零股買入不能現沖`() {
+        val l = mutableListOf(
+            OpenLot(buyId = 1, shares = 1000.0, unitCost = 100.0),
+            OpenLot(buyId = 2, shares = 1500.0, unitCost = 120.0)    // 當天買 1 張又 500 股
+        )
+        val capacity = mutableMapOf(2L to 1000.0)
+        val cost = consumeDayTradeFirst(l, 2000.0, dayTradeLimit = 2000.0, dayTradeCapacity = capacity)
 
-        assertClose(200 * 120.0, cost)
-        assertEquals(listOf(1L, 2L, 3L), l.map { it.buyId })
-        assertClose(1000.0, l[0].shares)
-        assertClose(300.0, l[1].shares)
+        // 只有 1000 股能現沖 @120，另外 1000 股扣最早的 @100
+        assertClose(1000 * 120.0 + 1000 * 100.0, cost)
+        assertEquals(listOf(2L), l.map { it.buyId })
+        assertClose(500.0, l[0].shares)
     }
 
     @Test
     fun `沒有當天的買入就跟一般先進先出一樣`() {
         val a = lots()
         val b = lots()
-        val dayTradeCost = consumeDayTradeFirst(a, 1200.0) { false }
+        val dayTradeCost = consumeDayTradeFirst(a, 1200.0, dayTradeLimit = 1000.0, dayTradeCapacity = mutableMapOf())
         val fifoCost = FifoLotMatcher.consume(b, 1200.0)
 
         assertClose(fifoCost, dayTradeCost)
         assertEquals(b, a)
+    }
+
+    @Test
+    fun `整張股數只算整張的部分`() {
+        assertClose(0.0, boardLotShares(999.0))
+        assertClose(1000.0, boardLotShares(1500.0))
+        assertClose(3000.0, boardLotShares(3000.0))
     }
 }

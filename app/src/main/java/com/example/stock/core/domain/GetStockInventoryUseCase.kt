@@ -1,6 +1,7 @@
 package com.example.stock.core.domain
 
 import com.example.stock.core.domain.lot.LotMatcher
+import com.example.stock.core.domain.lot.boardLotShares
 import com.example.stock.core.domain.lot.consumeDayTradeFirst
 import com.example.stock.core.domain.lot.OpenLot
 import com.example.stock.core.domain.model.LotProfit
@@ -279,7 +280,8 @@ class GetStockInventoryUseCase @Inject constructor(
                     
                     if (trade.shares > 0) {
                         state.lots.add(OpenLot(trade.id, trade.shares.toDouble(), totalPay / trade.shares))
-                        state.lotDates[trade.id] = trade.date
+                        // 整張的部分當天可以拿來現沖，零股不行
+                        state.dayTradeCapacity(trade.date)[trade.id] = boardLotShares(trade.shares.toDouble())
                     }
                 }
                 TransactionType.SELL -> {
@@ -292,11 +294,14 @@ class GetStockInventoryUseCase @Inject constructor(
                     
                     if (actualSoldShares > 0) {
                         // 依沖銷方式扣掉批次；平均成本法的成本仍用成本池計算，數字和改版前完全一樣
-                        // 先進先出另加現沖規則：同一天的買賣先互相抵銷，剩下的才扣最早的庫存
+                        // 先進先出另加現沖規則：同一天整張的買賣先互相抵銷，剩下 (含零股) 才照先進先出扣
                         val lotCost = if (method == CostBasisMethod.FIFO) {
-                            consumeDayTradeFirst(state.lots, actualSoldShares) { lot ->
-                                state.lotDates[lot.buyId] == trade.date
-                            }
+                            consumeDayTradeFirst(
+                                lots = state.lots,
+                                sharesToSell = actualSoldShares,
+                                dayTradeLimit = boardLotShares(trade.shares.toDouble()),
+                                dayTradeCapacity = state.dayTradeCapacity(trade.date)
+                            )
                         } else {
                             LotMatcher.of(method).consume(state.lots, actualSoldShares)
                         }
@@ -431,8 +436,17 @@ class GetStockInventoryUseCase @Inject constructor(
         var realizedProfit = 0.0
         // 還在手上的買入批次：所有沖銷方式都記，平均成本法只拿來顯示每筆預估損益
         val lots = mutableListOf<OpenLot>()
-        // 每筆買入的交易日 (buyId -> 日期)，先進先出判斷現沖用
-        val lotDates = mutableMapOf<Long, LocalDate>()
+        // 先進先出現沖用：當天每筆買入還能現沖的股數 (只有整張的部分)，換日就清掉
+        private var dayTradeDate: LocalDate? = null
+        private val dayTradeCapacityMap = mutableMapOf<Long, Double>()
+
+        fun dayTradeCapacity(date: LocalDate): MutableMap<Long, Double> {
+            if (dayTradeDate != date) {
+                dayTradeCapacityMap.clear()
+                dayTradeDate = date
+            }
+            return dayTradeCapacityMap
+        }
     }
 
     /**

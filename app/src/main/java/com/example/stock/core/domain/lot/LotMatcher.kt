@@ -53,28 +53,42 @@ object AverageCostLotMatcher : LotMatcher {
     }
 }
 
+/** 一張 = 1000 股；零股 (不到一張的部分) 不能現沖 */
+const val SHARES_PER_BOARD_LOT = 1000.0
+
+/** 整張的股數：1500 股 → 1000 股，零股部分不算 */
+fun boardLotShares(shares: Double): Double =
+    kotlin.math.floor((shares + EPSILON) / SHARES_PER_BOARD_LOT) * SHARES_PER_BOARD_LOT
+
 /**
- * 先進先出＋現沖：先扣同一天的買入（現股當沖，同一天買賣的相同數量互相抵銷），
- * 剩下的再從最早的買入開始扣
- * @param isSameDay 這筆買入是不是跟賣出同一天
+ * 先進先出＋現沖：先用整張的部分抵掉同一天的買入（現股當沖，同一天買賣的相同數量互相抵銷），
+ * 剩下的 (含零股) 再照先進先出從最早的買入開始扣
+ * @param dayTradeLimit 這筆賣出最多能現沖的股數 (整張的部分)
+ * @param dayTradeCapacity 當天每筆買入還能現沖的股數 (buyId -> 股數，只有整張的部分)；會直接扣掉用掉的
  */
 fun consumeDayTradeFirst(
     lots: MutableList<OpenLot>,
     sharesToSell: Double,
-    isSameDay: (OpenLot) -> Boolean
+    dayTradeLimit: Double,
+    dayTradeCapacity: MutableMap<Long, Double>
 ): Double {
     if (sharesToSell <= 0.0 || lots.isEmpty()) return 0.0
-    val sameDay = lots.filter(isSameDay).toMutableList()
-    val earlier = lots.filterNot(isSameDay).toMutableList()
-    val sameDaySharesBefore = sameDay.sumOf { it.shares }
-    var cost = consumeInOrder(sameDay, sharesToSell, fromFront = true)
-    val dayTradeShares = sameDaySharesBefore - sameDay.sumOf { it.shares }
-    cost += consumeInOrder(earlier, sharesToSell - dayTradeShares, fromFront = true)
-    // 依原本的買入順序放回去
-    val remaining = (earlier + sameDay).associateBy { it.buyId }
-    val order = lots.map { it.buyId }
-    lots.clear()
-    order.forEach { id -> remaining[id]?.let { lots.add(it) } }
+    var dayTradeLeft = minOf(sharesToSell, dayTradeLimit)
+    var cost = 0.0
+    for (i in lots.indices) {
+        if (dayTradeLeft <= EPSILON) break
+        val lot = lots[i]
+        val capacity = dayTradeCapacity[lot.buyId] ?: continue
+        val take = minOf(dayTradeLeft, capacity, lot.shares)
+        if (take <= EPSILON) continue
+        cost += take * lot.unitCost
+        lots[i] = lot.copy(shares = lot.shares - take)
+        dayTradeCapacity[lot.buyId] = capacity - take
+        dayTradeLeft -= take
+    }
+    val dayTraded = minOf(sharesToSell, dayTradeLimit) - dayTradeLeft
+    lots.removeAll { it.shares <= EPSILON }
+    cost += consumeInOrder(lots, sharesToSell - dayTraded, fromFront = true)
     return cost
 }
 

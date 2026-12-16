@@ -6,6 +6,6 @@ package com.example.stock.core.domain.model
  */
 enum class CostBasisMethod(val label: String, val description: String) {
     AVERAGE_COST("平均成本法", "賣出時所有買入一起按比例扣，成本都用平均價"),
-    FIFO("先進先出法", "同一天的買賣先互相抵銷（現沖），其餘賣出先扣最早的買入，跟多數券商的庫存明細一樣"),
+    FIFO("先進先出法", "同一天整張的買賣先互相抵銷（現沖，零股不算），其餘賣出先扣最早的買入，跟多數券商的庫存明細一樣"),
     LIFO("後進先出法", "賣出時先扣最近的買入");
 }
