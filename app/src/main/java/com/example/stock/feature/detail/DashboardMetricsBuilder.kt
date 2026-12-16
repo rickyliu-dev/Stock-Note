@@ -58,6 +58,8 @@ object DashboardMetricsBuilder {
     ): FormattedValue {
         when (id) {
             // 價格類：保留兩位小數
+            DashboardIds.AVG_COST -> return FormattedValue(p.avgCost.toCurrencyString(2), p.avgCost)
+            DashboardIds.AVG_BUY -> return FormattedValue(p.avgBuyPrice.toCurrencyString(2), p.avgBuyPrice)
             DashboardIds.BREAK_EVEN -> {
                 // 累積模式＝（買進 − 賣出 − [股息]）÷ 股數；庫存模式就是平均成本
                 val v = if (isCum) p.cumulativeBreakEvenPrice(includeDiv) else p.avgCost
@@ -70,8 +72,6 @@ object DashboardMetricsBuilder {
         }
 
         val (value, needsPlusSign) = when (id) {
-            DashboardIds.AVG_COST -> p.avgCost to false
-            DashboardIds.AVG_BUY -> p.avgBuyPrice to false
             DashboardIds.SHARES -> p.shares to false
             DashboardIds.MARKET_VAL -> p.marketValue to false
             DashboardIds.TOTAL_COST -> {

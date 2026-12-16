@@ -65,6 +65,12 @@ class DashboardMetricsBuilderTest {
     }
 
     @Test
+    fun `平均成本和平均買價顯示兩位小數`() {
+        assertEquals("39.33", valueOf(DashboardIds.AVG_COST).value)
+        assertEquals("39.10", valueOf(DashboardIds.AVG_BUY).value)
+    }
+
+    @Test
     fun `持有天數顯示天數`() {
         val metric = valueOf(DashboardIds.HOLDING_DAYS)
 
