@@ -394,6 +394,7 @@ private fun TransferList(
                         else -> HedgeHint("舊紀錄，沒有連到現貨買進")
                     }
                 }
+                if (transfer.futuresTransferId != null) HedgeHint("已一起記成期貨出金")
             }
             TextButton(onClick = { onDeleteTransfer(transfer) }) { Text("刪除") }
         }

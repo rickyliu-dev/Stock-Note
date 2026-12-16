@@ -143,7 +143,8 @@ fun FuturesCashTransfersScreen(
         HedgeConfirmDialog(
             title = "刪除這筆出入金？",
             message = "${row.transfer.date} ${row.transfer.direction.label} ${HedgeFormat.money(row.transfer.amount)}。" +
-                "現金帳戶那筆${if (row.isCoreTransactionMissing) "已經不存在" else "也會一起刪除"}。",
+                "現金帳戶那筆${if (row.isCoreTransactionMissing) "已經不存在" else "也會一起刪除"}。" +
+                (row.linkedOptionKind?.let { "連動的收租「${it.label}」那筆也會一起刪除。" } ?: ""),
             onConfirm = {
                 viewModel.delete(row.transfer.id)
                 confirmDelete = null
@@ -203,5 +204,6 @@ private fun TransferRowItem(row: FuturesCashTransferRow, onClick: () -> Unit) {
         )
         if (transfer.note.isNotBlank()) HedgeHint(transfer.note)
         if (row.isCoreTransactionMissing) HedgeHint("核心交易已不存在（現金帳戶那筆已被刪除）", isError = true)
+        row.linkedOptionKind?.let { HedgeHint("連動收租「${it.label}」：改日期或金額時那筆跟著改，刪除時一起刪") }
     }
 }

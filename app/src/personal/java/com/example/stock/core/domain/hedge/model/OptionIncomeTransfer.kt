@@ -9,6 +9,8 @@ import kotlinx.datetime.LocalDate
  *
  * @param amount 元，> 0；買回是成交金額 ＋ 手續費，和核心那筆買進的總額相同
  * @param coreTransactionId 核心那筆買進的 id；可花、捐款是 null。核心那筆被刪掉時保留原值，由畫面判斷「已不存在」
+ * @param futuresTransferId 連動的期貨出金紀錄 id（2026-12-16 起，可花／撥捐款可以勾「同時記期貨出金」）；
+ *   兩筆連動：刪一筆另一筆一起刪，改期貨出金的日期、金額時這筆跟著改。沒連動是 null
  */
 data class OptionIncomeTransfer(
     val id: Long = 0L,
@@ -16,5 +18,6 @@ data class OptionIncomeTransfer(
     val kind: OptionIncomeTransferKind,
     val amount: Long,
     val note: String = "",
-    val coreTransactionId: Long? = null
+    val coreTransactionId: Long? = null,
+    val futuresTransferId: Long? = null
 )

@@ -12,5 +12,10 @@ interface OptionIncomeTransferRepository {
 
     suspend fun add(transfer: OptionIncomeTransfer): Long
 
+    /** 連動這筆期貨出金的紀錄（正常最多一筆） */
+    suspend fun getByFuturesTransferId(futuresTransferId: Long): List<OptionIncomeTransfer>
+
+    suspend fun update(transfer: OptionIncomeTransfer)
+
     suspend fun delete(id: Long)
 }

@@ -20,6 +20,11 @@ class OptionIncomeTransferRepositoryImpl @Inject constructor(
 
     override suspend fun add(transfer: OptionIncomeTransfer): Long = dao.insert(transfer.toEntity())
 
+    override suspend fun getByFuturesTransferId(futuresTransferId: Long): List<OptionIncomeTransfer> =
+        dao.getByFuturesTransferId(futuresTransferId).map { it.toDomain() }
+
+    override suspend fun update(transfer: OptionIncomeTransfer) = dao.update(transfer.toEntity())
+
     override suspend fun delete(id: Long) = dao.deleteById(id)
 }
 
@@ -30,7 +35,8 @@ private fun OptionIncomeTransferEntity.toDomain() = OptionIncomeTransfer(
     kind = OptionIncomeTransferKind.entries.firstOrNull { it.name == kind } ?: OptionIncomeTransferKind.SPEND,
     amount = amount,
     note = note,
-    coreTransactionId = coreTransactionId
+    coreTransactionId = coreTransactionId,
+    futuresTransferId = futuresTransferId
 )
 
 private fun OptionIncomeTransfer.toEntity() = OptionIncomeTransferEntity(
@@ -39,5 +45,6 @@ private fun OptionIncomeTransfer.toEntity() = OptionIncomeTransferEntity(
     kind = kind.name,
     amount = amount,
     note = note,
-    coreTransactionId = coreTransactionId
+    coreTransactionId = coreTransactionId,
+    futuresTransferId = futuresTransferId
 )

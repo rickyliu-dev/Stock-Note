@@ -16,6 +16,8 @@ import com.example.stock.core.domain.hedge.repository.OptionSpreadRepository
 import com.example.stock.core.domain.hedge.repository.TaiexIndexRepository
 import com.example.stock.core.domain.hedge.usecase.AddOptionIncomeTransferUseCase
 import com.example.stock.core.domain.hedge.usecase.DeleteOptionIncomeTransferUseCase
+import com.example.stock.core.domain.hedge.usecase.GetDefaultTransferAccountUseCase
+import com.example.stock.core.domain.hedge.usecase.ObserveHedgeCashAccountsUseCase
 import com.example.stock.core.domain.hedge.usecase.ObserveHedgeSymbolsUseCase
 import com.example.stock.core.domain.hedge.usecase.ObserveOptionRentUseCase
 import com.example.stock.core.domain.hedge.usecase.RecordOptionBuyBackUseCase
@@ -47,7 +49,9 @@ class OptionRentViewModel @Inject constructor(
     private val spreadRepository: OptionSpreadRepository,
     private val configRepository: OptionRentConfigRepository,
     private val clock: HedgeClock,
-    private val indexRepository: TaiexIndexRepository
+    private val indexRepository: TaiexIndexRepository,
+    observeCashAccounts: ObserveHedgeCashAccountsUseCase,
+    private val getDefaultTransferAccount: GetDefaultTransferAccountUseCase
 ) : ViewModel() {
 
     /** 抓指數的進行狀態：first = 正在抓，second = 上次失敗的說明 */
@@ -57,8 +61,9 @@ class OptionRentViewModel @Inject constructor(
         observeOptionRent(),
         observeHedgeSymbols(),
         indexRepository.reading,
-        indexStatus
-    ) { overview, symbols, index, status ->
+        indexStatus,
+        observeCashAccounts()
+    ) { overview, symbols, index, status, cashAccounts ->
         OptionRentUiState(
             index = index,
             isRefreshingIndex = status.first,
@@ -67,7 +72,8 @@ class OptionRentViewModel @Inject constructor(
             buyBackCandidates = symbols.groups
                 .flatMap { it.rows }
                 .filter { it.isHedgeCurrency && (it.hasHolding || it.includeInExposure) },
-            accountNames = symbols.groups.associate { it.accountId to it.accountName }
+            accountNames = symbols.groups.associate { it.accountId to it.accountName },
+            cashAccounts = cashAccounts.filter { it.included }
         )
     }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), OptionRentUiState())
@@ -78,6 +84,11 @@ class OptionRentViewModel @Inject constructor(
     }
 
     fun today(): LocalDate = clock.today()
+
+    /** 「同時記期貨出金」預設帶入的現金帳戶：和期貨出入金頁同一個規則 */
+    fun loadDefaultTransferAccount(onLoaded: (Long?) -> Unit) {
+        viewModelScope.launch { onLoaded(getDefaultTransferAccount()) }
+    }
 
     /** 抓最新加權指數；失敗只記下說明，不影響其他報價更新 */
     fun refreshIndex(minAgeSeconds: Long = 0L) {
@@ -156,17 +167,23 @@ class OptionRentViewModel @Inject constructor(
         kind: OptionIncomeTransferKind,
         amountText: String,
         note: String,
+        withFuturesWithdrawal: Boolean,
+        cashAccountId: Long?,
         onResult: (String?) -> Unit
     ) {
         launchHedgeInput(onResult) {
-            addTransfer(
-                OptionIncomeTransfer(
-                    date = date,
-                    kind = kind,
-                    amount = HedgeInputParser.wholeNumber(amountText, "金額"),
-                    note = note.trim()
-                )
+            val transfer = OptionIncomeTransfer(
+                date = date,
+                kind = kind,
+                amount = HedgeInputParser.wholeNumber(amountText, "金額"),
+                note = note.trim()
             )
+            val accountId = if (withFuturesWithdrawal) {
+                cashAccountId ?: throw HedgeInputException("請選期貨出金要進哪個現金帳戶，或取消勾選「同時記期貨出金」")
+            } else {
+                null
+            }
+            addTransfer(transfer, accountId)
         }
     }
 

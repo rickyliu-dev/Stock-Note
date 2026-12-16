@@ -1,7 +1,10 @@
 package com.example.stock.core.domain.hedge.usecase
 
 import com.example.stock.core.domain.hedge.calc.OptionBuyBackCalculator
+import com.example.stock.core.domain.hedge.fake.FakeCoreCashTransferWriter
 import com.example.stock.core.domain.hedge.fake.FakeCoreSpotBuyWriter
+import com.example.stock.core.domain.hedge.fake.FakeFuturesCashTransferRepository
+import com.example.stock.core.domain.hedge.fake.HedgeTestEnvironment
 import com.example.stock.core.domain.hedge.fake.FakeOptionIncomeTransferRepository
 import com.example.stock.core.domain.hedge.model.HedgeInputException
 import com.example.stock.core.domain.hedge.model.OptionBuyBackInput
@@ -20,8 +23,18 @@ class OptionBuyBackUseCaseTest {
     private val writer = FakeCoreSpotBuyWriter(estimatedFee = 25L)
     private val transfers = FakeOptionIncomeTransferRepository()
     private val record = RecordOptionBuyBackUseCase(writer, transfers)
-    private val delete = DeleteOptionIncomeTransferUseCase(writer, transfers)
-    private val add = AddOptionIncomeTransferUseCase(transfers)
+    private val env = HedgeTestEnvironment()
+    private val cashWriter = FakeCoreCashTransferWriter(env.spot)
+    private val futuresTransfers = FakeFuturesCashTransferRepository()
+    private val deleteFutures = DeleteFuturesCashTransferUseCase(cashWriter, futuresTransfers, transfers)
+    private val recordFutures = RecordFuturesCashTransferUseCase(
+        FuturesCashTransferValidator(env.spot, env.cashAccountConfigs),
+        cashWriter,
+        futuresTransfers,
+        PreviewShortProfitRewardUseCase(env.rules)
+    )
+    private val delete = DeleteOptionIncomeTransferUseCase(writer, transfers, deleteFutures)
+    private val add = AddOptionIncomeTransferUseCase(transfers, recordFutures, deleteFutures)
 
     private val day = LocalDate(2026, 12, 15)
 

@@ -2,6 +2,7 @@ package com.example.stock.core.domain.hedge.usecase
 
 import com.example.stock.core.domain.hedge.fake.FakeCoreCashTransferWriter
 import com.example.stock.core.domain.hedge.fake.FakeFuturesCashTransferRepository
+import com.example.stock.core.domain.hedge.fake.FakeOptionIncomeTransferRepository
 import com.example.stock.core.domain.hedge.fake.HedgeTestEnvironment
 import com.example.stock.core.domain.hedge.model.FuturesCashTransferDirection
 import com.example.stock.core.domain.hedge.model.HedgeCashAccountConfig
@@ -26,12 +27,13 @@ class ShortProfitRewardTransferTest {
     private val env = HedgeTestEnvironment()
     private val writer = FakeCoreCashTransferWriter(env.spot)
     private val transfers = FakeFuturesCashTransferRepository()
+    private val optionTransfers = FakeOptionIncomeTransferRepository()
     private val validator = FuturesCashTransferValidator(env.spot, env.cashAccountConfigs)
     private val preview = PreviewShortProfitRewardUseCase(env.rules)
     private val record = RecordFuturesCashTransferUseCase(validator, writer, transfers, preview)
-    private val update = UpdateFuturesCashTransferUseCase(validator, writer, transfers, preview)
-    private val delete = DeleteFuturesCashTransferUseCase(writer, transfers)
-    private val observeRows = ObserveFuturesCashTransfersUseCase(transfers, env.spot, writer)
+    private val update = UpdateFuturesCashTransferUseCase(validator, writer, transfers, preview, optionTransfers)
+    private val delete = DeleteFuturesCashTransferUseCase(writer, transfers, optionTransfers)
+    private val observeRows = ObserveFuturesCashTransfersUseCase(transfers, env.spot, writer, optionTransfers)
     private val rewardBalance = ObserveShortProfitRewardBalanceUseCase(transfers)
     private val updateRules = UpdateHedgeRulesUseCase(env.rules)
 

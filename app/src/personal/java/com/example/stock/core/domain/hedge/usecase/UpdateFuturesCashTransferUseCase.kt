@@ -4,6 +4,7 @@ import com.example.stock.core.domain.hedge.model.FuturesCashTransfer
 import com.example.stock.core.domain.hedge.model.HedgeInputException
 import com.example.stock.core.domain.hedge.repository.CoreCashTransferWriter
 import com.example.stock.core.domain.hedge.repository.FuturesCashTransferRepository
+import com.example.stock.core.domain.hedge.repository.OptionIncomeTransferRepository
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.datetime.LocalDate
@@ -14,12 +15,15 @@ import kotlinx.datetime.LocalDate
  *
  * 空單取利出金（說明書 v0.11）：用目前的 X 重新拆分，核心那筆改成出金扣掉獎勵的金額。
  * 回現金帳戶的金額變成 0（X = 100）時刪掉核心那筆；原本沒有核心那筆、現在要回現金時新增一筆。
+ *
+ * 這筆是收租可花／撥捐款連動的出金時（2026-12-16），收租那筆的日期、金額跟著改。
  */
 class UpdateFuturesCashTransferUseCase @Inject constructor(
     private val validator: FuturesCashTransferValidator,
     private val coreWriter: CoreCashTransferWriter,
     private val transferRepository: FuturesCashTransferRepository,
-    private val previewSplit: PreviewShortProfitRewardUseCase
+    private val previewSplit: PreviewShortProfitRewardUseCase,
+    private val optionTransferRepository: OptionIncomeTransferRepository
 ) {
 
     /**
@@ -47,6 +51,20 @@ class UpdateFuturesCashTransferUseCase @Inject constructor(
             coreId != null -> removeCore(old, updated, coreId)
             updated.cashAmount > 0L -> addCore(updated)
             else -> saveHedge(updated)
+        }
+        syncLinkedOptionTransfers(updated)
+    }
+
+    /** 收租那筆跟著改日期、金額；出金這邊已經存好，失敗時只回報 */
+    private suspend fun syncLinkedOptionTransfers(updated: FuturesCashTransfer) {
+        try {
+            optionTransferRepository.getByFuturesTransferId(updated.id)
+                .filter { it.date != updated.date || it.amount != updated.amount }
+                .forEach { optionTransferRepository.update(it.copy(date = updated.date, amount = updated.amount)) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw HedgeInputException("出入金已修改，但連動的收租那筆沒有跟著改：${e.message ?: e.javaClass.simpleName}")
         }
     }
 
