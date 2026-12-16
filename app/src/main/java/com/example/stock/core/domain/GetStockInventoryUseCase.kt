@@ -1,6 +1,7 @@
 package com.example.stock.core.domain
 
 import com.example.stock.core.domain.lot.LotMatcher
+import com.example.stock.core.domain.lot.consumeDayTradeFirst
 import com.example.stock.core.domain.lot.OpenLot
 import com.example.stock.core.domain.model.LotProfit
 import com.example.stock.core.domain.model.MarketConstants
@@ -232,7 +233,13 @@ class GetStockInventoryUseCase @Inject constructor(
         val realizedEvents = mutableListOf<RealizedEvent>()
         val investmentFlows = mutableListOf<InvestmentFlow>()
 
-        val sortedTransactions = allTransactions.sortedWith(compareBy<TransactionItem> { it.date }.thenBy { it.id })
+        val sortedByDate = allTransactions.sortedWith(compareBy<TransactionItem> { it.date }.thenBy { it.id })
+        // 先進先出：同一天同一檔的賣出排到當天買入後面，現沖 (先賣後買) 才配得到當天的買入
+        val sortedTransactions = if (method == CostBasisMethod.FIFO) {
+            sellsAfterSameDayBuys(sortedByDate)
+        } else {
+            sortedByDate
+        }
 
         for (trade in sortedTransactions) {
             // 現金交易只影響現金流，不建立持股項目
@@ -272,6 +279,7 @@ class GetStockInventoryUseCase @Inject constructor(
                     
                     if (trade.shares > 0) {
                         state.lots.add(OpenLot(trade.id, trade.shares.toDouble(), totalPay / trade.shares))
+                        state.lotDates[trade.id] = trade.date
                     }
                 }
                 TransactionType.SELL -> {
@@ -284,7 +292,14 @@ class GetStockInventoryUseCase @Inject constructor(
                     
                     if (actualSoldShares > 0) {
                         // 依沖銷方式扣掉批次；平均成本法的成本仍用成本池計算，數字和改版前完全一樣
-                        val lotCost = LotMatcher.of(method).consume(state.lots, actualSoldShares)
+                        // 先進先出另加現沖規則：同一天的買賣先互相抵銷，剩下的才扣最早的庫存
+                        val lotCost = if (method == CostBasisMethod.FIFO) {
+                            consumeDayTradeFirst(state.lots, actualSoldShares) { lot ->
+                                state.lotDates[lot.buyId] == trade.date
+                            }
+                        } else {
+                            LotMatcher.of(method).consume(state.lots, actualSoldShares)
+                        }
                         val costOfGoodsSold = if (method == CostBasisMethod.AVERAGE_COST) {
                             (state.totalCostPool / state.shares) * actualSoldShares
                         } else {
@@ -416,5 +431,37 @@ class GetStockInventoryUseCase @Inject constructor(
         var realizedProfit = 0.0
         // 還在手上的買入批次：所有沖銷方式都記，平均成本法只拿來顯示每筆預估損益
         val lots = mutableListOf<OpenLot>()
+        // 每筆買入的交易日 (buyId -> 日期)，先進先出判斷現沖用
+        val lotDates = mutableMapOf<Long, LocalDate>()
+    }
+
+    /**
+     * 同一天、同一檔股票的賣出如果排在當天某筆買入前面 (先賣後買)，就移到當天最後一筆買入後面
+     * 這樣當天的買賣能先互相抵銷 (相同數量算現沖)，跟輸入的先後順序無關；其他交易的順序不動
+     */
+    private fun sellsAfterSameDayBuys(sorted: List<TransactionItem>): List<TransactionItem> {
+        val result = ArrayList<TransactionItem>(sorted.size)
+        // 已依日期排序，所以每一天的交易是連續的
+        sorted.groupBy { it.date }.values.forEach { day ->
+            val lastBuyIndex = mutableMapOf<String, Int>()
+            day.forEachIndexed { i, t ->
+                if (t.type == TransactionType.BUY) {
+                    lastBuyIndex[t.symbol] = i
+                }
+            }
+            val held = mutableMapOf<String, MutableList<TransactionItem>>()
+            day.forEachIndexed { i, t ->
+                val last = lastBuyIndex[t.symbol]
+                if (t.type == TransactionType.SELL && last != null && i < last) {
+                    held.getOrPut(t.symbol) { mutableListOf() }.add(t)
+                } else {
+                    result.add(t)
+                    if (t.type == TransactionType.BUY && i == last) {
+                        held.remove(t.symbol)?.let { result.addAll(it) }
+                    }
+                }
+            }
+        }
+        return result
     }
 }

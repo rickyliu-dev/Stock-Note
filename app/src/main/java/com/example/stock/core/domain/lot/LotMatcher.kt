@@ -53,6 +53,31 @@ object AverageCostLotMatcher : LotMatcher {
     }
 }
 
+/**
+ * 先進先出＋現沖：先扣同一天的買入（現股當沖，同一天買賣的相同數量互相抵銷），
+ * 剩下的再從最早的買入開始扣
+ * @param isSameDay 這筆買入是不是跟賣出同一天
+ */
+fun consumeDayTradeFirst(
+    lots: MutableList<OpenLot>,
+    sharesToSell: Double,
+    isSameDay: (OpenLot) -> Boolean
+): Double {
+    if (sharesToSell <= 0.0 || lots.isEmpty()) return 0.0
+    val sameDay = lots.filter(isSameDay).toMutableList()
+    val earlier = lots.filterNot(isSameDay).toMutableList()
+    val sameDaySharesBefore = sameDay.sumOf { it.shares }
+    var cost = consumeInOrder(sameDay, sharesToSell, fromFront = true)
+    val dayTradeShares = sameDaySharesBefore - sameDay.sumOf { it.shares }
+    cost += consumeInOrder(earlier, sharesToSell - dayTradeShares, fromFront = true)
+    // 依原本的買入順序放回去
+    val remaining = (earlier + sameDay).associateBy { it.buyId }
+    val order = lots.map { it.buyId }
+    lots.clear()
+    order.forEach { id -> remaining[id]?.let { lots.add(it) } }
+    return cost
+}
+
 private const val EPSILON = 1e-9
 
 private fun consumeInOrder(lots: MutableList<OpenLot>, sharesToSell: Double, fromFront: Boolean): Double {
