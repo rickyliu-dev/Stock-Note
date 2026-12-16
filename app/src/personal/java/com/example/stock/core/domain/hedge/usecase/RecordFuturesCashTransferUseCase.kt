@@ -15,6 +15,8 @@ import kotlinx.datetime.LocalDate
  *
  * 空單取利出金（說明書 v0.11）：出金的 X% 記在這筆的 rewardAmount（獎勵帳戶），核心現金帳戶只入金其餘的部分；
  * X = 100 時整筆進獎勵帳戶，不寫核心那筆。
+ *
+ * [withdrawalOnly]：只記期貨出金，不記進任何現金帳戶（收租可花／撥捐款連動的出金，2026-12-16）。
  */
 class RecordFuturesCashTransferUseCase @Inject constructor(
     private val validator: FuturesCashTransferValidator,
@@ -71,6 +73,31 @@ class RecordFuturesCashTransferUseCase @Inject constructor(
         } catch (e: Exception) {
             coreId?.let { coreWriter.delete(it) }
             throw HedgeInputException("記錄出入金失敗，已取消現金帳戶那筆：${e.message ?: e.javaClass.simpleName}")
+        }
+    }
+
+    /**
+     * 只記一筆一般期貨出金，不記進任何現金帳戶、不拆獎勵；錢由使用者自己從期貨提領、在自己的記帳軟體轉帳。
+     *
+     * @throws HedgeInputException 金額不合法，或寫入失敗
+     */
+    suspend fun withdrawalOnly(date: LocalDate, amount: Long, note: String = ""): Long {
+        validator.checkAmount(amount)
+        return try {
+            transferRepository.add(
+                FuturesCashTransfer(
+                    date = date,
+                    direction = FuturesCashTransferDirection.WITHDRAW,
+                    amount = amount,
+                    cashAccountId = FuturesCashTransfer.NO_CASH_ACCOUNT,
+                    coreTransactionId = null,
+                    note = note.trim()
+                )
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw HedgeInputException("記錄期貨出金失敗：${e.message ?: e.javaClass.simpleName}")
         }
     }
 }

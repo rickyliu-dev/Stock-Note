@@ -39,6 +39,7 @@ import kotlinx.datetime.LocalDate
  * @param onDelete 修改時才有：刪除這筆（呼叫端先跳確認）
  * @param rewardPct 空單取利出金分給獎勵帳戶的百分比 X（規則參數，說明書 v0.11）
  * @param initialShortProfit 出金時「空單取利」預設勾不勾：新增出金預設勾，修改時照原本那筆
+ * @param hasCashLeg 修改只記期貨出金、沒有現金帳戶的那種時是 false：不顯示空單取利和現金帳戶（2026-12-16）
  */
 @Composable
 fun FuturesCashTransferDialog(
@@ -52,6 +53,7 @@ fun FuturesCashTransferDialog(
     directionEditable: Boolean,
     rewardPct: Long,
     initialShortProfit: Boolean,
+    hasCashLeg: Boolean = true,
     onDismiss: () -> Unit,
     onDelete: (() -> Unit)? = null,
     onConfirm: (
@@ -94,39 +96,47 @@ fun FuturesCashTransferDialog(
                 } else {
                     Text(direction.label, style = MaterialTheme.typography.titleSmall)
                 }
-                val splitting = direction == FuturesCashTransferDirection.WITHDRAW && isShortProfit
-                HedgeHint(if (splitting) "期貨帳戶出金，$rewardPct% 進獎勵帳戶，其餘在現金帳戶多一筆「入金」。" else directionHint(direction))
+                val splitting = hasCashLeg && direction == FuturesCashTransferDirection.WITHDRAW && isShortProfit
+                HedgeHint(
+                    when {
+                        !hasCashLeg -> "只記期貨出金，沒有記進現金帳戶。可以改日期、金額和備註。"
+                        splitting -> "期貨帳戶出金，$rewardPct% 進獎勵帳戶，其餘在現金帳戶多一筆「入金」。"
+                        else -> directionHint(direction)
+                    }
+                )
                 HedgeNumberField(
                     value = amountText,
                     onValueChange = { amountText = it; error = null },
                     label = "金額（元）"
                 )
-                if (direction == FuturesCashTransferDirection.WITHDRAW) {
+                if (hasCashLeg && direction == FuturesCashTransferDirection.WITHDRAW) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = isShortProfit, onCheckedChange = { isShortProfit = it; error = null })
                         Text("空單取利出金（$rewardPct% 進獎勵帳戶）")
                     }
                     if (splitting) ShortProfitSplitPreview(amountText, rewardPct)
                 }
-                Text("現金帳戶", style = MaterialTheme.typography.labelLarge)
-                if (accounts.isEmpty()) {
-                    HedgeHint("還沒有勾選參與避險的現金帳戶，請先到「現金帳戶」勾選。", isError = true)
-                }
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    accounts.forEach { account ->
-                        FilterChip(
-                            selected = accountId == account.accountId,
-                            onClick = { accountId = account.accountId; error = null },
-                            label = { Text(account.name) }
-                        )
+                if (hasCashLeg) {
+                    Text("現金帳戶", style = MaterialTheme.typography.labelLarge)
+                    if (accounts.isEmpty()) {
+                        HedgeHint("還沒有勾選參與避險的現金帳戶，請先到「現金帳戶」勾選。", isError = true)
                     }
-                    // 修改舊紀錄時，原帳戶可能已取消勾選或已刪除：照樣顯示，保持原值
-                    val current = accountId
-                    if (current != null && accounts.none { it.accountId == current }) {
-                        FilterChip(selected = true, onClick = {}, label = { Text("原帳戶（已取消勾選或已刪除）") })
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        accounts.forEach { account ->
+                            FilterChip(
+                                selected = accountId == account.accountId,
+                                onClick = { accountId = account.accountId; error = null },
+                                label = { Text(account.name) }
+                            )
+                        }
+                        // 修改舊紀錄時，原帳戶可能已取消勾選或已刪除：照樣顯示，保持原值
+                        val current = accountId
+                        if (current != null && accounts.none { it.accountId == current }) {
+                            FilterChip(selected = true, onClick = {}, label = { Text("原帳戶（已取消勾選或已刪除）") })
+                        }
                     }
                 }
                 OutlinedTextField(

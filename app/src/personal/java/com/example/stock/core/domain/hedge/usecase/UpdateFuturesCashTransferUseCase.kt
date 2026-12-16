@@ -17,6 +17,7 @@ import kotlinx.datetime.LocalDate
  * 回現金帳戶的金額變成 0（X = 100）時刪掉核心那筆；原本沒有核心那筆、現在要回現金時新增一筆。
  *
  * 這筆是收租可花／撥捐款連動的出金時（2026-12-16），收租那筆的日期、金額跟著改。
+ * 只記期貨出金、沒有現金帳戶的那種，只改日期、金額、備註，帳戶和空單取利不管。
  */
 class UpdateFuturesCashTransferUseCase @Inject constructor(
     private val validator: FuturesCashTransferValidator,
@@ -40,6 +41,12 @@ class UpdateFuturesCashTransferUseCase @Inject constructor(
     ) {
         val old = transferRepository.getById(id) ?: throw HedgeInputException("找不到這筆出入金紀錄")
         validator.checkAmount(amount)
+        if (!old.hasCashLeg) {
+            val updated = old.copy(date = date, amount = amount, note = note.trim(), rewardAmount = 0L)
+            saveHedge(updated)
+            syncLinkedOptionTransfers(updated)
+            return
+        }
         // 帳戶沒改時不再檢查（之後取消勾選的帳戶，舊紀錄仍可改金額）
         if (cashAccountId != old.cashAccountId) validator.checkAccount(cashAccountId)
         val reward = previewSplit(old.direction, amount, isShortProfit ?: old.isShortProfit)?.reward ?: 0L

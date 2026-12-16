@@ -128,6 +128,7 @@ fun FuturesCashTransfersScreen(
             directionEditable = false,
             rewardPct = uiState.rewardPct,
             initialShortProfit = transfer.isShortProfit,
+            hasCashLeg = transfer.hasCashLeg,
             onDismiss = { editing = null },
             onDelete = { confirmDelete = row },
             onConfirm = { date, _, amountText, accountId, note, isShortProfit, onResult ->
@@ -143,7 +144,13 @@ fun FuturesCashTransfersScreen(
         HedgeConfirmDialog(
             title = "刪除這筆出入金？",
             message = "${row.transfer.date} ${row.transfer.direction.label} ${HedgeFormat.money(row.transfer.amount)}。" +
-                "現金帳戶那筆${if (row.isCoreTransactionMissing) "已經不存在" else "也會一起刪除"}。" +
+                (
+                    when {
+                        !row.transfer.hasCashLeg -> ""
+                        row.isCoreTransactionMissing -> "現金帳戶那筆已經不存在。"
+                        else -> "現金帳戶那筆也會一起刪除。"
+                    }
+                    ) +
                 (row.linkedOptionKind?.let { "連動的收租「${it.label}」那筆也會一起刪除。" } ?: ""),
             onConfirm = {
                 viewModel.delete(row.transfer.id)
@@ -197,11 +204,20 @@ private fun TransferRowItem(row: FuturesCashTransferRow, onClick: () -> Unit) {
         if (transfer.isShortProfit) {
             HedgeHint("空單取利：獎勵帳戶 ${HedgeFormat.money(transfer.rewardAmount)}，回現金帳戶 ${HedgeFormat.money(transfer.cashAmount)}")
         }
-        Text(
-            text = row.accountName ?: "帳戶已刪除",
-            style = MaterialTheme.typography.bodyMedium,
-            color = if (row.isAccountDeleted) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        if (transfer.hasCashLeg) {
+            Text(
+                text = row.accountName ?: "帳戶已刪除",
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (row.isAccountDeleted) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        } else {
+            // 2026-12-16：收租可花／撥捐款連動的出金只記期貨這邊，錢自己提領、在記帳軟體轉帳
+            Text(
+                text = "只記期貨出金，沒有記進現金帳戶",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
         if (transfer.note.isNotBlank()) HedgeHint(transfer.note)
         if (row.isCoreTransactionMissing) HedgeHint("核心交易已不存在（現金帳戶那筆已被刪除）", isError = true)
         row.linkedOptionKind?.let { HedgeHint("連動收租「${it.label}」：改日期或金額時那筆跟著改，刪除時一起刪") }

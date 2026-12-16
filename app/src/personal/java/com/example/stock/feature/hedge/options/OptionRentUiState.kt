@@ -1,6 +1,5 @@
 package com.example.stock.feature.hedge.options
 
-import com.example.stock.core.domain.hedge.model.HedgeCashAccountRow
 import com.example.stock.core.domain.hedge.model.HedgeSymbolRow
 import com.example.stock.core.domain.hedge.model.OptionRentOverview
 import com.example.stock.core.domain.hedge.model.TaiexIndexReading
@@ -13,7 +12,6 @@ import com.example.stock.core.domain.hedge.model.TaiexIndexReading
  * @param index 最新的加權指數（避險頁改版）；沒抓過也沒手動輸入是 null
  * @param indexError 上次抓指數失敗的說明；只提示，不擋其他操作
  * @param isRefreshingIndex 正在抓指數
- * @param cashAccounts 可花／撥捐款「同時記期貨出金」時可以選的現金帳戶（勾選參與避險的）
  */
 data class OptionRentUiState(
     val overview: OptionRentOverview? = null,
@@ -22,7 +20,6 @@ data class OptionRentUiState(
     val index: TaiexIndexReading? = null,
     val indexError: String? = null,
     val isRefreshingIndex: Boolean = false,
-    val cashAccounts: List<HedgeCashAccountRow> = emptyList(),
     /** 已平倉表格：true = 照結算月份彙總，false = 一組一列（2026-12-16） */
     val closedGrouped: Boolean = false
 )

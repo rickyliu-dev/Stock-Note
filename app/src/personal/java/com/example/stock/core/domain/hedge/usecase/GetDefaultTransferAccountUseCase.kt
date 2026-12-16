@@ -25,7 +25,8 @@ class GetDefaultTransferAccountUseCase @Inject constructor(
         ).filter { it.included }.map { it.accountId }
         if (included.size == 1) return included.single()
         if (included.isEmpty()) return null
-        val latest = transferRepository.observeAll().first().firstOrNull()?.cashAccountId
+        // 只記期貨出金的那種沒有現金帳戶，跳過
+        val latest = transferRepository.observeAll().first().firstOrNull { it.hasCashLeg }?.cashAccountId
         return latest?.takeIf { it in included }
     }
 }
