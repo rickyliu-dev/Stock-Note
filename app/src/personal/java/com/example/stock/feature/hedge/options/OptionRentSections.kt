@@ -57,13 +57,15 @@ import java.math.BigDecimal
 /**
  * 持有部位詳細頁：加權指數、未平倉與已平倉的價差，按一筆可以修改，另有取利、平倉。
  * 2026-12-15：每組未平倉顯示指數離 SC／BC 幾點，碰到就變色；最大虧損合計放在這裡。
+ * 2026-12-16：已平倉改成券商式精簡表格（OptionClosedTable），可切彙總／明細。
  */
 @Composable
 fun OptionPositionsDetail(
     overview: OptionRentOverview,
     uiState: OptionRentUiState,
     dialogs: OptionRentDialogState,
-    onRefreshIndex: () -> Unit
+    onRefreshIndex: () -> Unit,
+    onClosedGroupedChange: (Boolean) -> Unit
 ) {
     val index = uiState.index?.value
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -87,16 +89,17 @@ fun OptionPositionsDetail(
             }
             HedgeHint("Bear Call：指數碰到 SC 可以取利，碰到 BC 考慮提前平倉。Bull Put 看指數往下碰到 SP、BP。")
         }
+        // 2026-12-16：已平倉改成和期貨已平倉一樣的精簡表格，未平倉維持卡片（要直接看到）
         HedgeSectionCard(title = "已平倉") {
-            if (overview.closedRows.isEmpty()) HedgeHint("還沒有已平倉的價差。")
-            overview.closedRows.forEachIndexed { i, row ->
-                if (i > 0) HorizontalDivider()
-                SpreadRowItem(
-                    row = row,
-                    index = null,
-                    onClick = { dialogs.editing = row.spread },
-                    onClose = null,
-                    onTakeProfit = { dialogs.takingProfit = row }
+            if (overview.closedRows.isEmpty()) {
+                HedgeHint("還沒有已平倉的價差。")
+            } else {
+                OptionClosedTable(
+                    rows = overview.closedRows,
+                    grouped = uiState.closedGrouped,
+                    onGroupedChange = onClosedGroupedChange,
+                    onEdit = { dialogs.editing = it.spread },
+                    onTakeProfit = { dialogs.takingProfit = it }
                 )
             }
         }

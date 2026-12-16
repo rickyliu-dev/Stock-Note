@@ -22,7 +22,14 @@ class FuturesDisplayPreferencesImpl @Inject constructor(
         dataStore.edit { it[GROUPED] = grouped }
     }
 
+    override val optionClosedGroupedFlow: Flow<Boolean> = dataStore.data.map { it[OPTION_CLOSED_GROUPED] ?: false }
+
+    override suspend fun setOptionClosedGrouped(grouped: Boolean) {
+        dataStore.edit { it[OPTION_CLOSED_GROUPED] = grouped }
+    }
+
     private companion object {
         val GROUPED = booleanPreferencesKey("hedge_futures_positions_grouped")
+        val OPTION_CLOSED_GROUPED = booleanPreferencesKey("hedge_option_closed_grouped")
     }
 }

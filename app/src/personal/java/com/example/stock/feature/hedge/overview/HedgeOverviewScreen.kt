@@ -277,7 +277,8 @@ fun HedgeOverviewScreen(
                             overview = optionOverview,
                             uiState = optionUiState,
                             dialogs = optionDialogs,
-                            onRefreshIndex = { optionViewModel.refreshIndex() }
+                            onRefreshIndex = { optionViewModel.refreshIndex() },
+                            onClosedGroupedChange = optionViewModel::setClosedGrouped
                         )
                         current == HedgeDetail.OPTION_BUDGET -> OptionBudgetDetail(optionOverview, optionUiState.index?.value)
                         current == HedgeDetail.OPTION_CASH -> OptionCashDetail(optionOverview, optionDialogs)

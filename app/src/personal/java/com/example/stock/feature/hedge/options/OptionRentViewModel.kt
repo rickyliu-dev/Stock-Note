@@ -10,6 +10,7 @@ import com.example.stock.core.domain.hedge.model.OptionSpread
 import com.example.stock.core.domain.hedge.model.HedgeSymbolRow
 import com.example.stock.core.domain.hedge.model.HedgeInputException
 import com.example.stock.core.domain.hedge.repository.CoreSpotBuyWriter
+import com.example.stock.core.domain.hedge.repository.FuturesDisplayPreferences
 import com.example.stock.core.domain.hedge.repository.HedgeClock
 import com.example.stock.core.domain.hedge.repository.OptionRentConfigRepository
 import com.example.stock.core.domain.hedge.repository.OptionSpreadRepository
@@ -51,7 +52,8 @@ class OptionRentViewModel @Inject constructor(
     private val clock: HedgeClock,
     private val indexRepository: TaiexIndexRepository,
     observeCashAccounts: ObserveHedgeCashAccountsUseCase,
-    private val getDefaultTransferAccount: GetDefaultTransferAccountUseCase
+    private val getDefaultTransferAccount: GetDefaultTransferAccountUseCase,
+    private val displayPreferences: FuturesDisplayPreferences
 ) : ViewModel() {
 
     /** 抓指數的進行狀態：first = 正在抓，second = 上次失敗的說明 */
@@ -62,8 +64,9 @@ class OptionRentViewModel @Inject constructor(
         observeHedgeSymbols(),
         indexRepository.reading,
         indexStatus,
-        observeCashAccounts()
-    ) { overview, symbols, index, status, cashAccounts ->
+        // combine 最多吃 5 個參數：現金帳戶和已平倉彙總設定先合成一組
+        combine(observeCashAccounts(), displayPreferences.optionClosedGroupedFlow) { accounts, grouped -> accounts to grouped }
+    ) { overview, symbols, index, status, (cashAccounts, closedGrouped) ->
         OptionRentUiState(
             index = index,
             isRefreshingIndex = status.first,
@@ -73,7 +76,8 @@ class OptionRentViewModel @Inject constructor(
                 .flatMap { it.rows }
                 .filter { it.isHedgeCurrency && (it.hasHolding || it.includeInExposure) },
             accountNames = symbols.groups.associate { it.accountId to it.accountName },
-            cashAccounts = cashAccounts.filter { it.included }
+            cashAccounts = cashAccounts.filter { it.included },
+            closedGrouped = closedGrouped
         )
     }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), OptionRentUiState())
@@ -88,6 +92,11 @@ class OptionRentViewModel @Inject constructor(
     /** 「同時記期貨出金」預設帶入的現金帳戶：和期貨出入金頁同一個規則 */
     fun loadDefaultTransferAccount(onLoaded: (Long?) -> Unit) {
         viewModelScope.launch { onLoaded(getDefaultTransferAccount()) }
+    }
+
+    /** 已平倉表格的彙總／明細，記在設定裡 */
+    fun setClosedGrouped(grouped: Boolean) {
+        viewModelScope.launch { displayPreferences.setOptionClosedGrouped(grouped) }
     }
 
     /** 抓最新加權指數；失敗只記下說明，不影響其他報價更新 */

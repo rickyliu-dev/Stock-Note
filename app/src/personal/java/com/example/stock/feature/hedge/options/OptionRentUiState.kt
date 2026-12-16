@@ -22,5 +22,7 @@ data class OptionRentUiState(
     val index: TaiexIndexReading? = null,
     val indexError: String? = null,
     val isRefreshingIndex: Boolean = false,
-    val cashAccounts: List<HedgeCashAccountRow> = emptyList()
+    val cashAccounts: List<HedgeCashAccountRow> = emptyList(),
+    /** 已平倉表格：true = 照結算月份彙總，false = 一組一列（2026-12-16） */
+    val closedGrouped: Boolean = false
 )

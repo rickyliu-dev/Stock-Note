@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -16,15 +15,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SecondaryTabRow
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -55,6 +50,9 @@ import com.example.stock.core.domain.hedge.model.FuturesSide
 import com.example.stock.core.ui.theme.LossColor
 import com.example.stock.core.ui.theme.ProfitColor
 import com.example.stock.feature.hedge.common.HedgeConfirmDialog
+import com.example.stock.feature.hedge.common.HedgeDisplayModeToggle
+import com.example.stock.feature.hedge.common.HedgeHeaderCell
+import com.example.stock.feature.hedge.common.hedgeProfitColor
 import com.example.stock.feature.hedge.common.HedgeFormat
 import com.example.stock.feature.hedge.common.HedgeHint
 import com.example.stock.core.domain.hedge.calc.ExpiredPositionDetector
@@ -122,7 +120,11 @@ fun FuturesPositionsScreen(
             }
 
             if (!uiState.isLoading) {
-                DisplayModeToggle(grouped = uiState.grouped, onGroupedChange = viewModel::setGrouped)
+                HedgeDisplayModeToggle(
+                    grouped = uiState.grouped,
+                    onGroupedChange = viewModel::setGrouped,
+                    modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp)
+                )
             }
 
             when {
@@ -297,28 +299,6 @@ private fun ClosedPositionList(
     }
 }
 
-/** 彙總／明細切換（雜項 28），選擇記在設定裡 */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun DisplayModeToggle(grouped: Boolean, onGroupedChange: (Boolean) -> Unit) {
-    SingleChoiceSegmentedButtonRow(
-        modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp)
-    ) {
-        SegmentedButton(
-            selected = grouped,
-            onClick = { onGroupedChange(true) },
-            shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
-            label = { Text("彙總") }
-        )
-        SegmentedButton(
-            selected = !grouped,
-            onClick = { onGroupedChange(false) },
-            shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
-            label = { Text("明細") }
-        )
-    }
-}
-
 /**
  * 券商式的精簡表格（雜項 28）：一筆（或彙總後一組）一列，
  * 欄位是買賣、商品、口數、價格、損益；點一下展開日期、手續費和操作按鈕。
@@ -408,26 +388,14 @@ private fun TableHeader(isOpen: Boolean) {
             modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            HeaderCell("買賣", SIDE_WEIGHT)
-            HeaderCell("商品", PRODUCT_WEIGHT)
-            HeaderCell("口數", LOTS_WEIGHT, TextAlign.End)
-            HeaderCell(if (isOpen) "成交價" else "進／出場價", PRICE_WEIGHT, TextAlign.End)
-            HeaderCell(if (isOpen) "未實現損益" else "已實現損益", PROFIT_WEIGHT, TextAlign.End)
+            HedgeHeaderCell("買賣", SIDE_WEIGHT)
+            HedgeHeaderCell("商品", PRODUCT_WEIGHT)
+            HedgeHeaderCell("口數", LOTS_WEIGHT, TextAlign.End)
+            HedgeHeaderCell(if (isOpen) "成交價" else "進／出場價", PRICE_WEIGHT, TextAlign.End)
+            HedgeHeaderCell(if (isOpen) "未實現損益" else "已實現損益", PROFIT_WEIGHT, TextAlign.End)
         }
         HorizontalDivider()
     }
-}
-
-@Composable
-private fun RowScope.HeaderCell(text: String, weight: Float, align: TextAlign = TextAlign.Start) {
-    Text(
-        text = text,
-        modifier = Modifier.weight(weight),
-        textAlign = align,
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        maxLines = 1
-    )
 }
 
 /** 明細的一列：精簡列＋點開後的細節 */
@@ -522,7 +490,7 @@ private fun CompactRow(
             text = profit?.let { HedgeFormat.signedMoney(it) } ?: "—",
             modifier = Modifier.weight(PROFIT_WEIGHT),
             textAlign = TextAlign.End,
-            color = profit?.let { profitColor(it) } ?: Color.Unspecified,
+            color = profit?.let { hedgeProfitColor(it) } ?: Color.Unspecified,
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Bold,
             maxLines = 1
@@ -591,7 +559,7 @@ private fun TotalRow(valuations: List<FuturesPositionValuation>, isOpen: Boolean
         HedgeLabelValue(
             label = if (isOpen) "未實現損益合計" else "已實現損益合計",
             value = HedgeFormat.signedMoney(total),
-            valueColor = profitColor(total),
+            valueColor = hedgeProfitColor(total),
             emphasized = true
         )
         if (FuturesPositionGrouping.hasUncomputable(valuations)) {
@@ -626,13 +594,6 @@ private const val PROFIT_WEIGHT = 1.7f
 private fun sideLabel(side: FuturesSide): String = when (side) {
     FuturesSide.SHORT -> "空"
     FuturesSide.LONG -> "多"
-}
-
-/** 台股慣例：賺錢紅色、賠錢綠色 */
-private fun profitColor(profit: Long): Color = when {
-    profit > 0 -> ProfitColor
-    profit < 0 -> LossColor
-    else -> Color.Unspecified
 }
 
 private fun priceText(valuation: FuturesPositionValuation): String =
