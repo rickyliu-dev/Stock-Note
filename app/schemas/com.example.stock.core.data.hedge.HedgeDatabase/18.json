@@ -1,0 +1,1282 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 18,
+    "identityHash": "5968370b50dbc3ec3ac91848c236fd11",
+    "entities": [
+      {
+        "tableName": "hedge_symbol_config",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`accountId` INTEGER NOT NULL, `symbol` TEXT NOT NULL, `includeInExposure` INTEGER NOT NULL DEFAULT 0, `weightTimes100` INTEGER NOT NULL DEFAULT 100, PRIMARY KEY(`accountId`, `symbol`))",
+        "fields": [
+          {
+            "fieldPath": "accountId",
+            "columnName": "accountId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "symbol",
+            "columnName": "symbol",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "includeInExposure",
+            "columnName": "includeInExposure",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "weightTimes100",
+            "columnName": "weightTimes100",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "100"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "accountId",
+            "symbol"
+          ]
+        },
+        "indices": [],
+        "foreignKeys": []
+      },
+      {
+        "tableName": "futures_contract_spec",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`code` TEXT NOT NULL, `displayName` TEXT NOT NULL, `multiplier` INTEGER NOT NULL, `originalMarginPerLot` INTEGER NOT NULL, `proxySymbol` TEXT, `quoteCode` TEXT, `marginAutoUpdate` INTEGER NOT NULL DEFAULT 1, `marginDate` TEXT, `feePerLot` INTEGER NOT NULL DEFAULT 0, `taxRatePpm` INTEGER NOT NULL DEFAULT 20, PRIMARY KEY(`code`))",
+        "fields": [
+          {
+            "fieldPath": "code",
+            "columnName": "code",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "displayName",
+            "columnName": "displayName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "multiplier",
+            "columnName": "multiplier",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "originalMarginPerLot",
+            "columnName": "originalMarginPerLot",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "proxySymbol",
+            "columnName": "proxySymbol",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "quoteCode",
+            "columnName": "quoteCode",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "marginAutoUpdate",
+            "columnName": "marginAutoUpdate",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "1"
+          },
+          {
+            "fieldPath": "marginDate",
+            "columnName": "marginDate",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "feePerLot",
+            "columnName": "feePerLot",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "taxRatePpm",
+            "columnName": "taxRatePpm",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "20"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "code"
+          ]
+        },
+        "indices": [],
+        "foreignKeys": []
+      },
+      {
+        "tableName": "futures_manual_price",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`contractCode` TEXT NOT NULL, `contractMonth` TEXT NOT NULL, `priceTimes100` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`contractCode`, `contractMonth`))",
+        "fields": [
+          {
+            "fieldPath": "contractCode",
+            "columnName": "contractCode",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "contractMonth",
+            "columnName": "contractMonth",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "priceTimes100",
+            "columnName": "priceTimes100",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedAt",
+            "columnName": "updatedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "contractCode",
+            "contractMonth"
+          ]
+        },
+        "indices": [],
+        "foreignKeys": []
+      },
+      {
+        "tableName": "futures_position",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `contractCode` TEXT NOT NULL, `contractMonth` TEXT NOT NULL, `side` TEXT NOT NULL, `lots` INTEGER NOT NULL, `openDate` TEXT NOT NULL, `openPriceTimes100` INTEGER NOT NULL, `openFeeAndTax` INTEGER NOT NULL, `closeDate` TEXT, `closePriceTimes100` INTEGER, `closeFeeAndTax` INTEGER, `note` TEXT NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "contractCode",
+            "columnName": "contractCode",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "contractMonth",
+            "columnName": "contractMonth",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "side",
+            "columnName": "side",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lots",
+            "columnName": "lots",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "openDate",
+            "columnName": "openDate",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "openPriceTimes100",
+            "columnName": "openPriceTimes100",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "openFeeAndTax",
+            "columnName": "openFeeAndTax",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "closeDate",
+            "columnName": "closeDate",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "closePriceTimes100",
+            "columnName": "closePriceTimes100",
+            "affinity": "INTEGER",
+            "notNull": false
+          },
+          {
+            "fieldPath": "closeFeeAndTax",
+            "columnName": "closeFeeAndTax",
+            "affinity": "INTEGER",
+            "notNull": false
+          },
+          {
+            "fieldPath": "note",
+            "columnName": "note",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [],
+        "foreignKeys": []
+      },
+      {
+        "tableName": "hedge_rules",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `lowerBandBp` INTEGER NOT NULL DEFAULT 2500, `upperBandBp` INTEGER NOT NULL DEFAULT 3500, `targetBp` INTEGER NOT NULL DEFAULT 3000, `rebalanceTriggerBp` INTEGER NOT NULL DEFAULT 1000, `maintenanceFloorPct` INTEGER NOT NULL DEFAULT 200, `maintenanceBasePct` INTEGER NOT NULL DEFAULT 300, `defaultContractCode` TEXT NOT NULL DEFAULT 'SRF', `reserveRatioBp` INTEGER NOT NULL DEFAULT 1000, `sellCapBp` INTEGER NOT NULL DEFAULT 2000, `sellSymbol` TEXT NOT NULL DEFAULT '00685L', `optionThreeMaxBp` INTEGER NOT NULL DEFAULT 500, `defaultBuySymbol` TEXT NOT NULL DEFAULT '0050', `reserveMultipleTimes100` INTEGER NOT NULL DEFAULT 450, `reserveTargetBp` INTEGER NOT NULL DEFAULT 3333, `withdrawTriggerPct` INTEGER NOT NULL DEFAULT 400, `resetSellBelowTargetBp` INTEGER NOT NULL DEFAULT 5000, `resetSellAtTargetBp` INTEGER NOT NULL DEFAULT 3333, `shortProfitRewardPct` INTEGER NOT NULL DEFAULT 10, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lowerBandBp",
+            "columnName": "lowerBandBp",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "2500"
+          },
+          {
+            "fieldPath": "upperBandBp",
+            "columnName": "upperBandBp",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "3500"
+          },
+          {
+            "fieldPath": "targetBp",
+            "columnName": "targetBp",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "3000"
+          },
+          {
+            "fieldPath": "rebalanceTriggerBp",
+            "columnName": "rebalanceTriggerBp",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "1000"
+          },
+          {
+            "fieldPath": "maintenanceFloorPct",
+            "columnName": "maintenanceFloorPct",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "200"
+          },
+          {
+            "fieldPath": "maintenanceBasePct",
+            "columnName": "maintenanceBasePct",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "300"
+          },
+          {
+            "fieldPath": "defaultContractCode",
+            "columnName": "defaultContractCode",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'SRF'"
+          },
+          {
+            "fieldPath": "reserveRatioBp",
+            "columnName": "reserveRatioBp",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "1000"
+          },
+          {
+            "fieldPath": "sellCapBp",
+            "columnName": "sellCapBp",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "2000"
+          },
+          {
+            "fieldPath": "sellSymbol",
+            "columnName": "sellSymbol",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'00685L'"
+          },
+          {
+            "fieldPath": "optionThreeMaxBp",
+            "columnName": "optionThreeMaxBp",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "500"
+          },
+          {
+            "fieldPath": "defaultBuySymbol",
+            "columnName": "defaultBuySymbol",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'0050'"
+          },
+          {
+            "fieldPath": "reserveMultipleTimes100",
+            "columnName": "reserveMultipleTimes100",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "450"
+          },
+          {
+            "fieldPath": "reserveTargetBp",
+            "columnName": "reserveTargetBp",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "3333"
+          },
+          {
+            "fieldPath": "withdrawTriggerPct",
+            "columnName": "withdrawTriggerPct",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "400"
+          },
+          {
+            "fieldPath": "resetSellBelowTargetBp",
+            "columnName": "resetSellBelowTargetBp",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "5000"
+          },
+          {
+            "fieldPath": "resetSellAtTargetBp",
+            "columnName": "resetSellAtTargetBp",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "3333"
+          },
+          {
+            "fieldPath": "shortProfitRewardPct",
+            "columnName": "shortProfitRewardPct",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "10"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [],
+        "foreignKeys": []
+      },
+      {
+        "tableName": "margin_record",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `date` TEXT NOT NULL, `equity` INTEGER NOT NULL, `originalMarginTotal` INTEGER NOT NULL, `note` TEXT NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "date",
+            "columnName": "date",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "equity",
+            "columnName": "equity",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "originalMarginTotal",
+            "columnName": "originalMarginTotal",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "note",
+            "columnName": "note",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [],
+        "foreignKeys": []
+      },
+      {
+        "tableName": "rebalance_record",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `date` TEXT NOT NULL, `reason` TEXT NOT NULL, `weightedBaseValue` INTEGER NOT NULL, `shortNotional` INTEGER NOT NULL, `lotsBefore` INTEGER NOT NULL, `lotsAfter` INTEGER NOT NULL, `ratioBeforeBp` INTEGER, `ratioAfterBp` INTEGER NOT NULL, `note` TEXT NOT NULL, `actualMarketValue` INTEGER, `shortPriceTimes100` INTEGER)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "date",
+            "columnName": "date",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "reason",
+            "columnName": "reason",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "weightedBaseValue",
+            "columnName": "weightedBaseValue",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "shortNotional",
+            "columnName": "shortNotional",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lotsBefore",
+            "columnName": "lotsBefore",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lotsAfter",
+            "columnName": "lotsAfter",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ratioBeforeBp",
+            "columnName": "ratioBeforeBp",
+            "affinity": "INTEGER",
+            "notNull": false
+          },
+          {
+            "fieldPath": "ratioAfterBp",
+            "columnName": "ratioAfterBp",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "note",
+            "columnName": "note",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "actualMarketValue",
+            "columnName": "actualMarketValue",
+            "affinity": "INTEGER",
+            "notNull": false
+          },
+          {
+            "fieldPath": "shortPriceTimes100",
+            "columnName": "shortPriceTimes100",
+            "affinity": "INTEGER",
+            "notNull": false
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [],
+        "foreignKeys": []
+      },
+      {
+        "tableName": "hedge_snapshot",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`date` TEXT NOT NULL, `weightedBaseValue` INTEGER NOT NULL, `shortNotional` INTEGER NOT NULL, `ratioBp` INTEGER NOT NULL, `shortLots` INTEGER NOT NULL, `maintenancePct` INTEGER, PRIMARY KEY(`date`))",
+        "fields": [
+          {
+            "fieldPath": "date",
+            "columnName": "date",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "weightedBaseValue",
+            "columnName": "weightedBaseValue",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "shortNotional",
+            "columnName": "shortNotional",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ratioBp",
+            "columnName": "ratioBp",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "shortLots",
+            "columnName": "shortLots",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "maintenancePct",
+            "columnName": "maintenancePct",
+            "affinity": "INTEGER",
+            "notNull": false
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "date"
+          ]
+        },
+        "indices": [],
+        "foreignKeys": []
+      },
+      {
+        "tableName": "hedge_cash_balance",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `demandDeposit` INTEGER NOT NULL, `shortProfitUnspent` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "demandDeposit",
+            "columnName": "demandDeposit",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "shortProfitUnspent",
+            "columnName": "shortProfitUnspent",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedAt",
+            "columnName": "updatedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [],
+        "foreignKeys": []
+      },
+      {
+        "tableName": "futures_quote",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`contractCode` TEXT NOT NULL, `contractMonth` TEXT NOT NULL, `priceTimes100` INTEGER NOT NULL, `isSettlement` INTEGER NOT NULL, `tradingDate` TEXT NOT NULL, `fetchedAt` INTEGER NOT NULL, PRIMARY KEY(`contractCode`, `contractMonth`))",
+        "fields": [
+          {
+            "fieldPath": "contractCode",
+            "columnName": "contractCode",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "contractMonth",
+            "columnName": "contractMonth",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "priceTimes100",
+            "columnName": "priceTimes100",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isSettlement",
+            "columnName": "isSettlement",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tradingDate",
+            "columnName": "tradingDate",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fetchedAt",
+            "columnName": "fetchedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "contractCode",
+            "contractMonth"
+          ]
+        },
+        "indices": [],
+        "foreignKeys": []
+      },
+      {
+        "tableName": "hedge_cash_account_config",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`accountId` INTEGER NOT NULL, `includeInPool` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(`accountId`))",
+        "fields": [
+          {
+            "fieldPath": "accountId",
+            "columnName": "accountId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "includeInPool",
+            "columnName": "includeInPool",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "accountId"
+          ]
+        },
+        "indices": [],
+        "foreignKeys": []
+      },
+      {
+        "tableName": "swing_config",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `swingAccountId` INTEGER, `profitShareBp` INTEGER NOT NULL DEFAULT 5000, `cashCapBp` INTEGER NOT NULL DEFAULT 8000, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "swingAccountId",
+            "columnName": "swingAccountId",
+            "affinity": "INTEGER",
+            "notNull": false
+          },
+          {
+            "fieldPath": "profitShareBp",
+            "columnName": "profitShareBp",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "5000"
+          },
+          {
+            "fieldPath": "cashCapBp",
+            "columnName": "cashCapBp",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "8000"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [],
+        "foreignKeys": []
+      },
+      {
+        "tableName": "swing_allocation_bucket",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `ratioBp` INTEGER NOT NULL, `sortOrder` INTEGER NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ratioBp",
+            "columnName": "ratioBp",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sortOrder",
+            "columnName": "sortOrder",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [],
+        "foreignKeys": []
+      },
+      {
+        "tableName": "swing_settlement",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`year` INTEGER NOT NULL, `quarter` INTEGER NOT NULL, `startBase` INTEGER NOT NULL, `newCapital` INTEGER NOT NULL, `carriedDebt` INTEGER NOT NULL, `endCash` INTEGER NOT NULL, `endHoldings` INTEGER NOT NULL, `withdrawn` INTEGER NOT NULL, `profitShareBp` INTEGER NOT NULL, `cashCapBp` INTEGER NOT NULL, `benchmarkStartPriceTimes100` INTEGER, `benchmarkEndPriceTimes100` INTEGER, `settledDate` TEXT NOT NULL, PRIMARY KEY(`year`, `quarter`))",
+        "fields": [
+          {
+            "fieldPath": "year",
+            "columnName": "year",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "quarter",
+            "columnName": "quarter",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "startBase",
+            "columnName": "startBase",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "newCapital",
+            "columnName": "newCapital",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "carriedDebt",
+            "columnName": "carriedDebt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "endCash",
+            "columnName": "endCash",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "endHoldings",
+            "columnName": "endHoldings",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "withdrawn",
+            "columnName": "withdrawn",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "profitShareBp",
+            "columnName": "profitShareBp",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "cashCapBp",
+            "columnName": "cashCapBp",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "benchmarkStartPriceTimes100",
+            "columnName": "benchmarkStartPriceTimes100",
+            "affinity": "INTEGER",
+            "notNull": false
+          },
+          {
+            "fieldPath": "benchmarkEndPriceTimes100",
+            "columnName": "benchmarkEndPriceTimes100",
+            "affinity": "INTEGER",
+            "notNull": false
+          },
+          {
+            "fieldPath": "settledDate",
+            "columnName": "settledDate",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "year",
+            "quarter"
+          ]
+        },
+        "indices": [],
+        "foreignKeys": []
+      },
+      {
+        "tableName": "swing_settlement_allocation",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`year` INTEGER NOT NULL, `quarter` INTEGER NOT NULL, `sortOrder` INTEGER NOT NULL, `name` TEXT NOT NULL, `ratioBp` INTEGER NOT NULL, `amount` INTEGER NOT NULL, PRIMARY KEY(`year`, `quarter`, `sortOrder`))",
+        "fields": [
+          {
+            "fieldPath": "year",
+            "columnName": "year",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "quarter",
+            "columnName": "quarter",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sortOrder",
+            "columnName": "sortOrder",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ratioBp",
+            "columnName": "ratioBp",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "amount",
+            "columnName": "amount",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "year",
+            "quarter",
+            "sortOrder"
+          ]
+        },
+        "indices": [],
+        "foreignKeys": []
+      },
+      {
+        "tableName": "swing_withdrawal_mark",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`transactionId` INTEGER NOT NULL, `year` INTEGER NOT NULL, `quarter` INTEGER NOT NULL, PRIMARY KEY(`transactionId`))",
+        "fields": [
+          {
+            "fieldPath": "transactionId",
+            "columnName": "transactionId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "year",
+            "columnName": "year",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "quarter",
+            "columnName": "quarter",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "transactionId"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_swing_withdrawal_mark_year_quarter",
+            "unique": false,
+            "columnNames": [
+              "year",
+              "quarter"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_swing_withdrawal_mark_year_quarter` ON `${TABLE_NAME}` (`year`, `quarter`)"
+          }
+        ],
+        "foreignKeys": []
+      },
+      {
+        "tableName": "futures_cash_transfer",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `date` TEXT NOT NULL, `direction` TEXT NOT NULL, `amount` INTEGER NOT NULL, `cashAccountId` INTEGER NOT NULL, `coreTransactionId` INTEGER, `note` TEXT NOT NULL, `rewardAmount` INTEGER NOT NULL DEFAULT 0)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "date",
+            "columnName": "date",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "direction",
+            "columnName": "direction",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "amount",
+            "columnName": "amount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "cashAccountId",
+            "columnName": "cashAccountId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "coreTransactionId",
+            "columnName": "coreTransactionId",
+            "affinity": "INTEGER",
+            "notNull": false
+          },
+          {
+            "fieldPath": "note",
+            "columnName": "note",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "rewardAmount",
+            "columnName": "rewardAmount",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [],
+        "foreignKeys": []
+      },
+      {
+        "tableName": "swing_debt_repayment",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `date` TEXT NOT NULL, `amount` INTEGER NOT NULL, `transactionId` INTEGER, `createdCoreWithdrawal` INTEGER NOT NULL, `note` TEXT NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "date",
+            "columnName": "date",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "amount",
+            "columnName": "amount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "transactionId",
+            "columnName": "transactionId",
+            "affinity": "INTEGER",
+            "notNull": false
+          },
+          {
+            "fieldPath": "createdCoreWithdrawal",
+            "columnName": "createdCoreWithdrawal",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "note",
+            "columnName": "note",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [],
+        "foreignKeys": []
+      },
+      {
+        "tableName": "option_spread",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `openDate` TEXT NOT NULL, `type` TEXT NOT NULL, `sellStrike` INTEGER NOT NULL, `buyStrike` INTEGER NOT NULL, `sets` INTEGER NOT NULL, `premiumTimes100` INTEGER NOT NULL, `closeDate` TEXT, `realizedPnl` INTEGER, `takeProfitDate` TEXT, `takeProfitAmount` INTEGER, `note` TEXT NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "openDate",
+            "columnName": "openDate",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "type",
+            "columnName": "type",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sellStrike",
+            "columnName": "sellStrike",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "buyStrike",
+            "columnName": "buyStrike",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sets",
+            "columnName": "sets",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "premiumTimes100",
+            "columnName": "premiumTimes100",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "closeDate",
+            "columnName": "closeDate",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "realizedPnl",
+            "columnName": "realizedPnl",
+            "affinity": "INTEGER",
+            "notNull": false
+          },
+          {
+            "fieldPath": "takeProfitDate",
+            "columnName": "takeProfitDate",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "takeProfitAmount",
+            "columnName": "takeProfitAmount",
+            "affinity": "INTEGER",
+            "notNull": false
+          },
+          {
+            "fieldPath": "note",
+            "columnName": "note",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [],
+        "foreignKeys": []
+      },
+      {
+        "tableName": "option_rent_config",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `pointValue` INTEGER NOT NULL, `strikeDistanceBp` INTEGER NOT NULL, `lossShareBp` INTEGER NOT NULL, `takeProfitMultipleTimes100` INTEGER NOT NULL, `takeProfitSpendBp` INTEGER NOT NULL, `rentKeepBp` INTEGER NOT NULL, `rentBuyBackBp` INTEGER NOT NULL, `donationYearlyTarget` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "pointValue",
+            "columnName": "pointValue",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "strikeDistanceBp",
+            "columnName": "strikeDistanceBp",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lossShareBp",
+            "columnName": "lossShareBp",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "takeProfitMultipleTimes100",
+            "columnName": "takeProfitMultipleTimes100",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "takeProfitSpendBp",
+            "columnName": "takeProfitSpendBp",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "rentKeepBp",
+            "columnName": "rentKeepBp",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "rentBuyBackBp",
+            "columnName": "rentBuyBackBp",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "donationYearlyTarget",
+            "columnName": "donationYearlyTarget",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [],
+        "foreignKeys": []
+      },
+      {
+        "tableName": "option_income_transfer",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `date` TEXT NOT NULL, `kind` TEXT NOT NULL, `amount` INTEGER NOT NULL, `note` TEXT NOT NULL, `coreTransactionId` INTEGER)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "date",
+            "columnName": "date",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kind",
+            "columnName": "kind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "amount",
+            "columnName": "amount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "note",
+            "columnName": "note",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "coreTransactionId",
+            "columnName": "coreTransactionId",
+            "affinity": "INTEGER",
+            "notNull": false
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [],
+        "foreignKeys": []
+      }
+    ],
+    "views": [],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '5968370b50dbc3ec3ac91848c236fd11')"
+    ]
+  }
+}
