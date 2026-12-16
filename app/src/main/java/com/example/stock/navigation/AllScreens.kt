@@ -18,6 +18,9 @@ sealed class AllScreens(val route: String) {
     object DividendReminderSettings : AllScreens("dividend_reminder_settings")
     object Report : AllScreens("report")
 
+    /** 底部分頁列放不下的功能列表（2026-12-16） */
+    object More : AllScreens("more")
+
     /** 從其他 App 轉入的預覽匯入（卡 2a） */
     object ImportPreview : AllScreens("import_preview")
 

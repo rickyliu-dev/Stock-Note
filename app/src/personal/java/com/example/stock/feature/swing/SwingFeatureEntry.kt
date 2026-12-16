@@ -24,6 +24,8 @@ class SwingFeatureEntry @Inject constructor() : FeatureEntry {
     override val title = "波段季結算"
     override val icon: ImageVector = Icons.Default.Timeline
     override val route = SwingRoutes.GRAPH
+    override val shortTitle = "波段"
+    override val startRoute = SwingRoutes.OVERVIEW
 
     override fun NavGraphBuilder.register(navController: NavHostController) {
         val onBack: () -> Unit = { navController.popBackStack() }

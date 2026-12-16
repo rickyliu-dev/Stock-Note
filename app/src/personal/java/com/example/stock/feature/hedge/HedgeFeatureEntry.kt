@@ -35,6 +35,7 @@ class HedgeFeatureEntry @Inject constructor() : FeatureEntry {
     override val title = "避險"
     override val icon: ImageVector = Icons.Default.Shield
     override val route = HedgeRoutes.GRAPH
+    override val startRoute = HedgeRoutes.OVERVIEW
 
     override fun NavGraphBuilder.register(navController: NavHostController) {
         val onBack: () -> Unit = { navController.popBackStack() }

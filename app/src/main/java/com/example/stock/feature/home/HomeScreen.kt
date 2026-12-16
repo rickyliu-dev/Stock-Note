@@ -20,7 +20,6 @@ import androidx.compose.material.icons.automirrored.filled.DriveFileMove
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
@@ -30,7 +29,6 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -59,6 +57,7 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -86,6 +85,7 @@ import com.example.stock.core.domain.model.TransactionItem
 import com.example.stock.feature.home.component.PortfolioSummary
 import com.example.stock.feature.home.component.StockDisplayItem
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 
 import com.example.stock.navigation.MainViewModel
 
@@ -96,8 +96,6 @@ fun HomeScreen(
     mainViewModel: MainViewModel,
     onNavigateToDetail: (String) -> Unit,
     onNavigateToAdd: () -> Unit,
-    onNavigateToSettings: () -> Unit,
-    onNavigateToReport: () -> Unit,
     onNavigateToFeature: (String) -> Unit
 ) {
     // 從 VM 觀察資料
@@ -117,6 +115,16 @@ fun HomeScreen(
     val assetChartMode by viewModel.assetChartMode.collectAsStateWithLifecycle()
     val showLastUpdateTime by viewModel.showLastUpdateTime.collectAsStateWithLifecycle()
     var showSortMenu by remember { mutableStateOf(false) }
+
+    // 下拉更新的轉圈只在下拉觸發時顯示；點右上角按鈕時按鈕自己會轉圈
+    var isPullRefreshing by remember { mutableStateOf(false) }
+    LaunchedEffect(isPullRefreshing) {
+        if (isPullRefreshing) {
+            // updateAllPrices() 會先同步把 isUpdating 設成 true，這裡等它變回 false 再收起轉圈
+            viewModel.isUpdating.first { updating -> !updating }
+            isPullRefreshing = false
+        }
+    }
 
     // 這裡的 lifecycle 是首頁這個導覽目的地的：離開首頁或切到背景就停止輪詢
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -308,27 +316,7 @@ fun HomeScreen(
                                 Icon(Icons.Default.Refresh, "Update")
                             }
                         }
-                        IconButton(onClick = onNavigateToReport) {
-                            Icon(
-                                imageVector = Icons.Default.BarChart,
-                                contentDescription = "統計報表"
-                            )
-                        }
-                        // flavor 提供的功能入口（basic 為空，不顯示任何東西）
-                        mainViewModel.featureEntries.forEach { entry ->
-                            IconButton(onClick = { onNavigateToFeature(entry.route) }) {
-                                Icon(
-                                    imageVector = entry.icon,
-                                    contentDescription = entry.title
-                                )
-                            }
-                        }
-                        IconButton(onClick = onNavigateToSettings) {
-                            Icon(
-                                imageVector = Icons.Default.Settings,
-                                contentDescription = "設定"
-                            )
-                        }
+                        // 統計、波段、避險、設定移到底部分頁列（2026-12-16），右上只留帳戶切換和重新整理
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.White)
                 )
@@ -342,258 +330,268 @@ fun HomeScreen(
             ) { Icon(Icons.Default.Add, contentDescription = "新增交易") }
         }
     ) { innerPadding ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(innerPadding).background(Color(0xFFF5F5F5)),
-            // 底部留白，讓最後一筆紀錄不被右下角的「＋」按鈕擋住（與 personal 的期貨部位、維持率紀錄頁一致）
-            contentPadding = PaddingValues(bottom = 88.dp)
+        // 下拉更新（2026-12-16）：和右上角的重新整理按鈕做同一件事，多一個手段
+        PullToRefreshBox(
+            isRefreshing = isPullRefreshing,
+            onRefresh = {
+                viewModel.updateAllPrices()
+                isPullRefreshing = true
+            },
+            modifier = Modifier.fillMaxSize().padding(innerPadding)
         ) {
-            item {
-                DashboardHeader(
-                    totalAssets = summary.totalAssets,
-                    cashBalance = summary.cashBalance,
-                    totalProfit = displayProfit,
-                    dailyProfit = summary.dailyProfit,
-                    isCumulative = viewModel.isCumulative,
-                    onToggleMode = { viewModel.toggleProfitMode() },
-                    includeDividends = includeDividends,
-                    onToggleDividends = { isChecked ->
-                        viewModel.toggleIncludeDividends(isChecked)
-                    },
-                    assetDistribution = assetDistribution,
-                    assetHistory = assetHistory,
-                    selectedTimeRange = assetRange,
-                    isCashEnabled = isCashEnabled,
-                    onCashClick = { onNavigateToDetail("CASH") },
-                    assetChartMode = assetChartMode,
-                    onAssetChartModeSelected = { mode -> viewModel.selectAssetChartMode(mode) },
-                    onTimeRangeSelected = { range -> viewModel.selectAssetRange(range) }
-                )
-            }
-
-            // 配息提醒（2026-12-15，Basic、Pro 都有）：沒有提醒時不佔位置
-            item {
-                HomeDividendReminderCard()
-            }
-
-            // 🔍 搜尋欄位
-            item {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(Color.White)
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
-                ) {
-                    TextField(
-                        value = searchQuery,
-                        onValueChange = { viewModel.updateSearchQuery(it) },
-                        modifier = Modifier.fillMaxWidth(),
-                        placeholder = { Text(androidx.compose.ui.res.stringResource(com.example.stock.R.string.search_placeholder)) },
-                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                        trailingIcon = {
-                            if (searchQuery.isNotEmpty()) {
-                                IconButton(onClick = { viewModel.updateSearchQuery("") }) {
-                                    Icon(Icons.Default.Close, contentDescription = "清除")
-                                }
-                            }
+            LazyColumn(
+                modifier = Modifier.fillMaxSize().background(Color(0xFFF5F5F5)),
+                // 底部留白，讓最後一筆紀錄不被右下角的「＋」按鈕擋住（與 personal 的期貨部位、維持率紀錄頁一致）
+                contentPadding = PaddingValues(bottom = 88.dp)
+            ) {
+                item {
+                    DashboardHeader(
+                        totalAssets = summary.totalAssets,
+                        cashBalance = summary.cashBalance,
+                        totalProfit = displayProfit,
+                        dailyProfit = summary.dailyProfit,
+                        isCumulative = viewModel.isCumulative,
+                        onToggleMode = { viewModel.toggleProfitMode() },
+                        includeDividends = includeDividends,
+                        onToggleDividends = { isChecked ->
+                            viewModel.toggleIncludeDividends(isChecked)
                         },
-                        colors = TextFieldDefaults.colors(
-                            focusedContainerColor = Color(0xFFF3F4F6),
-                            unfocusedContainerColor = Color(0xFFF3F4F6),
-                            focusedIndicatorColor = Color.Transparent,
-                            unfocusedIndicatorColor = Color.Transparent
-                        ),
-                        shape = RoundedCornerShape(12.dp),
-                        singleLine = true
+                        assetDistribution = assetDistribution,
+                        assetHistory = assetHistory,
+                        selectedTimeRange = assetRange,
+                        isCashEnabled = isCashEnabled,
+                        onCashClick = { onNavigateToDetail("CASH") },
+                        assetChartMode = assetChartMode,
+                        onAssetChartModeSelected = { mode -> viewModel.selectAssetChartMode(mode) },
+                        onTimeRangeSelected = { range -> viewModel.selectAssetRange(range) }
                     )
                 }
-            }
 
-            // 🟢 3. 加入分頁標籤列 (TabRow)
-            item {
-                Column(modifier = Modifier.background(Color.White)) {
-                    Row(
+                // 配息提醒（2026-12-15，Basic、Pro 都有）：沒有提醒時不佔位置
+                item {
+                    HomeDividendReminderCard()
+                }
+
+                // 🔍 搜尋欄位
+                item {
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = 4.dp, end = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                            .background(Color.White)
+                            .padding(horizontal = 16.dp, vertical = 8.dp)
                     ) {
-                        // 排序：點文字選排序依據，點箭頭切換由大到小 / 由小到大
-                        Box {
-                            TextButton(onClick = { showSortMenu = true }) {
-                                Icon(
-                                    Icons.AutoMirrored.Filled.Sort,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                    tint = Color.Gray
-                                )
-                                Text(
-                                    "排序：${homeSort.order.label}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = Color.Gray,
-                                    modifier = Modifier.padding(start = 4.dp)
-                                )
-                            }
-                            DropdownMenu(
-                                expanded = showSortMenu,
-                                onDismissRequest = { showSortMenu = false }
-                            ) {
-                                HomeSortOrder.entries.forEach { order ->
-                                    DropdownMenuItem(
-                                        text = { Text(order.label) },
-                                        onClick = {
-                                            viewModel.setHomeSort(homeSort.copy(order = order))
-                                            showSortMenu = false
-                                        },
-                                        trailingIcon = {
-                                            if (order == homeSort.order) {
-                                                Icon(
-                                                    imageVector = Icons.Default.Check,
-                                                    contentDescription = null,
-                                                    tint = Color(0xFFEF4444)
-                                                )
+                        TextField(
+                            value = searchQuery,
+                            onValueChange = { viewModel.updateSearchQuery(it) },
+                            modifier = Modifier.fillMaxWidth(),
+                            placeholder = { Text(androidx.compose.ui.res.stringResource(com.example.stock.R.string.search_placeholder)) },
+                            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                            trailingIcon = {
+                                if (searchQuery.isNotEmpty()) {
+                                    IconButton(onClick = { viewModel.updateSearchQuery("") }) {
+                                        Icon(Icons.Default.Close, contentDescription = "清除")
+                                    }
+                                }
+                            },
+                            colors = TextFieldDefaults.colors(
+                                focusedContainerColor = Color(0xFFF3F4F6),
+                                unfocusedContainerColor = Color(0xFFF3F4F6),
+                                focusedIndicatorColor = Color.Transparent,
+                                unfocusedIndicatorColor = Color.Transparent
+                            ),
+                            shape = RoundedCornerShape(12.dp),
+                            singleLine = true
+                        )
+                    }
+                }
+
+                // 🟢 3. 加入分頁標籤列 (TabRow)
+                item {
+                    Column(modifier = Modifier.background(Color.White)) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 4.dp, end = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            // 排序：點文字選排序依據，點箭頭切換由大到小 / 由小到大
+                            Box {
+                                TextButton(onClick = { showSortMenu = true }) {
+                                    Icon(
+                                        Icons.AutoMirrored.Filled.Sort,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                        tint = Color.Gray
+                                    )
+                                    Text(
+                                        "排序：${homeSort.order.label}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = Color.Gray,
+                                        modifier = Modifier.padding(start = 4.dp)
+                                    )
+                                }
+                                DropdownMenu(
+                                    expanded = showSortMenu,
+                                    onDismissRequest = { showSortMenu = false }
+                                ) {
+                                    HomeSortOrder.entries.forEach { order ->
+                                        DropdownMenuItem(
+                                            text = { Text(order.label) },
+                                            onClick = {
+                                                viewModel.setHomeSort(homeSort.copy(order = order))
+                                                showSortMenu = false
+                                            },
+                                            trailingIcon = {
+                                                if (order == homeSort.order) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.Check,
+                                                        contentDescription = null,
+                                                        tint = Color(0xFFEF4444)
+                                                    )
+                                                }
                                             }
-                                        }
+                                        )
+                                    }
+                                }
+                            }
+                            if (homeSort.order != HomeSortOrder.DEFAULT) {
+                                IconButton(
+                                    onClick = { viewModel.setHomeSort(homeSort.copy(descending = !homeSort.descending)) },
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = if (homeSort.descending) Icons.Default.ArrowDownward else Icons.Default.ArrowUpward,
+                                        contentDescription = if (homeSort.descending) "由大到小" else "由小到大",
+                                        modifier = Modifier.size(18.dp),
+                                        tint = Color.Gray
                                     )
                                 }
                             }
-                        }
-                        if (homeSort.order != HomeSortOrder.DEFAULT) {
-                            IconButton(
-                                onClick = { viewModel.setHomeSort(homeSort.copy(descending = !homeSort.descending)) },
-                                modifier = Modifier.size(32.dp)
-                            ) {
-                                Icon(
-                                    imageVector = if (homeSort.descending) Icons.Default.ArrowDownward else Icons.Default.ArrowUpward,
-                                    contentDescription = if (homeSort.descending) "由大到小" else "由小到大",
-                                    modifier = Modifier.size(18.dp),
-                                    tint = Color.Gray
+                            Spacer(modifier = Modifier.weight(1f))
+                            if (showLastUpdateTime && lastUpdateTimestamp > 0) {
+                                Text(
+                                    text = lastUpdateText,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Color.Gray
                                 )
                             }
                         }
-                        Spacer(modifier = Modifier.weight(1f))
-                        if (showLastUpdateTime && lastUpdateTimestamp > 0) {
-                            Text(
-                                text = lastUpdateText,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Color.Gray
-                            )
-                        }
-                    }
-                    SecondaryTabRow(
-                        selectedTabIndex = selectedTabIndex,
-                        containerColor = Color.White,
-                        contentColor = Color(0xFFEF4444),
-                        indicator = {
-                            TabRowDefaults.SecondaryIndicator(
-                                Modifier.tabIndicatorOffset(selectedTabIndex),
-                                color = Color(0xFFEF4444) // 紅色底線
-                            )
-                        }
-                    ) {
-                        Tab(
-                            selected = selectedTabIndex == 0,
-                            onClick = { mainViewModel.selectTab(0) },
-                            text = { Text(androidx.compose.ui.res.stringResource(com.example.stock.R.string.portfolio_active, activeCountText), fontWeight = if (selectedTabIndex == 0) FontWeight.Bold else FontWeight.Normal) }
-                        )
-                        Tab(
-                            selected = selectedTabIndex == 1,
-                            onClick = { mainViewModel.selectTab(1) },
-                            text = { Text(androidx.compose.ui.res.stringResource(com.example.stock.R.string.portfolio_closed, closedCountText), fontWeight = if (selectedTabIndex == 1) FontWeight.Bold else FontWeight.Normal) }
-                        )
-                    }
-                }
-            }
-
-            // 🟢 4. 標題列 (根據 Tab 動態改變)
-            item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(Color(0xFFF8F8F8))
-                        .padding(vertical = 8.dp, horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("股票/股數", modifier = Modifier.weight(1.2f), fontSize = 14.sp, color = Color.Gray)
-
-                    if (selectedTabIndex == 0) {
-                        Text("股價", modifier = Modifier.weight(1f), fontSize = 14.sp, color = Color.Gray, textAlign = TextAlign.End)
-                        Text("均價", modifier = Modifier.weight(1f), fontSize = 14.sp, color = Color.Gray, textAlign = TextAlign.End)
-                        Text(
-                            text = if (viewModel.isCumulative) "總損益" else "未實現損益",
-                            modifier = Modifier.weight(1.1f),
-                            fontSize = 14.sp,
-                            color = Color.Gray,
-                            textAlign = TextAlign.End
-                        )
-                    } else {
-                        Text("現價", modifier = Modifier.weight(1f), fontSize = 14.sp, color = Color.Gray, textAlign = TextAlign.End)
-                        Spacer(modifier = Modifier.weight(1f))
-                        Text("總已實現損益", modifier = Modifier.weight(1.1f), fontSize = 14.sp, color = Color.Gray, textAlign = TextAlign.End)
-                    }
-                }
-            }
-
-            val emptyMessage = when {
-                currentList.isNotEmpty() || isLoading -> null
-                searchQuery.isNotBlank() -> "找不到符合「${searchQuery.trim()}」的股票"
-                selectedTabIndex == 1 -> "目前沒有已清倉的股票"
-                else -> "目前沒有持股\n點右下角的 ＋ 新增第一筆交易"
-            }
-
-            if (emptyMessage != null) {
-                item {
-                    Box(
-                        modifier = Modifier.fillMaxWidth().padding(32.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = emptyMessage,
-                            color = Color.Gray,
-                            textAlign = TextAlign.Center
-                        )
-                    }
-                }
-            } else {
-                items(currentList, key = { it.symbol }) { item ->
-                    val isSelected = selectedSymbols.contains(item.symbol)
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        if (isSelectionMode) {
-                            Checkbox(
-                                checked = isSelected,
-                                onCheckedChange = { viewModel.toggleSelection(item.symbol) },
-                                modifier = Modifier.padding(start = 16.dp)
-                            )
-                        }
-
-                        StockRowItem(
-                            name = item.name,
-                            shares = item.shares,
-                            currentPrice = item.currentPrice,
-                            change = item.change,
-                            changePercent = item.changePercent,
-                            avgCost = item.avgCost,
-                            profit = item.profit,
-                            profitPercent = item.profitPercent,
-                            subtitle = item.subtitle,
-                            // 已出清的持股價格不再更新，不標示
-                            // 顯示設定可關閉報價來源標籤
-                            priceLabel = quoteLabels[item.symbol]?.takeIf { showQuoteLabel && item.shares > 0.0 },
-                            onClick = {
-                                if (isSelectionMode) {
-                                    viewModel.toggleSelection(item.symbol)
-                                } else {
-                                    onNavigateToDetail(item.symbol)
-                                }
-                            },
-                            onLongClick = {
-                                if (!isSelectionMode) {
-                                    viewModel.enterSelectionMode(item.symbol)
-                                }
+                        SecondaryTabRow(
+                            selectedTabIndex = selectedTabIndex,
+                            containerColor = Color.White,
+                            contentColor = Color(0xFFEF4444),
+                            indicator = {
+                                TabRowDefaults.SecondaryIndicator(
+                                    Modifier.tabIndicatorOffset(selectedTabIndex),
+                                    color = Color(0xFFEF4444) // 紅色底線
+                                )
                             }
-                        )
+                        ) {
+                            Tab(
+                                selected = selectedTabIndex == 0,
+                                onClick = { mainViewModel.selectTab(0) },
+                                text = { Text(androidx.compose.ui.res.stringResource(com.example.stock.R.string.portfolio_active, activeCountText), fontWeight = if (selectedTabIndex == 0) FontWeight.Bold else FontWeight.Normal) }
+                            )
+                            Tab(
+                                selected = selectedTabIndex == 1,
+                                onClick = { mainViewModel.selectTab(1) },
+                                text = { Text(androidx.compose.ui.res.stringResource(com.example.stock.R.string.portfolio_closed, closedCountText), fontWeight = if (selectedTabIndex == 1) FontWeight.Bold else FontWeight.Normal) }
+                            )
+                        }
+                    }
+                }
+
+                // 🟢 4. 標題列 (根據 Tab 動態改變)
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(Color(0xFFF8F8F8))
+                            .padding(vertical = 8.dp, horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("股票/股數", modifier = Modifier.weight(1.2f), fontSize = 14.sp, color = Color.Gray)
+
+                        if (selectedTabIndex == 0) {
+                            Text("股價", modifier = Modifier.weight(1f), fontSize = 14.sp, color = Color.Gray, textAlign = TextAlign.End)
+                            Text("均價", modifier = Modifier.weight(1f), fontSize = 14.sp, color = Color.Gray, textAlign = TextAlign.End)
+                            Text(
+                                text = if (viewModel.isCumulative) "總損益" else "未實現損益",
+                                modifier = Modifier.weight(1.1f),
+                                fontSize = 14.sp,
+                                color = Color.Gray,
+                                textAlign = TextAlign.End
+                            )
+                        } else {
+                            Text("現價", modifier = Modifier.weight(1f), fontSize = 14.sp, color = Color.Gray, textAlign = TextAlign.End)
+                            Spacer(modifier = Modifier.weight(1f))
+                            Text("總已實現損益", modifier = Modifier.weight(1.1f), fontSize = 14.sp, color = Color.Gray, textAlign = TextAlign.End)
+                        }
+                    }
+                }
+
+                val emptyMessage = when {
+                    currentList.isNotEmpty() || isLoading -> null
+                    searchQuery.isNotBlank() -> "找不到符合「${searchQuery.trim()}」的股票"
+                    selectedTabIndex == 1 -> "目前沒有已清倉的股票"
+                    else -> "目前沒有持股\n點右下角的 ＋ 新增第一筆交易"
+                }
+
+                if (emptyMessage != null) {
+                    item {
+                        Box(
+                            modifier = Modifier.fillMaxWidth().padding(32.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = emptyMessage,
+                                color = Color.Gray,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+                } else {
+                    items(currentList, key = { it.symbol }) { item ->
+                        val isSelected = selectedSymbols.contains(item.symbol)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            if (isSelectionMode) {
+                                Checkbox(
+                                    checked = isSelected,
+                                    onCheckedChange = { viewModel.toggleSelection(item.symbol) },
+                                    modifier = Modifier.padding(start = 16.dp)
+                                )
+                            }
+
+                            StockRowItem(
+                                name = item.name,
+                                shares = item.shares,
+                                currentPrice = item.currentPrice,
+                                change = item.change,
+                                changePercent = item.changePercent,
+                                avgCost = item.avgCost,
+                                profit = item.profit,
+                                profitPercent = item.profitPercent,
+                                subtitle = item.subtitle,
+                                // 已出清的持股價格不再更新，不標示
+                                // 顯示設定可關閉報價來源標籤
+                                priceLabel = quoteLabels[item.symbol]?.takeIf { showQuoteLabel && item.shares > 0.0 },
+                                onClick = {
+                                    if (isSelectionMode) {
+                                        viewModel.toggleSelection(item.symbol)
+                                    } else {
+                                        onNavigateToDetail(item.symbol)
+                                    }
+                                },
+                                onLongClick = {
+                                    if (!isSelectionMode) {
+                                        viewModel.enterSelectionMode(item.symbol)
+                                    }
+                                }
+                            )
+                        }
                     }
                 }
             }

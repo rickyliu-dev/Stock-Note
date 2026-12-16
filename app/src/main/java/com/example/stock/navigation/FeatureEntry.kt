@@ -14,5 +14,14 @@ interface FeatureEntry {
     val icon: ImageVector
     val route: String
 
+    /** 底部分頁列上的短標籤（2026-12-16）；沒覆寫就用 title */
+    val shortTitle: String get() = title
+
+    /**
+     * 這個功能的起始畫面路由（2026-12-16）。route 是巢狀路由時要覆寫成它的 startDestination，
+     * 底部分頁列靠它判斷「現在是不是停在這個分頁的第一頁」：是才顯示分頁列、並把這格標成選中。
+     */
+    val startRoute: String get() = route
+
     fun NavGraphBuilder.register(navController: NavHostController)
 }
