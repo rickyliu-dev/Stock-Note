@@ -57,7 +57,8 @@ import kotlinx.datetime.toLocalDateTime
 @Composable
 fun HedgeScaffold(
     title: String,
-    onBack: () -> Unit,
+    // null = 不顯示左上返回箭頭（底部分頁列的分頁第一頁，2026-12-17）
+    onBack: (() -> Unit)?,
     snackbarHostState: SnackbarHostState? = null,
     actions: @Composable RowScope.() -> Unit = {},
     floatingActionButton: @Composable () -> Unit = {},
@@ -69,8 +70,10 @@ fun HedgeScaffold(
             TopAppBar(
                 title = { Text(title) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                    if (onBack != null) {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                        }
                     }
                 },
                 actions = actions

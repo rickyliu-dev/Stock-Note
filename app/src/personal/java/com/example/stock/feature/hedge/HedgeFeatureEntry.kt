@@ -53,7 +53,7 @@ class HedgeFeatureEntry @Inject constructor() : FeatureEntry {
         // 這裡不能寫 route：在 NavGraphBuilder 的 extension 中會解析成 NavGraphBuilder.route（String?），
         // 所以路由一律用 HedgeRoutes 的常數
         navigation(startDestination = HedgeRoutes.OVERVIEW, route = HedgeRoutes.GRAPH) {
-            hedgeScreen(HedgeRoutes.OVERVIEW) { HedgeOverviewScreen(onBack = onBack, onNavigate = onNavigate) }
+            hedgeScreen(HedgeRoutes.OVERVIEW) { HedgeOverviewScreen(onNavigate = onNavigate) }
             hedgeScreen(HedgeRoutes.SETTINGS) { graphOwner ->
                 HedgeSettingsScreen(onBack = onBack, onNavigate = onNavigate, themeOwner = graphOwner)
             }

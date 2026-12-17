@@ -53,7 +53,8 @@ import kotlinx.datetime.toLocalDateTime
 @Composable
 fun SwingScaffold(
     title: String,
-    onBack: () -> Unit,
+    // null = 不顯示左上返回箭頭（底部分頁列的分頁第一頁，2026-12-17）
+    onBack: (() -> Unit)?,
     actions: @Composable RowScope.() -> Unit = {},
     bottomBar: @Composable () -> Unit = {},
     content: @Composable (PaddingValues) -> Unit
@@ -63,8 +64,10 @@ fun SwingScaffold(
             TopAppBar(
                 title = { Text(title) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                    if (onBack != null) {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                        }
                     }
                 },
                 actions = actions

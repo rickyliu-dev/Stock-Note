@@ -51,7 +51,6 @@ import com.example.stock.feature.swing.common.SwingSectionCard
  */
 @Composable
 fun SwingOverviewScreen(
-    onBack: () -> Unit,
     onNavigate: (String) -> Unit,
     viewModel: SwingOverviewViewModel = hiltViewModel()
 ) {
@@ -63,7 +62,8 @@ fun SwingOverviewScreen(
 
     SwingScaffold(
         title = "波段季結算",
-        onBack = onBack,
+        // 波段是底部分頁的第一頁，不顯示返回箭頭（2026-12-17）
+        onBack = null,
         actions = {
             IconButton(onClick = { onNavigate(SwingRoutes.SETTINGS) }) {
                 Icon(Icons.Default.Settings, contentDescription = "季結算設定")

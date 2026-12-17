@@ -99,7 +99,6 @@ private enum class HedgeDetail(val title: String) {
  */
 @Composable
 fun HedgeOverviewScreen(
-    onBack: () -> Unit,
     onNavigate: (route: String) -> Unit,
     viewModel: HedgeOverviewViewModel = hiltViewModel(),
     optionViewModel: OptionRentViewModel = hiltViewModel(),
@@ -166,7 +165,12 @@ fun HedgeOverviewScreen(
 
     HedgeScaffold(
         title = detail?.title ?: "避險",
-        onBack = { if (detail != null) detail = null else onBack() },
+        // 避險是底部分頁的第一頁，不顯示返回箭頭；只有點進詳細內容時才有箭頭回到摘要（2026-12-17）
+        onBack = if (detail != null) {
+            { detail = null }
+        } else {
+            null
+        },
         snackbarHostState = snackbarHostState,
         actions = {
             if (detail == null) {

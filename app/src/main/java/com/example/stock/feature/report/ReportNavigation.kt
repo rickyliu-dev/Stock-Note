@@ -4,10 +4,8 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.example.stock.navigation.AllScreens
 
-fun NavGraphBuilder.reportGraph(
-    onBackClick: () -> Unit
-) {
+fun NavGraphBuilder.reportGraph() {
     composable(route = AllScreens.Report.route) {
-        ReportScreen(onBack = onBackClick)
+        ReportScreen()
     }
 }

@@ -38,7 +38,7 @@ class SwingFeatureEntry @Inject constructor() : FeatureEntry {
 
         // 路由一律用 SwingRoutes 的常數（同 HedgeFeatureEntry 的說明）
         navigation(startDestination = SwingRoutes.OVERVIEW, route = SwingRoutes.GRAPH) {
-            composable(route = SwingRoutes.OVERVIEW) { SwingOverviewScreen(onBack = onBack, onNavigate = onNavigate) }
+            composable(route = SwingRoutes.OVERVIEW) { SwingOverviewScreen(onNavigate = onNavigate) }
             composable(route = SwingRoutes.SETTINGS) { SwingSettingsScreen(onBack = onBack) }
             composable(route = SwingRoutes.SETTLEMENT, arguments = settlementArguments) {
                 SwingSettlementScreen(onBack = onBack)

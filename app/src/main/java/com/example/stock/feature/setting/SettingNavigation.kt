@@ -12,8 +12,7 @@ import com.example.stock.feature.setting.twStock.TaiwanStockSettingsScreen
 import com.example.stock.navigation.AllScreens
 
 fun NavGraphBuilder.settingsGraph(
-    navController: NavHostController,
-    onBackClick: () -> Unit
+    navController: NavHostController
 ) {
     navigation(
         startDestination = AllScreens.Settings.route,
@@ -24,8 +23,7 @@ fun NavGraphBuilder.settingsGraph(
             SettingsMainScreen(
                 onNavigate = { route ->
                     navController.navigate(route)
-                },
-                onBack = onBackClick
+                }
             )
         }
 

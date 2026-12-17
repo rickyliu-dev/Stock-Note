@@ -171,9 +171,7 @@ fun MainNavGraph(
             }
 
             // 統計報表
-            reportGraph(
-                onBackClick = { navController.popBackStack() }
-            )
+            reportGraph()
 
             // 詳情頁
             detailGraph(
@@ -193,10 +191,7 @@ fun MainNavGraph(
                 onBackClick = { navController.popBackStack() }
             )
 
-            settingsGraph(
-                navController = navController,
-                onBackClick = { navController.popBackStack() }
-            )
+            settingsGraph(navController = navController)
 
             // flavor 提供的設定分類（basic 為空集合）
             mainViewModel.settingsEntries.forEach { entry ->
