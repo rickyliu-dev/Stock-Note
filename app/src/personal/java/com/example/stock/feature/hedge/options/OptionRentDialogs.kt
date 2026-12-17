@@ -9,6 +9,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -148,15 +149,16 @@ fun OptionRentDialogs(
     }
 
     if (state.transferKind == OptionIncomeTransferKind.BUY_BACK) {
+        var defaultAccountId by remember { mutableStateOf<Long?>(null) }
+        LaunchedEffect(Unit) { viewModel.loadDefaultBuyBackAccount { defaultAccountId = it } }
         OptionBuyBackDialog(
             today = viewModel.today(),
-            candidates = uiState.buyBackCandidates,
-            accountNames = uiState.accountNames,
             owed = overview?.allocation?.buyBackOwed,
-            estimateFee = viewModel::estimateBuyBackFee,
+            cashAccounts = uiState.cashAccounts,
+            defaultAccountId = defaultAccountId,
             onDismiss = { state.transferKind = null },
-            onConfirm = { date, candidate, priceText, sharesText, feeText, note, onResult ->
-                viewModel.recordBuyBack(date, candidate, priceText, sharesText, feeText, note) { error ->
+            onConfirm = { date, amountText, accountId, note, onResult ->
+                viewModel.recordBuyBack(date, amountText, accountId, note) { error ->
                     onResult(error)
                     if (error == null) state.transferKind = null
                 }
@@ -223,7 +225,7 @@ fun OptionRentDialogs(
             title = "刪除這筆${transfer.kind.label}？",
             message = "${transfer.date} ${transfer.kind.label} ${HedgeFormat.money(transfer.amount)}。" +
                 (if (transfer.coreTransactionId != null) "現貨帳戶裡那筆買進也會一起刪掉。" else "") +
-                (if (transfer.futuresTransferId != null) "連動的期貨出金也會一起刪掉。" else ""),
+                (if (transfer.futuresTransferId != null) "連動的期貨出金（有記進現金帳戶的話連同那筆入金）也會一起刪掉。" else ""),
             onConfirm = {
                 viewModel.deleteTransfer(transfer.id)
                 state.confirmDeleteTransfer = null

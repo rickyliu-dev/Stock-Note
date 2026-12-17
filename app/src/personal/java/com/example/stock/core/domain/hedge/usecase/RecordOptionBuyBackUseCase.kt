@@ -1,77 +1,59 @@
 package com.example.stock.core.domain.hedge.usecase
 
-import com.example.stock.core.domain.hedge.calc.OptionBuyBackCalculator
+import com.example.stock.core.domain.hedge.model.FuturesCashTransferDirection
 import com.example.stock.core.domain.hedge.model.HedgeInputException
-import com.example.stock.core.domain.hedge.model.OptionBuyBackInput
 import com.example.stock.core.domain.hedge.model.OptionIncomeTransfer
 import com.example.stock.core.domain.hedge.model.OptionIncomeTransferKind
-import com.example.stock.core.domain.hedge.repository.CoreSpotBuyWriter
 import com.example.stock.core.domain.hedge.repository.OptionIncomeTransferRepository
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.datetime.LocalDate
 
 /**
- * 記錄一筆收租買回現貨（卡 57，2026-12-14）：只要記一次。照卡 56 出入金的做法，
- * 先寫核心那個帳戶的現貨買進，成功後再寫收租的買回紀錄（記下核心交易 id）；
- * 收租那筆失敗時把剛寫的核心那筆刪掉再回報錯誤，不留半筆。
+ * 記錄一筆收租買回（卡 57）。
+ *
+ * 2026-12-17（Ricky）：不再寫核心的現貨買進。改成先記一筆一般期貨出金（不是空單取利出金），
+ * 全額進他選的現金帳戶（和一般期貨出金一樣成對寫進那個現金帳戶），成功後再記這筆買回並記下出金的 id；
+ * 這筆失敗時把剛記的出金刪掉，不留半筆。買回欠額照這筆金額扣。股票他自己到交易紀錄照平常記。
+ *
+ * 舊的買回紀錄（2026-12-14～12-16 記的）連著核心那筆現貨買進（coreTransactionId），刪除時照舊一起刪。
  */
 class RecordOptionBuyBackUseCase @Inject constructor(
-    private val coreWriter: CoreSpotBuyWriter,
+    private val recordFuturesTransfer: RecordFuturesCashTransferUseCase,
+    private val deleteFuturesTransfer: DeleteFuturesCashTransferUseCase,
     private val transferRepository: OptionIncomeTransferRepository
 ) {
 
-    /** @throws HedgeInputException 輸入不合法，或任一邊寫入失敗 */
-    suspend operator fun invoke(input: OptionBuyBackInput): Long {
-        if (input.symbol.isBlank()) throw HedgeInputException("請選要買回的標的")
-        if (input.priceTimes100 <= 0L) throw HedgeInputException("成交價要大於 0")
-        if (input.shares <= 0L) throw HedgeInputException("股數要大於 0")
-        if (input.shares > Int.MAX_VALUE) throw HedgeInputException("股數太大")
-        if (input.fee != null && input.fee < 0L) throw HedgeInputException("手續費不能是負數")
+    /**
+     * @param cashAccountId 期貨出金要進的現金帳戶；還沒選是 null
+     * @throws HedgeInputException 輸入不合法，或任一邊寫入失敗
+     */
+    suspend operator fun invoke(date: LocalDate, amount: Long, cashAccountId: Long?, note: String): Long {
+        if (amount <= 0L) throw HedgeInputException("金額要大於 0")
+        val accountId = cashAccountId ?: throw HedgeInputException("請選買回的錢要進哪個現金帳戶")
+        val transfer = OptionIncomeTransfer(
+            date = date,
+            kind = OptionIncomeTransferKind.BUY_BACK,
+            amount = amount,
+            note = note.trim()
+        )
 
-        val fee = input.fee ?: coreWriter.estimateFee(input.symbol, input.priceTimes100, input.shares)
-        val total = OptionBuyBackCalculator.total(input.priceTimes100, input.shares, fee)
-        val note = input.note.trim()
-        val coreNote = if (note.isEmpty()) CORE_NOTE else "$CORE_NOTE：$note"
-
-        val coreId = try {
-            coreWriter.insert(
-                accountId = input.accountId,
-                date = input.date,
-                symbol = input.symbol,
-                name = input.name.ifBlank { input.symbol },
-                priceTimes100 = input.priceTimes100,
-                shares = input.shares,
-                fee = fee,
-                total = total,
-                note = coreNote
-            )
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            throw HedgeInputException("寫入現貨買進失敗：${e.message ?: e.javaClass.simpleName}")
-        }
-
+        val futuresId = recordFuturesTransfer(
+            date = date,
+            direction = FuturesCashTransferDirection.WITHDRAW,
+            amount = amount,
+            cashAccountId = accountId,
+            note = AddOptionIncomeTransferUseCase.futuresNote(transfer),
+            isShortProfit = false
+        )
         return try {
-            transferRepository.add(
-                OptionIncomeTransfer(
-                    date = input.date,
-                    kind = OptionIncomeTransferKind.BUY_BACK,
-                    amount = total,
-                    note = note,
-                    coreTransactionId = coreId
-                )
-            )
+            transferRepository.add(transfer.copy(futuresTransferId = futuresId))
         } catch (e: CancellationException) {
-            coreWriter.delete(coreId)
+            deleteFuturesTransfer(futuresId)
             throw e
         } catch (e: Exception) {
-            coreWriter.delete(coreId)
-            throw HedgeInputException("記錄買回失敗，已取消現貨那筆買進：${e.message ?: e.javaClass.simpleName}")
+            deleteFuturesTransfer(futuresId)
+            throw HedgeInputException("記錄買回失敗，已取消那筆期貨出金：${e.message ?: e.javaClass.simpleName}")
         }
-    }
-
-    companion object {
-        /** 核心那筆買進的備註開頭，看得出是收租買回 */
-        const val CORE_NOTE = "選擇權收租買回"
     }
 }

@@ -39,7 +39,7 @@ class OptionTransferFuturesLinkTest {
     private val deleteFutures = DeleteFuturesCashTransferUseCase(cashWriter, futures, options)
     private val observeFutures = ObserveFuturesCashTransfersUseCase(futures, env.spot, cashWriter, options)
     private val add = AddOptionIncomeTransferUseCase(options, recordFutures, deleteFutures)
-    private val deleteOption = DeleteOptionIncomeTransferUseCase(FakeCoreSpotBuyWriter(estimatedFee = 0L), options, deleteFutures)
+    private val deleteOption = DeleteOptionIncomeTransferUseCase(FakeCoreSpotBuyWriter(), options, deleteFutures)
 
     private val day = LocalDate(2026, 12, 16)
 

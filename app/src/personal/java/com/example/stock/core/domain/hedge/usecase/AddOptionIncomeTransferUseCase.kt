@@ -9,7 +9,7 @@ import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * 記錄一筆收租錢的可花或撥捐款（卡 57）。
- * 買回現貨要用 [RecordOptionBuyBackUseCase]，才會同時寫進核心的現貨買進。
+ * 買回要用 [RecordOptionBuyBackUseCase]：買回的期貨出金要進現金帳戶（2026-12-17）。
  *
  * 2026-12-16（Ricky）：可以勾「同時記期貨出金」，預設勾。勾了就先記一筆同日期、同金額的一般期貨出金，
  * 成功後再記這筆並記下出金的 id；這筆失敗時把剛記的出金刪掉，不留半筆。
@@ -26,7 +26,7 @@ class AddOptionIncomeTransferUseCase @Inject constructor(
      */
     suspend operator fun invoke(transfer: OptionIncomeTransfer, withFuturesWithdrawal: Boolean = false): Long {
         if (transfer.kind == OptionIncomeTransferKind.BUY_BACK) {
-            throw HedgeInputException("買回現貨請用「記錄買回」，會一起記成現貨買進")
+            throw HedgeInputException("買回請用「記錄買回」，會記一筆期貨出金進你選的現金帳戶")
         }
         if (transfer.amount <= 0L) throw HedgeInputException("金額要大於 0")
         if (!withFuturesWithdrawal) return repository.add(transfer.copy(futuresTransferId = null))
@@ -52,7 +52,8 @@ class AddOptionIncomeTransferUseCase @Inject constructor(
         fun futuresNote(transfer: OptionIncomeTransfer): String {
             val label = when (transfer.kind) {
                 OptionIncomeTransferKind.DONATE -> "收租撥捐款"
-                else -> "收租可花"
+                OptionIncomeTransferKind.BUY_BACK -> "收租買回"
+                OptionIncomeTransferKind.SPEND -> "收租可花"
             }
             val note = transfer.note.trim()
             return if (note.isEmpty()) label else "$label：$note"

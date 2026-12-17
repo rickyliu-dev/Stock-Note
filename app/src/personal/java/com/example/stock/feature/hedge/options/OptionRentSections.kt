@@ -338,7 +338,7 @@ private fun AllocationSection(
         HedgeLabelValue("可花欠額", HedgeFormat.signedMoney(allocation.spendOwed))
         HedgeLabelValue("買回現貨：應得／已記", "${HedgeFormat.money(allocation.buyBackShare)}／${HedgeFormat.money(allocation.boughtBack)}")
         HedgeLabelValue("買回現貨欠額", HedgeFormat.signedMoney(allocation.buyBackOwed))
-        HedgeHint("記錄買回會一起記成現貨買進，只要記一次。")
+        HedgeHint("記錄買回會記一筆期貨出金，錢進你選的現金帳戶；買股票自己到交易紀錄照平常記。")
         HedgeHint("可花不進空單取利的獎勵帳戶，另外記；從期貨帳戶出金時不要勾「空單取利出金」。")
         HedgeHint("撥捐款從可花的錢裡出，在「捐款」那張卡記。")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -393,8 +393,8 @@ private fun TransferList(
                             "現貨帳戶裡那筆買進已經被刪掉了，這筆還算在已記的買回裡；不要的話把這筆也刪掉。",
                             isError = true
                         )
-                        transfer.coreTransactionId != null -> HedgeHint("已一起記成現貨買進")
-                        else -> HedgeHint("舊紀錄，沒有連到現貨買進")
+                        transfer.coreTransactionId != null -> HedgeHint("舊紀錄，已一起記成現貨買進")
+                        transfer.futuresTransferId == null -> HedgeHint("舊紀錄，沒有連到現貨買進或期貨出金")
                     }
                 }
                 if (transfer.futuresTransferId != null) HedgeHint("已一起記成期貨出金")

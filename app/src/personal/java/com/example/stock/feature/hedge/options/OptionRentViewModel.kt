@@ -2,14 +2,11 @@ package com.example.stock.feature.hedge.options
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.stock.core.domain.hedge.model.OptionBuyBackInput
 import com.example.stock.core.domain.hedge.model.OptionIncomeTransfer
 import com.example.stock.core.domain.hedge.model.OptionIncomeTransferKind
 import com.example.stock.core.domain.hedge.model.OptionRentConfig
 import com.example.stock.core.domain.hedge.model.OptionSpread
-import com.example.stock.core.domain.hedge.model.HedgeSymbolRow
 import com.example.stock.core.domain.hedge.model.HedgeInputException
-import com.example.stock.core.domain.hedge.repository.CoreSpotBuyWriter
 import com.example.stock.core.domain.hedge.repository.FuturesDisplayPreferences
 import com.example.stock.core.domain.hedge.repository.HedgeClock
 import com.example.stock.core.domain.hedge.repository.OptionRentConfigRepository
@@ -17,7 +14,8 @@ import com.example.stock.core.domain.hedge.repository.OptionSpreadRepository
 import com.example.stock.core.domain.hedge.repository.TaiexIndexRepository
 import com.example.stock.core.domain.hedge.usecase.AddOptionIncomeTransferUseCase
 import com.example.stock.core.domain.hedge.usecase.DeleteOptionIncomeTransferUseCase
-import com.example.stock.core.domain.hedge.usecase.ObserveHedgeSymbolsUseCase
+import com.example.stock.core.domain.hedge.usecase.GetDefaultBuyBackAccountUseCase
+import com.example.stock.core.domain.hedge.usecase.ObserveHedgeCashAccountsUseCase
 import com.example.stock.core.domain.hedge.usecase.ObserveOptionRentUseCase
 import com.example.stock.core.domain.hedge.usecase.RecordOptionBuyBackUseCase
 import com.example.stock.core.domain.hedge.usecase.SaveOptionSpreadUseCase
@@ -38,13 +36,13 @@ import kotlinx.datetime.LocalDate
 @HiltViewModel
 class OptionRentViewModel @Inject constructor(
     observeOptionRent: ObserveOptionRentUseCase,
-    observeHedgeSymbols: ObserveHedgeSymbolsUseCase,
+    observeCashAccounts: ObserveHedgeCashAccountsUseCase,
+    private val getDefaultBuyBackAccount: GetDefaultBuyBackAccountUseCase,
     private val saveSpread: SaveOptionSpreadUseCase,
     private val updateConfig: UpdateOptionRentConfigUseCase,
     private val addTransfer: AddOptionIncomeTransferUseCase,
     private val recordBuyBackUseCase: RecordOptionBuyBackUseCase,
     private val deleteTransferUseCase: DeleteOptionIncomeTransferUseCase,
-    private val coreSpotBuyWriter: CoreSpotBuyWriter,
     private val spreadRepository: OptionSpreadRepository,
     private val configRepository: OptionRentConfigRepository,
     private val clock: HedgeClock,
@@ -57,20 +55,17 @@ class OptionRentViewModel @Inject constructor(
 
     val uiState: StateFlow<OptionRentUiState> = combine(
         observeOptionRent(),
-        observeHedgeSymbols(),
+        observeCashAccounts(),
         indexRepository.reading,
         indexStatus,
         displayPreferences.optionClosedGroupedFlow
-    ) { overview, symbols, index, status, closedGrouped ->
+    ) { overview, cashAccounts, index, status, closedGrouped ->
         OptionRentUiState(
             index = index,
             isRefreshingIndex = status.first,
             indexError = status.second,
             overview = overview,
-            buyBackCandidates = symbols.groups
-                .flatMap { it.rows }
-                .filter { it.isHedgeCurrency && (it.hasHolding || it.includeInExposure) },
-            accountNames = symbols.groups.associate { it.accountId to it.accountName },
+            cashAccounts = cashAccounts.filter { it.included },
             closedGrouped = closedGrouped
         )
     }
@@ -82,6 +77,11 @@ class OptionRentViewModel @Inject constructor(
     }
 
     fun today(): LocalDate = clock.today()
+
+    /** 「記錄買回」預設帶入的現金帳戶：上一筆買回進的帳戶，沒有就照期貨出入金頁的規則 */
+    fun loadDefaultBuyBackAccount(onLoaded: (Long?) -> Unit) {
+        viewModelScope.launch { onLoaded(getDefaultBuyBackAccount()) }
+    }
 
     /** 已平倉表格的彙總／明細，記在設定裡 */
     fun setClosedGrouped(grouped: Boolean) {
@@ -179,42 +179,14 @@ class OptionRentViewModel @Inject constructor(
         }
     }
 
-    /** 記錄收租買回：同時寫進核心那個帳戶的現貨買進；手續費空白時自動估 */
-    fun recordBuyBack(
-        date: LocalDate,
-        candidate: HedgeSymbolRow?,
-        priceText: String,
-        sharesText: String,
-        feeText: String,
-        note: String,
-        onResult: (String?) -> Unit
-    ) {
+    /** 記錄收租買回（2026-12-17）：記一筆期貨出金進選的現金帳戶；股票他自己到交易紀錄記 */
+    fun recordBuyBack(date: LocalDate, amountText: String, cashAccountId: Long?, note: String, onResult: (String?) -> Unit) {
         launchHedgeInput(onResult) {
-            val picked = candidate ?: throw HedgeInputException("請選要買回的標的")
-            recordBuyBackUseCase(
-                OptionBuyBackInput(
-                    date = date,
-                    accountId = picked.accountId,
-                    symbol = picked.symbol,
-                    name = picked.name,
-                    priceTimes100 = HedgeInputParser.priceTimes100(priceText, "成交價"),
-                    shares = HedgeInputParser.wholeNumber(sharesText, "股數"),
-                    fee = feeText.trim().takeIf { it.isNotEmpty() }?.let { HedgeInputParser.wholeNumber(it, "手續費") },
-                    note = note
-                )
-            )
+            recordBuyBackUseCase(date, HedgeInputParser.wholeNumber(amountText, "金額"), cashAccountId, note)
         }
     }
 
-    /** 照台股設定估手續費；成交價或股數還沒填好時回傳 null */
-    suspend fun estimateBuyBackFee(symbol: String, priceText: String, sharesText: String): Long? {
-        val price = runCatching { HedgeInputParser.priceTimes100(priceText, "成交價") }.getOrNull() ?: return null
-        val shares = runCatching { HedgeInputParser.wholeNumber(sharesText, "股數") }.getOrNull() ?: return null
-        if (price <= 0L || shares <= 0L || shares > Int.MAX_VALUE) return null
-        return coreSpotBuyWriter.estimateFee(symbol, price, shares)
-    }
-
-    /** 刪除可花／買回／捐款紀錄；買回會連同核心那筆現貨買進一起刪 */
+    /** 刪除可花／買回／捐款紀錄；連動的期貨出金一起刪，舊的買回會連同核心那筆現貨買進一起刪 */
     fun deleteTransfer(id: Long) {
         viewModelScope.launch { deleteTransferUseCase(id) }
     }

@@ -28,7 +28,7 @@ import kotlinx.datetime.LocalDate
 
 /**
  * 記錄一筆收租錢的可花或撥捐款（卡 57）。
- * 買回現貨改用 [OptionBuyBackDialog]，會一起記成核心的現貨買進。
+ * 買回改用 [OptionBuyBackDialog]：那筆期貨出金要進選的現金帳戶（2026-12-17）。
  *
  * 2026-12-16：「同時記期貨出金」預設勾，存檔時多記一筆同日期、同金額的一般期貨出金（不是空單取利出金），
  * 只記期貨那邊，不記進任何現金帳戶（Ricky：錢自己提領，在記帳軟體轉帳）；兩筆連動，刪一筆另一筆一起刪。
@@ -80,7 +80,7 @@ fun OptionIncomeTransferDialog(
                         OptionIncomeTransferKind.SPEND ->
                             "可花不走空單取利的獎勵比例，所以連動的期貨出金是一般出金，不是空單取利出金。"
                         OptionIncomeTransferKind.BUY_BACK ->
-                            "買回現貨請用「記錄買回」，會一起記成現貨買進。"
+                            "買回請用「記錄買回」，會記一筆期貨出金進你選的現金帳戶。"
                         OptionIncomeTransferKind.DONATE ->
                             "從收租可花的錢撥到捐款帳戶時記這一筆，會從可花欠額扣掉，照日期的年份算進那一年的已撥捐款。之後真的捐出去時不用再記。"
                     }
