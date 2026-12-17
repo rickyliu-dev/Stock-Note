@@ -35,7 +35,7 @@ class FuturesCashTransferUseCaseTest {
     private val delete = DeleteFuturesCashTransferUseCase(writer, transfers, optionTransfers)
     private val observeRows = ObserveFuturesCashTransfersUseCase(transfers, env.spot, writer, optionTransfers)
     private val defaultAccount = GetDefaultTransferAccountUseCase(env.spot, env.cashAccountConfigs, transfers)
-    private val addMarginRecord = AddMarginRecordUseCase(env.marginRecords)
+    private val addMarginRecord = AddMarginRecordUseCase(env.marginRecords, env.equityDrivers)
 
     private val day = LocalDate(2026, 12, 10)
 

@@ -91,6 +91,7 @@ internal fun MaintenanceSection(
                 valueColor = action.color(),
                 emphasized = true
             )
+            MaintenanceEstimateLines(overview)
             // 卡 54：狀態照出金門檻／下限分三段；可出金金額只在 ≥ 出金門檻時顯示
             HedgeLabelValue("狀態", action.label(overview.rules), valueColor = action.color())
             if (action is MaintenanceAction.Withdraw) {
@@ -104,6 +105,32 @@ internal fun MaintenanceSection(
         OutlinedButton(onClick = onAddMargin, modifier = Modifier.fillMaxWidth()) {
             Text("輸入本週維持率")
         }
+    }
+}
+
+/**
+ * 估算維持率（2026-12-17，只當參考）：輸入的權益數加上之後 App 算的損益變化與出入金。
+ * 狀態、可出金、參考動作照舊用輸入的權益數，不跟著估算值動。
+ */
+@Composable
+private fun MaintenanceEstimateLines(overview: HedgeOverview) {
+    val record = overview.latestMargin ?: return
+    val estimate = overview.maintenanceEstimate
+    when {
+        estimate != null -> {
+            HedgeLabelValue("估算維持率（參考）", estimate.maintenance.ratioText())
+            HedgeHint(
+                "估算權益數 ${HedgeFormat.money(estimate.equity)}" +
+                    "（輸入後損益 ${HedgeFormat.signedMoney(estimate.pnlChange)}" +
+                    "、出入金 ${HedgeFormat.signedMoney(estimate.netTransferChange)}）。" +
+                    "未平倉的收租不算在內，手續費平倉才扣；可出金和下面的動作還是用輸入的數字。"
+            )
+        }
+
+        record.futuresPnlAtRecord == null ->
+            HedgeHint("估算維持率：下次輸入本週維持率後，這裡會跟著損益和出入金估算。")
+
+        else -> HedgeHint("估算維持率：有未平倉部位算不出損益（找不到契約設定），暫時不能估算。")
     }
 }
 

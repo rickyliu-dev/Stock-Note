@@ -24,7 +24,7 @@ class HedgeRecordUseCasesTest {
     private val env = HedgeTestEnvironment()
     private val recordRebalance = RecordRebalanceUseCase(env.observeOverview, env.rebalanceRecords)
     private val saveSnapshot = SaveHedgeSnapshotUseCase(env.observeOverview, env.snapshots)
-    private val addMarginRecord = AddMarginRecordUseCase(env.marginRecords)
+    private val addMarginRecord = AddMarginRecordUseCase(env.marginRecords, env.equityDrivers)
     private val updateRules = UpdateHedgeRulesUseCase(env.rules)
 
     private suspend fun errorOf(block: suspend () -> Unit): Throwable? =

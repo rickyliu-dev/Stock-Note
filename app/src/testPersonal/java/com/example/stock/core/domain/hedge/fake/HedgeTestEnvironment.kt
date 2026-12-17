@@ -5,6 +5,7 @@ import com.example.stock.core.domain.hedge.model.FuturesManualPrice
 import com.example.stock.core.domain.hedge.model.FuturesPosition
 import com.example.stock.core.domain.hedge.model.FuturesSide
 import com.example.stock.core.domain.hedge.model.SpotHolding
+import com.example.stock.core.domain.hedge.usecase.ObserveFuturesEquityDriversUseCase
 import com.example.stock.core.domain.hedge.usecase.ObserveHedgeOverviewUseCase
 import java.math.BigDecimal
 import kotlinx.datetime.LocalDate
@@ -27,6 +28,19 @@ class HedgeTestEnvironment {
     val futuresQuotes = FakeFuturesQuoteRepository()
     val cashAccountConfigs = FakeHedgeCashAccountConfigRepository()
     val clock = FakeHedgeClock()
+    val futuresTransfers = FakeFuturesCashTransferRepository()
+    val optionSpreads = FakeOptionSpreadRepository()
+
+    /** 估算維持率用的累計損益與淨入金（2026-12-17） */
+    val equityDrivers = ObserveFuturesEquityDriversUseCase(
+        positionRepository = positions,
+        specRepository = specs,
+        manualPriceRepository = manualPrices,
+        spotHoldingsSource = spot,
+        futuresQuoteRepository = futuresQuotes,
+        optionSpreadRepository = optionSpreads,
+        transferRepository = futuresTransfers
+    )
 
     val observeOverview = ObserveHedgeOverviewUseCase(
         spotHoldingsSource = spot,
@@ -39,7 +53,8 @@ class HedgeTestEnvironment {
         rebalanceRecordRepository = rebalanceRecords,
         futuresQuoteRepository = futuresQuotes,
         clock = clock,
-        cashAccountConfigRepository = cashAccountConfigs
+        cashAccountConfigRepository = cashAccountConfigs,
+        observeEquityDrivers = equityDrivers
     )
 
     /** 用「帳戶 1 持有 1 股、現價 = baseValue、權重 1、有勾選」組出指定的避險基礎 */

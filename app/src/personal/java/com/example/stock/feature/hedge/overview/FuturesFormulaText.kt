@@ -48,6 +48,16 @@ object FuturesFormulaText {
                     }
                 ),
                 FormulaItem(
+                    "估算維持率（參考）",
+                    "估算權益數 = 輸入的權益數 + 輸入後的期貨損益變化 + 輸入後的入金 − 出金；再除以目前部位的原始保證金合計。" +
+                        "損益用 App 的現價算，未平倉的收租不算，手續費平倉才扣，所以只當參考；可出金和動作還是用輸入的權益數。",
+                    overview.maintenanceEstimate?.let { e ->
+                        "${HedgeFormat.money(equity ?: 0L)} ${term(e.pnlChange)} ${term(e.netTransferChange)}" +
+                            " = ${HedgeFormat.money(e.equity)}；÷ ${HedgeFormat.money(e.originalMarginTotal)} × 100% = " +
+                            (e.maintenance.ratioPct?.let { pct(it) } ?: "—")
+                    } ?: "下次輸入本週維持率後才開始估算。"
+                ),
+                FormulaItem(
                     "狀態",
                     "${rules.withdrawTriggerPct}% 以上可以出金，降回基準 $base；低於 ${rules.maintenanceFloorPct}% 要補回 $base；中間不動。",
                     ratio?.let { "現在 ${pct(it)}" } ?: none
@@ -159,6 +169,10 @@ object FuturesFormulaText {
             )
         )
     }
+
+    /** 公式裡的加減項：+ 3,000／− 5,000 */
+    private fun term(value: Long): String =
+        if (value < 0L) "− ${HedgeFormat.money(-value)}" else "+ ${HedgeFormat.money(value)}"
 
     private fun pct(value: BigDecimal): String =
         value.setScale(2, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString() + "%"

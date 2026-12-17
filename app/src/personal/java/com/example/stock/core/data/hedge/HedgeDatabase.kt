@@ -46,7 +46,7 @@ import com.example.stock.core.data.swing.SwingWithdrawalMarkEntity
         OptionRentConfigEntity::class,
         OptionIncomeTransferEntity::class
     ],
-    version = 22,
+    version = 23,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -75,6 +75,7 @@ import com.example.stock.core.data.swing.SwingWithdrawalMarkEntity
         // 19 → 20（建議 SC／SP）：option_rent_config 加 strikeIntervalPoints，手寫 HedgeMigration19To20，在 HedgeDatabaseModule 加入
         // 20 → 21（捐款起始年）：option_rent_config 加 donationStartYear，手寫 HedgeMigration20To21，在 HedgeDatabaseModule 加入
         // 21 → 22（可花／撥捐款連動期貨出金）：option_income_transfer 加 futuresTransferId，手寫 HedgeMigration21To22，在 HedgeDatabaseModule 加入
+        // 22 → 23（估算維持率）：margin_record 加 futuresPnlAtRecord、netTransfersAtRecord，手寫 HedgeMigration22To23，在 HedgeDatabaseModule 加入
     ]
 )
 abstract class HedgeDatabase : RoomDatabase() {

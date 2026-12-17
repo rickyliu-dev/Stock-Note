@@ -14,6 +14,7 @@ import com.example.stock.core.domain.hedge.calc.HedgeFundingCalculator
 import com.example.stock.core.domain.hedge.calc.HedgeLotsCalculator
 import com.example.stock.core.domain.hedge.calc.HedgeRatioEvaluator
 import com.example.stock.core.domain.hedge.calc.MaintenanceActionCalculator
+import com.example.stock.core.domain.hedge.calc.MaintenanceEstimateCalculator
 import com.example.stock.core.domain.hedge.calc.MaintenanceEvaluator
 import com.example.stock.core.domain.hedge.calc.ReferenceLotSelector
 import com.example.stock.core.domain.hedge.calc.ReservePoolCalculator
@@ -21,6 +22,7 @@ import com.example.stock.core.domain.hedge.calc.ShortNotionalCalculator
 import com.example.stock.core.domain.hedge.calc.TargetLotsCalculator
 import com.example.stock.core.domain.hedge.model.CheckpointStatus
 import com.example.stock.core.domain.hedge.model.FuturesContractSpec
+import com.example.stock.core.domain.hedge.model.FuturesEquityDrivers
 import com.example.stock.core.domain.hedge.model.FuturesExposure
 import com.example.stock.core.domain.hedge.model.FuturesPositionValuation
 import com.example.stock.core.domain.hedge.model.FuturesPriceSource
@@ -68,7 +70,8 @@ class ObserveHedgeOverviewUseCase @Inject constructor(
     private val rebalanceRecordRepository: RebalanceRecordRepository,
     private val futuresQuoteRepository: FuturesQuoteRepository,
     private val clock: HedgeClock,
-    private val cashAccountConfigRepository: HedgeCashAccountConfigRepository
+    private val cashAccountConfigRepository: HedgeCashAccountConfigRepository,
+    private val observeEquityDrivers: ObserveFuturesEquityDriversUseCase
 ) {
 
     operator fun invoke(): Flow<HedgeOverview> {
@@ -123,12 +126,17 @@ class ObserveHedgeOverviewUseCase @Inject constructor(
             RecordInputs(rules, marginRecords.firstOrNull(), rebalanceRecords.firstOrNull(), cashAccounts)
         }
 
-        return combine(spotFlow, futuresFlow, recordsFlow) { spot, futures, records ->
-            build(spot, futures, records)
+        return combine(spotFlow, futuresFlow, recordsFlow, observeEquityDrivers()) { spot, futures, records, drivers ->
+            build(spot, futures, records, drivers)
         }
     }
 
-    private fun build(spot: SpotInputs, futures: FuturesInputs, records: RecordInputs): HedgeOverview {
+    private fun build(
+        spot: SpotInputs,
+        futures: FuturesInputs,
+        records: RecordInputs,
+        drivers: FuturesEquityDrivers
+    ): HedgeOverview {
         val baseValue = spot.baseValue
         val rules = records.rules
         val today = clock.today()
@@ -166,6 +174,11 @@ class ObserveHedgeOverviewUseCase @Inject constructor(
         val latestMargin = records.latestMargin
         val maintenance = latestMargin?.let {
             MaintenanceEvaluator.evaluate(it.equity, it.originalMarginTotal, rules)
+        }
+        // 2026-12-17：估算維持率只當參考；可出金、參考動作、備用金池照舊用輸入的權益數
+        val defaultOriginalMargin = defaultOriginalMarginTotal(computable)
+        val maintenanceEstimate = latestMargin?.let {
+            MaintenanceEstimateCalculator.estimate(it, drivers, defaultOriginalMargin, rules)
         }
         val reference = if (hasMultipleContracts) {
             null
@@ -261,7 +274,8 @@ class ObserveHedgeOverviewUseCase @Inject constructor(
             latestMargin = latestMargin,
             maintenance = maintenance,
             maintenanceAction = maintenanceAction,
-            defaultOriginalMarginTotal = defaultOriginalMarginTotal(computable),
+            maintenanceEstimate = maintenanceEstimate,
+            defaultOriginalMarginTotal = defaultOriginalMargin,
             latestRebalance = records.latestRebalance,
             checkpoint = checkpoint,
             targetLots = targetLots,

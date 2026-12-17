@@ -31,7 +31,9 @@ private fun MarginRecordEntity.toDomain() = MarginRecord(
     date = parseStoredDate(date),
     equity = equity,
     originalMarginTotal = originalMarginTotal,
-    note = note
+    note = note,
+    futuresPnlAtRecord = futuresPnlAtRecord,
+    netTransfersAtRecord = netTransfersAtRecord
 )
 
 private fun MarginRecord.toEntity() = MarginRecordEntity(
@@ -39,5 +41,7 @@ private fun MarginRecord.toEntity() = MarginRecordEntity(
     date = date.toString(),
     equity = equity,
     originalMarginTotal = originalMarginTotal,
-    note = note
+    note = note,
+    futuresPnlAtRecord = futuresPnlAtRecord,
+    netTransfersAtRecord = netTransfersAtRecord
 )

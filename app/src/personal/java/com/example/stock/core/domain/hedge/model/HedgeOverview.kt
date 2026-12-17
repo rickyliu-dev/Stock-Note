@@ -19,6 +19,8 @@ import kotlinx.datetime.LocalDate
  * @param latestMargin 最新一筆維持率紀錄；沒有時為 null
  * @param maintenance latestMargin 的維持率計算結果；沒有紀錄時為 null
  * @param maintenanceAction 維持率的參考動作（卡 54）：出金／不動／補回；沒有紀錄或原始保證金為 0 時 null
+ * @param maintenanceEstimate 估算維持率（2026-12-17，只當參考）：輸入的權益數加上之後的損益變化與淨入金；
+ *        沒有紀錄、紀錄是 v23 以前存的（沒有快照）、或現在算不出累計損益時 null
  * @param defaultOriginalMarginTotal 新增維持率紀錄時預設帶入的原始保證金合計（Σ 口數 × 每口原始保證金）；
  *        沒有部位或有契約的每口原始保證金還是 0 時為 null（不帶入）
  * @param targetLots 建議口數；只有「到檢查點、比例在區間外、只有一種契約、有現價」才有值
@@ -49,6 +51,7 @@ data class HedgeOverview(
     val latestMargin: MarginRecord?,
     val maintenance: Maintenance?,
     val maintenanceAction: MaintenanceAction? = null,
+    val maintenanceEstimate: MaintenanceEstimate? = null,
     val defaultOriginalMarginTotal: Long?,
     val latestRebalance: RebalanceRecord?,
     val checkpoint: Checkpoint,
