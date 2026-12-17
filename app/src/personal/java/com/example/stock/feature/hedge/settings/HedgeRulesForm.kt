@@ -1,5 +1,6 @@
 package com.example.stock.feature.hedge.settings
 
+import com.example.stock.core.domain.hedge.model.HedgeRatioPreset
 import com.example.stock.core.domain.hedge.model.HedgeRules
 import com.example.stock.feature.hedge.common.HedgeFormat
 
@@ -23,8 +24,18 @@ data class HedgeRulesForm(
     val sellSymbol: String,
     val optionThreeMaxText: String,
     val defaultBuySymbol: String,
-    val shortProfitRewardText: String
+    val shortProfitRewardText: String,
+    /** 選中的空單比例預設組（2026-12-17）；null 代表沒有選 */
+    val selectedPresetId: Long? = null
 ) {
+    /** 點了某一組：三個比例換成那一組的值 */
+    fun withPreset(preset: HedgeRatioPreset) = copy(
+        lowerBandText = HedgeFormat.bpNumber(preset.lowerBandBp),
+        targetText = HedgeFormat.bpNumber(preset.targetBp),
+        upperBandText = HedgeFormat.bpNumber(preset.upperBandBp),
+        selectedPresetId = preset.id
+    )
+
     companion object {
         fun from(rules: HedgeRules) = HedgeRulesForm(
             lowerBandText = HedgeFormat.bpNumber(rules.lowerBandBp),
@@ -42,7 +53,8 @@ data class HedgeRulesForm(
             sellSymbol = rules.sellSymbol,
             optionThreeMaxText = HedgeFormat.bpNumber(rules.optionThreeMaxBp),
             defaultBuySymbol = rules.defaultBuySymbol,
-            shortProfitRewardText = rules.shortProfitRewardPct.toString()
+            shortProfitRewardText = rules.shortProfitRewardPct.toString(),
+            selectedPresetId = rules.selectedRatioPresetId
         )
     }
 }

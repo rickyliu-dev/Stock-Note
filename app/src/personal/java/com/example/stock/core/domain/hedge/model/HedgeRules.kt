@@ -23,6 +23,8 @@ package com.example.stock.core.domain.hedge.model
  * @param resetSellBelowTargetBp 上漲重置時總池未達 T：賣出增加金額的這個比例（卡 55）
  * @param resetSellAtTargetBp 上漲重置時總池已達 T：賣出增加金額的這個比例（卡 55）
  * @param shortProfitRewardPct 空單取利出金分給獎勵帳戶的百分比 X（0–100，說明書 v0.11）
+ * @param selectedRatioPresetId 目前選中的空單比例預設組（2026-12-17）；null 代表沒有選。
+ *   上面三個比例（區間下限、目標、區間上限）仍是計算用的值，切換預設組時會把那一組的三個比例複製過來。
  */
 data class HedgeRules(
     val lowerBandBp: Long = 2500L,
@@ -42,7 +44,8 @@ data class HedgeRules(
     val withdrawTriggerPct: Long = 400L,
     val resetSellBelowTargetBp: Long = 5000L,
     val resetSellAtTargetBp: Long = 3333L,
-    val shortProfitRewardPct: Long = 10L
+    val shortProfitRewardPct: Long = 10L,
+    val selectedRatioPresetId: Long? = null
 ) {
     companion object {
         val DEFAULT = HedgeRules()

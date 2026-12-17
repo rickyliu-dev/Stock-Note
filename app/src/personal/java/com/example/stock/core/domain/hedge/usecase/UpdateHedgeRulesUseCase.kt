@@ -1,20 +1,26 @@
 package com.example.stock.core.domain.hedge.usecase
 
+import com.example.stock.core.domain.hedge.calc.HedgeRatioValidator
 import com.example.stock.core.domain.hedge.model.HedgeInputException
 import com.example.stock.core.domain.hedge.model.HedgeRules
+import com.example.stock.core.domain.hedge.repository.HedgeRatioPresetRepository
 import com.example.stock.core.domain.hedge.repository.HedgeRulesRepository
 import javax.inject.Inject
 
-/** 修改避險規則參數，含驗證 */
+/**
+ * 修改避險規則參數，含驗證。
+ *
+ * 空單比例預設組（2026-12-17）：有選中某一組時，三個比例（區間下限、目標、區間上限）一起存回那一組，
+ * 兩邊保持一致；選的那組已經被刪掉就改成沒有選。
+ */
 class UpdateHedgeRulesUseCase @Inject constructor(
-    private val rulesRepository: HedgeRulesRepository
+    private val rulesRepository: HedgeRulesRepository,
+    private val presetRepository: HedgeRatioPresetRepository
 ) {
 
     /** @throws HedgeInputException 參數之間的大小關係不對 */
     suspend operator fun invoke(rules: HedgeRules) {
-        if (rules.lowerBandBp <= 0L) throw HedgeInputException("區間下限要大於 0%")
-        if (rules.lowerBandBp >= rules.targetBp) throw HedgeInputException("區間下限要小於目標")
-        if (rules.targetBp >= rules.upperBandBp) throw HedgeInputException("目標要小於區間上限")
+        HedgeRatioValidator.validate(rules.lowerBandBp, rules.targetBp, rules.upperBandBp)
         if (rules.rebalanceTriggerBp <= 0L) throw HedgeInputException("觸發幅度要大於 0%")
         if (rules.maintenanceFloorPct <= 0L) throw HedgeInputException("維持率下限要大於 0%")
         if (rules.maintenanceFloorPct >= rules.maintenanceBasePct) {
@@ -35,10 +41,22 @@ class UpdateHedgeRulesUseCase @Inject constructor(
         if (rules.resetSellBelowTargetBp !in 1L..10_000L) throw HedgeInputException("未達目標的重置賣出比例要大於 0%，最多 100%")
         if (rules.resetSellAtTargetBp !in 1L..10_000L) throw HedgeInputException("已達目標的重置賣出比例要大於 0%，最多 100%")
         if (rules.shortProfitRewardPct !in 0L..100L) throw HedgeInputException("空單取利獎勵比例要在 0% 到 100% 之間")
+
+        val selected = rules.selectedRatioPresetId?.let { presetRepository.getById(it) }
+        if (selected != null && !selected.matches(rules)) {
+            presetRepository.update(
+                selected.copy(
+                    lowerBandBp = rules.lowerBandBp,
+                    targetBp = rules.targetBp,
+                    upperBandBp = rules.upperBandBp
+                )
+            )
+        }
         rulesRepository.save(
             rules.copy(
                 sellSymbol = rules.sellSymbol.trim().uppercase(),
-                defaultBuySymbol = rules.defaultBuySymbol.trim().uppercase()
+                defaultBuySymbol = rules.defaultBuySymbol.trim().uppercase(),
+                selectedRatioPresetId = selected?.id
             )
         )
     }

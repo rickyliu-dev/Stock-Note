@@ -27,7 +27,7 @@ import org.junit.Test
 class HedgeFundingUseCaseTest {
 
     private val env = HedgeTestEnvironment()
-    private val updateRules = UpdateHedgeRulesUseCase(env.rules)
+    private val updateRules = UpdateHedgeRulesUseCase(env.rules, env.ratioPresets)
 
     private suspend fun errorOf(block: suspend () -> Unit): Throwable? =
         try {

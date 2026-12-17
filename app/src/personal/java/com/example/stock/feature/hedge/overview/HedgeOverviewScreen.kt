@@ -52,6 +52,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.example.stock.core.domain.hedge.model.FuturesDividendReminder
 import com.example.stock.core.domain.hedge.model.FuturesCashTransferDirection
 import com.example.stock.core.domain.hedge.model.HedgeOverview
+import com.example.stock.core.domain.hedge.model.HedgeRatioPreset
 import com.example.stock.core.domain.hedge.model.MarginPrefill
 import com.example.stock.feature.hedge.common.HedgeFormat
 import com.example.stock.feature.hedge.common.HedgeHint
@@ -102,11 +103,13 @@ fun HedgeOverviewScreen(
     onNavigate: (route: String) -> Unit,
     viewModel: HedgeOverviewViewModel = hiltViewModel(),
     optionViewModel: OptionRentViewModel = hiltViewModel(),
-    dividendViewModel: DividendReminderViewModel = hiltViewModel()
+    dividendViewModel: DividendReminderViewModel = hiltViewModel(),
+    presetViewModel: HedgeRatioPresetViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val optionUiState by optionViewModel.uiState.collectAsStateWithLifecycle()
     val dividendUiState by dividendViewModel.uiState.collectAsStateWithLifecycle()
+    val presetUiState by presetViewModel.uiState.collectAsStateWithLifecycle()
 
     // 雜項 24 第二段：看得到這頁的時候，期貨交易時段每 1 分鐘更新即時價；離開或切到背景就停止
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -209,6 +212,14 @@ fun HedgeOverviewScreen(
                             uiState = uiState,
                             dividendUiState = dividendUiState,
                             onDismissDividend = { dividendViewModel.dismiss(it) },
+                            presetUiState = presetUiState,
+                            onSelectPreset = { preset ->
+                                presetViewModel.select(preset.id) { error ->
+                                    scope.launch {
+                                        snackbarHostState.showSnackbar(error ?: "已切換到「${preset.name}」")
+                                    }
+                                }
+                            },
                             onOpen = { detail = it },
                             onRefresh = refreshQuotes,
                             onRebalance = { showRebalanceDialog = true },
@@ -386,6 +397,8 @@ private fun ColumnScope.FuturesTab(
     uiState: HedgeOverviewUiState,
     dividendUiState: DividendReminderUiState,
     onDismissDividend: (FuturesDividendReminder) -> Unit,
+    presetUiState: HedgeRatioPresetUiState,
+    onSelectPreset: (HedgeRatioPreset) -> Unit,
     onOpen: (HedgeDetail) -> Unit,
     onRefresh: () -> Unit,
     onRebalance: () -> Unit,
@@ -401,6 +414,9 @@ private fun ColumnScope.FuturesTab(
         third = HedgeSummaryText.checkpoint(overview) to { onOpen(HedgeDetail.CHECKPOINT) },
         fourth = HedgeSummaryText.reservePool(overview) to { onOpen(HedgeDetail.RESERVE_POOL) }
     )
+
+    // 2026-12-17：空單比例預設組，看大盤情況一鍵切換三個比例
+    RatioPresetSection(state = presetUiState.state, onSelect = onSelectPreset)
 
     // 原本在避險比例區塊裡的警告：摘要卡看不到，這裡提醒一行，細節點進「避險比例」
     val needsAttention = uiState.symbolConflicts.size + overview.expiredOpenPositions.size + overview.uncomputablePositions.size

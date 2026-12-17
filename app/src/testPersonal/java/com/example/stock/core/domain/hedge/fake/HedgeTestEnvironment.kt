@@ -21,6 +21,7 @@ class HedgeTestEnvironment {
     val specs = FakeFuturesContractSpecRepository()
     val manualPrices = FakeFuturesManualPriceRepository()
     val rules = FakeHedgeRulesRepository()
+    val ratioPresets = FakeHedgeRatioPresetRepository()
     val marginRecords = FakeMarginRecordRepository()
     val rebalanceRecords = FakeRebalanceRecordRepository()
     val snapshots = FakeHedgeSnapshotRepository()

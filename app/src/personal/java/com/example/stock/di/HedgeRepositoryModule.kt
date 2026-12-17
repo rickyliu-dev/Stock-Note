@@ -14,6 +14,7 @@ import com.example.stock.core.data.hedge.HedgeAccountDeletionHook
 import com.example.stock.core.data.hedge.HedgeCashAccountConfigRepositoryImpl
 import com.example.stock.core.data.hedge.HedgeCashBalanceRepositoryImpl
 import com.example.stock.core.data.hedge.HedgeQuoteRefreshHook
+import com.example.stock.core.data.hedge.HedgeRatioPresetRepositoryImpl
 import com.example.stock.core.data.hedge.HedgeRulesRepositoryImpl
 import com.example.stock.core.data.hedge.HedgeSnapshotRepositoryImpl
 import com.example.stock.core.data.hedge.HedgeThemePreferencesImpl
@@ -43,6 +44,7 @@ import com.example.stock.core.domain.hedge.repository.FuturesQuoteRepository
 import com.example.stock.core.domain.hedge.repository.HedgeCashAccountConfigRepository
 import com.example.stock.core.domain.hedge.repository.HedgeCashBalanceRepository
 import com.example.stock.core.domain.hedge.repository.HedgeClock
+import com.example.stock.core.domain.hedge.repository.HedgeRatioPresetRepository
 import com.example.stock.core.domain.hedge.repository.HedgeRulesRepository
 import com.example.stock.core.domain.hedge.repository.HedgeSnapshotRepository
 import com.example.stock.core.domain.hedge.repository.HedgeThemePreferences
@@ -82,6 +84,10 @@ abstract class HedgeRepositoryModule {
 
     @Binds
     abstract fun bindHedgeRulesRepository(impl: HedgeRulesRepositoryImpl): HedgeRulesRepository
+
+    // 2026-12-17：空單比例預設組
+    @Binds
+    abstract fun bindHedgeRatioPresetRepository(impl: HedgeRatioPresetRepositoryImpl): HedgeRatioPresetRepository
 
     @Binds
     abstract fun bindMarginRecordRepository(impl: MarginRecordRepositoryImpl): MarginRecordRepository

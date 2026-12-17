@@ -227,7 +227,7 @@ class ObserveHedgeOverviewUseCaseTest {
 
         assertEquals(HedgeBandStatus.IN_BAND, overview().ratio.status)
 
-        UpdateHedgeRulesUseCase(env.rules)(
+        UpdateHedgeRulesUseCase(env.rules, env.ratioPresets)(
             env.rules.rules.value.copy(lowerBandBp = 2000L, targetBp = 2500L, upperBandBp = 3000L)
         )
 
@@ -405,7 +405,7 @@ class ObserveHedgeOverviewUseCaseTest {
         env.marginRecords.add(MarginRecord(date = LocalDate(2026, 11, 16), equity = 75_000L, originalMarginTotal = 30_000L))
         assertEquals(MaintenanceStatus.BELOW_BASE, overview().maintenance?.status)
 
-        UpdateHedgeRulesUseCase(env.rules)(env.rules.rules.value.copy(maintenanceBasePct = 250L))
+        UpdateHedgeRulesUseCase(env.rules, env.ratioPresets)(env.rules.rules.value.copy(maintenanceBasePct = 250L))
 
         assertEquals(MaintenanceStatus.OK, overview().maintenance?.status)
     }

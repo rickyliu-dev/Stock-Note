@@ -16,6 +16,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.stock.core.domain.hedge.model.HedgeRatioPreset
 import com.example.stock.core.domain.hedge.model.HedgeRules
 import com.example.stock.core.ui.component.AutoSaveNote
 import com.example.stock.core.ui.component.dialog.DiscardChangesDialog
@@ -54,6 +56,9 @@ fun HedgeRulesScreen(
     var editingForm by remember(rules) { mutableStateOf(rules?.let { HedgeRulesForm.from(it) }) }
     var error by remember(rules) { mutableStateOf<String?>(null) }
     var discardReason by remember { mutableStateOf<String?>(null) }
+    // 2026-12-17：空單比例預設組的對話框
+    var presetDialog by remember { mutableStateOf<PresetDialog?>(null) }
+    var presetDialogError by remember { mutableStateOf<String?>(null) }
 
     // 雜項 15：離開時先驗證並儲存，成功才離開；不合法時問「放棄修改？」
     val saveAndExit: () -> Unit = {
@@ -95,6 +100,20 @@ fun HedgeRulesScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             SettingHeader("避險比例")
+            RatioPresetPicker(
+                presets = uiState.presets,
+                selectedId = form.selectedPresetId,
+                onSelect = { update(form.withPreset(it)) },
+                onAdd = {
+                    presetDialogError = null
+                    presetDialog = PresetDialog.Add
+                },
+                onRename = { preset ->
+                    presetDialogError = null
+                    presetDialog = PresetDialog.Rename(preset)
+                },
+                onDelete = { preset -> presetDialog = PresetDialog.Delete(preset) }
+            )
             HedgeNumberField(
                 value = form.lowerBandText,
                 onValueChange = { update(form.copy(lowerBandText = it)) },
@@ -249,10 +268,62 @@ fun HedgeRulesScreen(
         )
     }
 
+    when (val dialog = presetDialog) {
+        null -> Unit
+        PresetDialog.Add -> RatioPresetNameDialog(
+            title = "存成新的一組",
+            initialName = "",
+            message = "用上面填的區間下限、目標、區間上限新增一組，並選中它。",
+            error = presetDialogError,
+            confirmText = "新增",
+            onConfirm = { name ->
+                val current = editingForm
+                if (current != null) {
+                    viewModel.addPreset(
+                        name = name,
+                        form = current,
+                        onResult = { result ->
+                            if (result == null) { presetDialog = null } else { presetDialogError = result }
+                        },
+                        onAdded = { id -> editingForm = editingForm?.copy(selectedPresetId = id) }
+                    )
+                }
+            },
+            onDismiss = { presetDialog = null }
+        )
+
+        is PresetDialog.Rename -> RatioPresetNameDialog(
+            title = "改名",
+            initialName = dialog.preset.name,
+            message = null,
+            error = presetDialogError,
+            confirmText = "儲存",
+            onConfirm = { name ->
+                viewModel.renamePreset(dialog.preset.id, name) { result ->
+                    if (result == null) { presetDialog = null } else { presetDialogError = result }
+                }
+            },
+            onDismiss = { presetDialog = null }
+        )
+
+        is PresetDialog.Delete -> HedgeConfirmDialog(
+            title = "刪除「${dialog.preset.name}」？",
+            message = "只刪掉這一組，現在的區間和目標不會變。",
+            onConfirm = {
+                viewModel.deletePreset(dialog.preset.id)
+                if (editingForm?.selectedPresetId == dialog.preset.id) {
+                    editingForm = editingForm?.copy(selectedPresetId = null)
+                }
+                presetDialog = null
+            },
+            onDismiss = { presetDialog = null }
+        )
+    }
+
     if (showResetConfirm) {
         HedgeConfirmDialog(
             title = "恢復預設？",
-            message = "區間、目標、觸發幅度、維持率門檻、資金試算與下跌獲利試算的參數都會改回預設值。",
+            message = "區間、目標、觸發幅度、維持率門檻、資金試算與下跌獲利試算的參數都會改回預設值。空單比例預設組不會刪，只是變成沒有選。",
             confirmText = "恢復預設",
             onConfirm = {
                 viewModel.resetToDefault()
@@ -260,5 +331,53 @@ fun HedgeRulesScreen(
             },
             onDismiss = { showResetConfirm = false }
         )
+    }
+}
+
+/** 規則參數頁上的空單比例預設組對話框 */
+private sealed interface PresetDialog {
+    data object Add : PresetDialog
+    data class Rename(val preset: HedgeRatioPreset) : PresetDialog
+    data class Delete(val preset: HedgeRatioPreset) : PresetDialog
+}
+
+/**
+ * 空單比例預設組（2026-12-17）：點一組把下面三個比例換成那一組的值；
+ * 選中某一組時，下面三個比例改了，離開時會一起存回那一組。避險頁期貨分頁可以一鍵切換。
+ */
+@Composable
+private fun RatioPresetPicker(
+    presets: List<HedgeRatioPreset>,
+    selectedId: Long?,
+    onSelect: (HedgeRatioPreset) -> Unit,
+    onAdd: () -> Unit,
+    onRename: (HedgeRatioPreset) -> Unit,
+    onDelete: (HedgeRatioPreset) -> Unit
+) {
+    val selected = presets.firstOrNull { it.id == selectedId }
+    HedgeHint(
+        "預設組：三個比例存成一組，在避險頁點一下就切換。" +
+            if (selected != null) "現在選「${selected.name}」，下面改的比例會一起存回這一組。" else "現在沒有選任何一組。"
+    )
+    if (presets.isNotEmpty()) {
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            presets.forEach { preset ->
+                FilterChip(
+                    selected = preset.id == selectedId,
+                    onClick = { onSelect(preset) },
+                    label = { Text(preset.name) }
+                )
+            }
+        }
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(onClick = onAdd) { Text("存成新的一組") }
+        if (selected != null) {
+            TextButton(onClick = { onRename(selected) }) { Text("改名") }
+            TextButton(onClick = { onDelete(selected) }) { Text("刪除") }
+        }
     }
 }

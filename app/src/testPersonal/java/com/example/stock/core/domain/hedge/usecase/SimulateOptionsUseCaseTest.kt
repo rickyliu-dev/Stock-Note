@@ -198,7 +198,7 @@ class SimulateOptionsUseCaseTest {
 
     @Test
     fun `規則驗證 選擇 3 門檻為 0 或預設買進標的空白時不儲存 有值時轉大寫`() = runTest {
-        val update = UpdateHedgeRulesUseCase(env.rules)
+        val update = UpdateHedgeRulesUseCase(env.rules, env.ratioPresets)
         assertNotNull(
             try { update(HedgeRules.DEFAULT.copy(optionThreeMaxBp = 0L)); null } catch (e: HedgeInputException) { e }
         )
