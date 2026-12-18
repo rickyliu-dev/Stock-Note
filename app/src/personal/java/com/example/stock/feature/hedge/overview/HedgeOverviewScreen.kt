@@ -303,11 +303,15 @@ fun HedgeOverviewScreen(
                             overview = optionOverview,
                             uiState = optionUiState,
                             dialogs = optionDialogs,
-                            onRefreshIndex = { optionViewModel.refreshIndex() },
-                            onClosedGroupedChange = optionViewModel::setClosedGrouped
+                            onRefreshIndex = { optionViewModel.refreshIndex() }
                         )
                         current == HedgeDetail.OPTION_BUDGET -> OptionBudgetDetail(optionOverview, optionUiState.index?.value)
-                        current == HedgeDetail.OPTION_CASH -> OptionCashDetail(optionOverview, optionDialogs)
+                        current == HedgeDetail.OPTION_CASH -> OptionCashDetail(
+                            overview = optionOverview,
+                            dialogs = optionDialogs,
+                            closedGrouped = optionUiState.closedGrouped,
+                            onClosedGroupedChange = optionViewModel::setClosedGrouped
+                        )
                         else -> OptionDonationDetail(optionOverview, optionDialogs)
                     }
                 }
@@ -488,7 +492,7 @@ private fun ColumnScope.OptionsTab(
         listOf(
             NavigationEntry("新增價差", "記錄一組新的價差單") { dialogs.adding = true },
             NavigationEntry("風險預算與組數試算", "Call／Put 預算、可做幾組") { onOpen(HedgeDetail.OPTION_BUDGET) },
-            NavigationEntry("取利與資金分配", "記錄取利、預留／買回／可花") { onOpen(HedgeDetail.OPTION_CASH) },
+            NavigationEntry("取利與資金分配", "記錄取利、預留／買回／可花、已平倉") { onOpen(HedgeDetail.OPTION_CASH) },
             NavigationEntry("捐款", "每年的捐款目標與已撥紀錄") { onOpen(HedgeDetail.OPTION_DONATION) }
         )
     )
