@@ -22,7 +22,8 @@ class FuturesDisplayPreferencesImpl @Inject constructor(
         dataStore.edit { it[GROUPED] = grouped }
     }
 
-    override val optionClosedGroupedFlow: Flow<Boolean> = dataStore.data.map { it[OPTION_CLOSED_GROUPED] ?: false }
+    /** 選擇權已平倉預設「彙總」（2026-12-18） */
+    override val optionClosedGroupedFlow: Flow<Boolean> = dataStore.data.map { it[OPTION_CLOSED_GROUPED] ?: true }
 
     override suspend fun setOptionClosedGrouped(grouped: Boolean) {
         dataStore.edit { it[OPTION_CLOSED_GROUPED] = grouped }
@@ -30,6 +31,7 @@ class FuturesDisplayPreferencesImpl @Inject constructor(
 
     private companion object {
         val GROUPED = booleanPreferencesKey("hedge_futures_positions_grouped")
-        val OPTION_CLOSED_GROUPED = booleanPreferencesKey("hedge_option_closed_grouped")
+        // 2026-12-18 改預設為彙總時換新 key，舊的「明細」選擇不沿用
+        val OPTION_CLOSED_GROUPED = booleanPreferencesKey("hedge_option_closed_grouped_v2")
     }
 }
