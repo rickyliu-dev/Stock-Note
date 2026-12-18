@@ -40,11 +40,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.stock.core.domain.totalasset.TotalAssetChartValue
 import com.example.stock.core.domain.totalasset.TotalAssetRange
 import com.example.stock.core.domain.totalasset.TotalAssetSnapshot
 import com.example.stock.feature.hedge.common.HedgeFormat
 import com.example.stock.feature.hedge.common.HedgeHint
 import com.example.stock.feature.hedge.common.HedgeLabelValue
+import com.example.stock.feature.hedge.common.HedgeRoutes
 import com.example.stock.feature.hedge.common.HedgeScaffold
 import com.example.stock.feature.hedge.common.HedgeSectionCard
 import com.example.stock.feature.home.component.ChartPointLocator
@@ -57,10 +59,12 @@ private val LineColor = Color(0xFF2196F3)
 /**
  * 整體資產頁（2026-12-18，只有 Pro）：期貨權益數＋現金＋選的帳戶股票現值，看區間第一天到最後一天的漲跌 %。
  * 和首頁各帳戶的資產走勢分開，方便對照。入口在避險頁期貨分頁底下的清單。
+ * 2026-12-18：多顯示質押和貸款的負債與淨值，圖可以切換畫資產或淨值。
  */
 @Composable
 fun TotalAssetScreen(
     onBack: () -> Unit,
+    onNavigate: (String) -> Unit,
     viewModel: TotalAssetViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -80,8 +84,16 @@ fun TotalAssetScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            LatestSection(uiState.latest)
-            ChartSection(uiState = uiState, onRangeSelected = viewModel::selectRange)
+            LatestSection(
+                latest = uiState.latest,
+                hasDebtRecords = uiState.hasDebtRecords,
+                onManageDebts = { onNavigate(HedgeRoutes.DEBTS) }
+            )
+            ChartSection(
+                uiState = uiState,
+                onRangeSelected = viewModel::selectRange,
+                onValueSelected = viewModel::selectChartValue
+            )
             AccountsSection(
                 uiState = uiState,
                 onCheckedChange = viewModel::setAccountChecked,
@@ -96,10 +108,11 @@ fun TotalAssetScreen(
 }
 
 @Composable
-private fun LatestSection(latest: TotalAssetSnapshot?) {
+private fun LatestSection(latest: TotalAssetSnapshot?, hasDebtRecords: Boolean, onManageDebts: () -> Unit) {
     HedgeSectionCard(title = "今天") {
         if (latest == null) {
             HedgeHint("還沒有紀錄。")
+            TextButton(onClick = onManageDebts) { Text("管理質押和貸款") }
             return@HedgeSectionCard
         }
         HedgeLabelValue("期貨權益數", HedgeFormat.money(latest.futuresEquity))
@@ -108,14 +121,31 @@ private fun LatestSection(latest: TotalAssetSnapshot?) {
         }
         HedgeLabelValue("現金", HedgeFormat.money(latest.cash))
         HedgeLabelValue("股票現值", HedgeFormat.money(latest.stockValue))
-        HedgeLabelValue("合計", HedgeFormat.money(latest.total), emphasized = true)
+        HedgeLabelValue("資產合計", HedgeFormat.money(latest.total), emphasized = true)
+        HedgeLabelValue("負債（質押＋貸款）", HedgeFormat.money(-(latest.debt ?: 0L)))
+        HedgeLabelValue("淨值", HedgeFormat.money(latest.net), emphasized = true)
+        if (!hasDebtRecords) HedgeHint("還沒有質押或貸款紀錄，淨值和資產合計一樣。")
         HedgeHint("${latest.date} 存的；期貨權益數用避險頁的估算權益數，估算不出來時用最後一次輸入的。")
+        TextButton(onClick = onManageDebts) { Text("管理質押和貸款") }
     }
 }
 
 @Composable
-private fun ChartSection(uiState: TotalAssetUiState, onRangeSelected: (TotalAssetRange) -> Unit) {
+private fun ChartSection(
+    uiState: TotalAssetUiState,
+    onRangeSelected: (TotalAssetRange) -> Unit,
+    onValueSelected: (TotalAssetChartValue) -> Unit
+) {
     HedgeSectionCard(title = "區間漲跌") {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TotalAssetChartValue.entries.forEach { value ->
+                FilterChip(
+                    selected = uiState.chartValue == value,
+                    onClick = { onValueSelected(value) },
+                    label = { Text(value.label) }
+                )
+            }
+        }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
             TotalAssetRange.entries.forEach { range ->
                 FilterChip(
@@ -149,28 +179,35 @@ private fun ChartSection(uiState: TotalAssetUiState, onRangeSelected: (TotalAsse
                     textAlign = TextAlign.Center
                 )
             } else {
-                TotalAssetLineChart(points = uiState.points, percents = uiState.percents)
+                TotalAssetLineChart(points = uiState.points, percents = uiState.percents, value = uiState.chartValue)
             }
         }
-        HedgeHint("以區間第一天為 0%，看合計往上或往下多少。點一下或按住拖動看每天的數字。")
+        HedgeHint(
+            "以區間第一天為 0%，看${uiState.chartValue.label}往上或往下多少。點一下或按住拖動看每天的數字。" +
+                "淨值 = 資產合計 − 質押和貸款；用質押借錢買股票時，資產會變多，淨值不會。"
+        )
     }
 }
 
 /**
- * 折線圖：有百分比時畫百分比並加一條 0% 虛線；第一天合計 ≤ 0 算不出百分比時改畫金額。
+ * 折線圖：有百分比時畫百分比並加一條 0% 虛線；第一天 ≤ 0 算不出百分比時改畫金額（淨值可能是負的）。
  * 點一下選最近的點，按住後拖動可沿線移動，再點同一點取消（同首頁資產走勢）。
  */
 @Composable
-private fun TotalAssetLineChart(points: List<TotalAssetSnapshot>, percents: List<Double>) {
+private fun TotalAssetLineChart(
+    points: List<TotalAssetSnapshot>,
+    percents: List<Double>,
+    value: TotalAssetChartValue
+) {
     val usePercent = percents.size == points.size
-    val values = if (usePercent) percents else points.map { it.total.toDouble() }
-    var selected by remember(points) { mutableStateOf<Int?>(null) }
+    val values = if (usePercent) percents else points.map { value.of(it).toDouble() }
+    var selected by remember(points, value) { mutableStateOf<Int?>(null) }
 
     Column(modifier = Modifier.fillMaxSize()) {
         val label = selected?.let { index ->
             val point = points[index]
             val percentText = if (usePercent) "  ${signedPercent(percents[index])}" else ""
-            "${point.date}  ${HedgeFormat.money(point.total)}$percentText"
+            "${point.date}  ${HedgeFormat.money(value.of(point))}$percentText"
         } ?: " "
         Text(
             text = label,
@@ -183,13 +220,13 @@ private fun TotalAssetLineChart(points: List<TotalAssetSnapshot>, percents: List
                 .fillMaxWidth()
                 .weight(1f)
                 .padding(8.dp)
-                .pointerInput(points) {
+                .pointerInput(points, value) {
                     detectTapGestures { offset ->
                         val index = ChartPointLocator.nearestIndex(offset.x, size.width.toFloat(), values.size)
                         selected = if (index == selected) null else index
                     }
                 }
-                .pointerInput(points) {
+                .pointerInput(points, value) {
                     detectDragGesturesAfterLongPress(
                         onDragStart = { offset ->
                             selected = ChartPointLocator.nearestIndex(offset.x, size.width.toFloat(), values.size)

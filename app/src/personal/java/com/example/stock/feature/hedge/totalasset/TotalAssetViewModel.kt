@@ -3,11 +3,13 @@ package com.example.stock.feature.hedge.totalasset
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.stock.core.domain.debt.DebtRepository
 import com.example.stock.core.domain.hedge.repository.HedgeClock
 import com.example.stock.core.domain.hedge.repository.SpotHoldingsSource
 import com.example.stock.core.domain.totalasset.RecordTotalAssetSnapshotUseCase
 import com.example.stock.core.domain.totalasset.TotalAssetCalculator
 import com.example.stock.core.domain.totalasset.TotalAssetChartCalculator
+import com.example.stock.core.domain.totalasset.TotalAssetChartValue
 import com.example.stock.core.domain.totalasset.TotalAssetRange
 import com.example.stock.core.domain.totalasset.TotalAssetRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -19,6 +21,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
@@ -30,26 +33,36 @@ class TotalAssetViewModel @Inject constructor(
     private val repository: TotalAssetRepository,
     private val spotHoldingsSource: SpotHoldingsSource,
     private val recordSnapshot: RecordTotalAssetSnapshotUseCase,
+    debtRepository: DebtRepository,
     private val clock: HedgeClock
 ) : ViewModel() {
 
-    private val range = MutableStateFlow(TotalAssetRange.MONTH)
+    /** 圖的選項：區間、畫資產還是淨值 */
+    private data class ChartOptions(
+        val range: TotalAssetRange = TotalAssetRange.MONTH,
+        val value: TotalAssetChartValue = TotalAssetChartValue.ASSET
+    )
+
+    private val options = MutableStateFlow(ChartOptions())
 
     val uiState: StateFlow<TotalAssetUiState> = combine(
         repository.observeSnapshots(),
         repository.observeSelectedAccountIds(),
         spotHoldingsSource.observeAccounts(),
-        range
-    ) { snapshots, selected, accounts, selectedRange ->
-        val points = TotalAssetChartCalculator.inRange(snapshots, selectedRange, clock.today())
+        debtRepository.observeAll(),
+        options
+    ) { snapshots, selected, accounts, debts, chartOptions ->
+        // v26 以前存的點沒有負債：用現在的負債紀錄推回那天
+        val filled = TotalAssetCalculator.fillMissingDebt(snapshots, debts)
+        val points = TotalAssetChartCalculator.inRange(filled, chartOptions.range, clock.today())
         val effective = TotalAssetCalculator.effectiveAccountIds(accounts, selected)
         TotalAssetUiState(
             isLoaded = true,
-            range = selectedRange,
+            range = chartOptions.range,
             points = points,
-            percents = TotalAssetChartCalculator.percentSeries(points),
-            periodChange = TotalAssetChartCalculator.periodChange(points),
-            latest = snapshots.maxByOrNull { it.date },
+            percents = TotalAssetChartCalculator.percentSeries(points, chartOptions.value),
+            periodChange = TotalAssetChartCalculator.periodChange(points, chartOptions.value),
+            latest = filled.maxByOrNull { it.date },
             accounts = TotalAssetCalculator.selectableAccounts(accounts).map {
                 TotalAssetAccountRow(
                     accountId = it.id,
@@ -58,7 +71,9 @@ class TotalAssetViewModel @Inject constructor(
                     hasCash = it.cashManagementEnabled
                 )
             },
-            followsAllAccounts = selected == null
+            followsAllAccounts = selected == null,
+            chartValue = chartOptions.value,
+            hasDebtRecords = debts.isNotEmpty()
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), TotalAssetUiState())
 
@@ -67,7 +82,11 @@ class TotalAssetViewModel @Inject constructor(
     }
 
     fun selectRange(newRange: TotalAssetRange) {
-        range.value = newRange
+        options.update { it.copy(range = newRange) }
+    }
+
+    fun selectChartValue(value: TotalAssetChartValue) {
+        options.update { it.copy(value = value) }
     }
 
     /** 勾／取消一個帳戶；第一次改的時候，把「全部」換成明確的清單 */

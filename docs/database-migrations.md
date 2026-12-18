@@ -34,6 +34,7 @@
 | DB 版本 | 說明 |
 |---|---|
 | 25 | 基準版本（更舊的版本沒有遷移路徑，不支援直接升級） |
+| 26 | 質押和貸款（手寫 `HedgeMigration25To26`，2026-12-18）：新增 debt_record（id 自動產生、type PLEDGE／LOAN、name、principal、annualRateBp、startDate ISO、termMonths／monthlyPayment／pledgedSymbol／pledgedShares 可為 null、note）；total_asset_snapshot 加 debt（INTEGER，可為 null；舊的點是 null，畫面用負債紀錄推回那天）。不動舊資料。`26.json` 第一次編譯時產生，和 `23.json` ~ `25.json` 一起 commit |
 | 26 | transactions 新增 (accountId, symbol, date) 索引（AutoMigration） |
 | 27 | 新增 asset_snapshots 資產走勢表，主鍵 (accountId, date)，刪除帳戶時一併刪除（AutoMigration） |
 | 28 | asset_snapshots 新增可為 null 的 investedCapital（投入本金＝總資產 − 累積損益；舊資料為 null）（AutoMigration，雜項 12） |

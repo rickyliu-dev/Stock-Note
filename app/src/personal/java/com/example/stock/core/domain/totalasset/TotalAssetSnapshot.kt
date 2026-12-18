@@ -10,13 +10,20 @@ import kotlinx.datetime.LocalDate
  * @param cash 選的帳戶的現金合計（元，只算開現金管理的新台幣帳戶）
  * @param stockValue 選的帳戶的股票現值合計（元，只算新台幣帳戶；沒有報價的用平均成本，同核心）
  * @param hasFuturesEquity 當天有沒有權益數可用；沒有時 futuresEquity 是 0，畫面要提示
+ * @param debt 當天質押＋貸款的剩餘合計（元，2026-12-18 v26 起存）；null 代表存的時候還沒有負債功能，
+ *   畫面用現在的負債紀錄推回那天的數字（TotalAssetCalculator.fillMissingDebt）
  */
 data class TotalAssetSnapshot(
     val date: LocalDate,
     val futuresEquity: Long,
     val cash: Long,
     val stockValue: Long,
-    val hasFuturesEquity: Boolean = true
+    val hasFuturesEquity: Boolean = true,
+    val debt: Long? = null
 ) {
+    /** 資產合計（不扣負債） */
     val total: Long get() = futuresEquity + cash + stockValue
+
+    /** 淨值 = 資產合計 − 負債；debt 是 null 時當 0（先用 fillMissingDebt 補） */
+    val net: Long get() = total - (debt ?: 0L)
 }

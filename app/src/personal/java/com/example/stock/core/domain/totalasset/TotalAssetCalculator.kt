@@ -1,5 +1,7 @@
 package com.example.stock.core.domain.totalasset
 
+import com.example.stock.core.domain.debt.DebtCalculator
+import com.example.stock.core.domain.debt.DebtRecord
 import com.example.stock.core.domain.hedge.model.SpotAccount
 import com.example.stock.core.domain.hedge.model.SpotHolding
 import java.math.BigDecimal
@@ -29,6 +31,7 @@ object TotalAssetCalculator {
 
     /**
      * @param futuresEquity 期貨權益數；null 代表還沒有任何權益數紀錄，當 0 算並標示
+     * @param debt 質押＋貸款剩餘合計（2026-12-18）；不分帳戶，全部負債都算
      */
     fun compute(
         date: LocalDate,
@@ -36,7 +39,8 @@ object TotalAssetCalculator {
         holdings: List<SpotHolding>,
         cashBalances: Map<Long, BigDecimal>,
         selected: Set<Long>?,
-        futuresEquity: Long?
+        futuresEquity: Long?,
+        debt: Long? = null
     ): TotalAssetSnapshot {
         val ids = effectiveAccountIds(accounts, selected)
         val cashAccounts = accounts.filter { it.id in ids && it.cashManagementEnabled }.map { it.id }
@@ -49,9 +53,17 @@ object TotalAssetCalculator {
             futuresEquity = futuresEquity ?: 0L,
             cash = cash.toWholeYuan(),
             stockValue = stockValue.toWholeYuan(),
-            hasFuturesEquity = futuresEquity != null
+            hasFuturesEquity = futuresEquity != null,
+            debt = debt
         )
     }
+
+    /**
+     * v26 以前存的紀錄沒有負債（debt = null）：用現在的負債紀錄推回那天的剩餘（2026-12-18）。
+     * 貸款照攤還算得準；質押用現在的借款金額，借款日以後都算。
+     */
+    fun fillMissingDebt(snapshots: List<TotalAssetSnapshot>, records: List<DebtRecord>): List<TotalAssetSnapshot> =
+        snapshots.map { if (it.debt != null) it else it.copy(debt = DebtCalculator.totalDebt(records, it.date)) }
 
     private fun BigDecimal.toWholeYuan(): Long = setScale(0, RoundingMode.HALF_UP).toLong()
 }

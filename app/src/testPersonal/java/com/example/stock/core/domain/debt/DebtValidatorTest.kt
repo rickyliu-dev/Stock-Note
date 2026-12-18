@@ -1,0 +1,65 @@
+package com.example.stock.core.domain.debt
+
+import com.example.stock.core.domain.hedge.model.HedgeInputException
+import kotlinx.datetime.LocalDate
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Test
+
+class DebtValidatorTest {
+
+    private val base = DebtRecord(
+        type = DebtType.PLEDGE,
+        name = "  元大質押 ",
+        principal = 500_000L,
+        annualRateBp = 398L,
+        startDate = LocalDate(2026, 11, 1),
+        termMonths = 12,
+        monthlyPayment = 100L,
+        pledgedSymbol = " 0050 ",
+        pledgedShares = 5_000L
+    )
+
+    @Test
+    fun `質押：清掉貸款欄位，代號去空白`() {
+        val result = DebtValidator.normalize(base)
+        assertEquals("元大質押", result.name)
+        assertEquals("0050", result.pledgedSymbol)
+        assertNull(result.termMonths)
+        assertNull(result.monthlyPayment)
+    }
+
+    @Test
+    fun `貸款：清掉質押欄位`() {
+        val result = DebtValidator.normalize(base.copy(type = DebtType.LOAN))
+        assertNull(result.pledgedSymbol)
+        assertNull(result.pledgedShares)
+        assertEquals(12, result.termMonths)
+    }
+
+    @Test
+    fun `名稱、金額、利率、期數要合理`() {
+        assertThrows(HedgeInputException::class.java) { DebtValidator.normalize(base.copy(name = " ")) }
+        assertThrows(HedgeInputException::class.java) { DebtValidator.normalize(base.copy(principal = 0L)) }
+        assertThrows(HedgeInputException::class.java) { DebtValidator.normalize(base.copy(annualRateBp = 10_001L)) }
+        assertThrows(HedgeInputException::class.java) {
+            DebtValidator.normalize(base.copy(type = DebtType.LOAN, termMonths = 0))
+        }
+        assertThrows(HedgeInputException::class.java) {
+            DebtValidator.normalize(base.copy(type = DebtType.LOAN, monthlyPayment = 0L))
+        }
+    }
+
+    @Test
+    fun `質押代號和股數要一起填`() {
+        assertThrows(HedgeInputException::class.java) { DebtValidator.normalize(base.copy(pledgedShares = null)) }
+        val none = DebtValidator.normalize(base.copy(pledgedSymbol = "", pledgedShares = null))
+        assertNull(none.pledgedSymbol)
+    }
+
+    @Test
+    fun `利率 0 可以（向親友借）`() {
+        assertEquals(0L, DebtValidator.normalize(base.copy(type = DebtType.LOAN, annualRateBp = 0L)).annualRateBp)
+    }
+}

@@ -19,7 +19,9 @@ data class TotalAssetSnapshotEntity(
     /** 選的帳戶股票現值合計（元） */
     val stockValue: Long,
     /** 當天有沒有權益數紀錄（0／1）；沒有時 futuresEquity 存 0 */
-    val hasFuturesEquity: Boolean
+    val hasFuturesEquity: Boolean,
+    /** 當天質押＋貸款剩餘合計（元，v26 加）；v26 以前存的是 null */
+    val debt: Long? = null
 )
 
 /**

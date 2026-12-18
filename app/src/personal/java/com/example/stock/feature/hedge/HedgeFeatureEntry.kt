@@ -13,6 +13,7 @@ import androidx.navigation.compose.navigation
 import com.example.stock.feature.hedge.cash.HedgeCashAccountsScreen
 import com.example.stock.feature.hedge.common.HedgeRoutes
 import com.example.stock.feature.hedge.common.HedgeThemed
+import com.example.stock.feature.hedge.debt.DebtsScreen
 import com.example.stock.feature.hedge.futures.FuturesPositionsScreen
 import com.example.stock.feature.hedge.history.HedgeHistoryScreen
 import com.example.stock.feature.hedge.overview.HedgeOverviewScreen
@@ -66,7 +67,8 @@ class HedgeFeatureEntry @Inject constructor() : FeatureEntry {
             hedgeScreen(HedgeRoutes.SIMULATION) { HedgeSimulationScreen(onBack = onBack) }
             hedgeScreen(HedgeRoutes.CASH_ACCOUNTS) { HedgeCashAccountsScreen(onBack = onBack) }
             hedgeScreen(HedgeRoutes.TRANSFERS) { FuturesCashTransfersScreen(onBack = onBack) }
-            hedgeScreen(HedgeRoutes.TOTAL_ASSET) { TotalAssetScreen(onBack = onBack) }
+            hedgeScreen(HedgeRoutes.TOTAL_ASSET) { TotalAssetScreen(onBack = onBack, onNavigate = onNavigate) }
+            hedgeScreen(HedgeRoutes.DEBTS) { DebtsScreen(onBack = onBack) }
         }
     }
 }

@@ -15,6 +15,17 @@ enum class TotalAssetRange(val label: String, private val period: DatePeriod?) {
     fun startDate(today: LocalDate): LocalDate? = period?.let { today.minus(it) }
 }
 
+/** 圖要畫哪個數字（2026-12-18）：資產合計，或扣掉質押和貸款的淨值 */
+enum class TotalAssetChartValue(val label: String) {
+    ASSET("資產"),
+    NET("淨值");
+
+    fun of(snapshot: TotalAssetSnapshot): Long = when (this) {
+        ASSET -> snapshot.total
+        NET -> snapshot.net
+    }
+}
+
 /**
  * 區間內的變化：以區間第一天為基準。
  * @param percent 第一天合計是 0 或負數時算不出百分比，為 null
@@ -39,25 +50,33 @@ object TotalAssetChartCalculator {
     }
 
     /**
-     * 每一天相對區間第一天的漲跌 %：(當天合計 ÷ 第一天合計 − 1) × 100。
-     * 第一天合計 ≤ 0 時算不出來，回傳空清單（畫面改顯示金額）。
+     * 每一天相對區間第一天的漲跌 %：(當天 ÷ 第一天 − 1) × 100；value 選資產合計或淨值。
+     * 第一天 ≤ 0 時算不出來，回傳空清單（畫面改顯示金額）。
      */
-    fun percentSeries(points: List<TotalAssetSnapshot>): List<Double> {
-        val base = points.firstOrNull()?.total ?: return emptyList()
+    fun percentSeries(
+        points: List<TotalAssetSnapshot>,
+        value: TotalAssetChartValue = TotalAssetChartValue.ASSET
+    ): List<Double> {
+        val base = points.firstOrNull()?.let(value::of) ?: return emptyList()
         if (base <= 0L) return emptyList()
-        return points.map { (it.total.toDouble() / base - 1.0) * 100.0 }
+        return points.map { (value.of(it).toDouble() / base - 1.0) * 100.0 }
     }
 
-    fun periodChange(points: List<TotalAssetSnapshot>): TotalAssetPeriodChange? {
+    fun periodChange(
+        points: List<TotalAssetSnapshot>,
+        value: TotalAssetChartValue = TotalAssetChartValue.ASSET
+    ): TotalAssetPeriodChange? {
         if (points.size < 2) return null
         val first = points.first()
         val last = points.last()
+        val startTotal = value.of(first)
+        val endTotal = value.of(last)
         return TotalAssetPeriodChange(
             startDate = first.date,
             endDate = last.date,
-            startTotal = first.total,
-            endTotal = last.total,
-            percent = if (first.total > 0L) (last.total.toDouble() / first.total - 1.0) * 100.0 else null
+            startTotal = startTotal,
+            endTotal = endTotal,
+            percent = if (startTotal > 0L) (endTotal.toDouble() / startTotal - 1.0) * 100.0 else null
         )
     }
 }

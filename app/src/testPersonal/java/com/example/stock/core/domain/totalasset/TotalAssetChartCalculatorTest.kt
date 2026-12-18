@@ -62,4 +62,32 @@ class TotalAssetChartCalculatorTest {
     fun `只有一天時沒有區間變化`() {
         assertNull(TotalAssetChartCalculator.periodChange(points.take(1)))
     }
+
+    @Test
+    fun `淨值：資產扣負債後看漲跌`() {
+        val withDebt = listOf(
+            TotalAssetSnapshot(LocalDate(2026, 12, 1), 0L, 0L, 1_000_000L, debt = 500_000L),
+            // 質押借 200,000 買股票：資產多 200,000，淨值不變
+            TotalAssetSnapshot(LocalDate(2026, 12, 18), 0L, 0L, 1_200_000L, debt = 700_000L)
+        )
+        assertEquals(
+            listOf(0.0, 20.0),
+            TotalAssetChartCalculator.percentSeries(withDebt, TotalAssetChartValue.ASSET).map { Math.round(it * 100) / 100.0 }
+        )
+        assertEquals(listOf(0.0, 0.0), TotalAssetChartCalculator.percentSeries(withDebt, TotalAssetChartValue.NET))
+        val change = TotalAssetChartCalculator.periodChange(withDebt, TotalAssetChartValue.NET)!!
+        assertEquals(500_000L, change.startTotal)
+        assertEquals(0L, change.change)
+    }
+
+    @Test
+    fun `淨值第一天是負的時算不出百分比`() {
+        val negative = listOf(
+            TotalAssetSnapshot(LocalDate(2026, 12, 1), 0L, 0L, 100_000L, debt = 300_000L),
+            TotalAssetSnapshot(LocalDate(2026, 12, 18), 0L, 0L, 150_000L, debt = 300_000L)
+        )
+        assertTrue(TotalAssetChartCalculator.percentSeries(negative, TotalAssetChartValue.NET).isEmpty())
+        assertNull(TotalAssetChartCalculator.periodChange(negative, TotalAssetChartValue.NET)!!.percent)
+    }
 }
+

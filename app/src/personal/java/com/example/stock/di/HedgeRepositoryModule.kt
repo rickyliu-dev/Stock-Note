@@ -15,6 +15,8 @@ import com.example.stock.core.data.hedge.HedgeCashAccountConfigRepositoryImpl
 import com.example.stock.core.data.hedge.HedgeCashBalanceRepositoryImpl
 import com.example.stock.core.data.hedge.HedgeQuoteRefreshHook
 import com.example.stock.core.data.hedge.TotalAssetRepositoryImpl
+import com.example.stock.core.data.hedge.DebtRepositoryImpl
+import com.example.stock.core.domain.debt.DebtRepository
 import com.example.stock.core.domain.totalasset.TotalAssetRepository
 import com.example.stock.core.data.hedge.HedgeRatioPresetRepositoryImpl
 import com.example.stock.core.data.hedge.HedgeRulesRepositoryImpl
@@ -169,4 +171,8 @@ abstract class HedgeRepositoryModule {
     // 2026-12-18：整體資產（含避險）每日紀錄與帳戶選擇
     @Binds
     abstract fun bindTotalAssetRepository(impl: TotalAssetRepositoryImpl): TotalAssetRepository
+
+    // 2026-12-18：質押和貸款
+    @Binds
+    abstract fun bindDebtRepository(impl: DebtRepositoryImpl): DebtRepository
 }

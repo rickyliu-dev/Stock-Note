@@ -37,7 +37,8 @@ private fun TotalAssetSnapshotEntity.toDomain() = TotalAssetSnapshot(
     futuresEquity = futuresEquity,
     cash = cash,
     stockValue = stockValue,
-    hasFuturesEquity = hasFuturesEquity
+    hasFuturesEquity = hasFuturesEquity,
+    debt = debt
 )
 
 private fun TotalAssetSnapshot.toEntity() = TotalAssetSnapshotEntity(
@@ -45,5 +46,6 @@ private fun TotalAssetSnapshot.toEntity() = TotalAssetSnapshotEntity(
     futuresEquity = futuresEquity,
     cash = cash,
     stockValue = stockValue,
-    hasFuturesEquity = hasFuturesEquity
+    hasFuturesEquity = hasFuturesEquity,
+    debt = debt
 )

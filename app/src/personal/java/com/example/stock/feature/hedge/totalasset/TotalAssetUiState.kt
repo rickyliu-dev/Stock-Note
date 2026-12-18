@@ -1,5 +1,6 @@
 package com.example.stock.feature.hedge.totalasset
 
+import com.example.stock.core.domain.totalasset.TotalAssetChartValue
 import com.example.stock.core.domain.totalasset.TotalAssetPeriodChange
 import com.example.stock.core.domain.totalasset.TotalAssetRange
 import com.example.stock.core.domain.totalasset.TotalAssetSnapshot
@@ -16,10 +17,12 @@ data class TotalAssetAccountRow(
 /**
  * 整體資產頁（2026-12-18）。
  *
- * @param points 區間內的紀錄，由舊到新
+ * @param points 區間內的紀錄，由舊到新；debt 已經補好（舊的點用負債紀錄推回）
  * @param percents 和 points 一一對應的漲跌 %（相對區間第一天）；第一天合計 ≤ 0 時是空清單
  * @param latest 最新一筆（通常是今天）
  * @param followsAllAccounts 還沒選過帳戶：預設全部新台幣帳戶，之後新增的帳戶也自動算
+ * @param chartValue 圖畫資產合計或淨值（2026-12-18）
+ * @param hasDebtRecords 有沒有任何質押或貸款紀錄
  */
 data class TotalAssetUiState(
     val isLoaded: Boolean = false,
@@ -29,5 +32,7 @@ data class TotalAssetUiState(
     val periodChange: TotalAssetPeriodChange? = null,
     val latest: TotalAssetSnapshot? = null,
     val accounts: List<TotalAssetAccountRow> = emptyList(),
-    val followsAllAccounts: Boolean = true
+    val followsAllAccounts: Boolean = true,
+    val chartValue: TotalAssetChartValue = TotalAssetChartValue.ASSET,
+    val hasDebtRecords: Boolean = false
 )

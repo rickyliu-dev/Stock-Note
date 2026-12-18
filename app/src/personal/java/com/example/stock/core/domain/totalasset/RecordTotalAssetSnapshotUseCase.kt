@@ -1,5 +1,7 @@
 package com.example.stock.core.domain.totalasset
 
+import com.example.stock.core.domain.debt.DebtCalculator
+import com.example.stock.core.domain.debt.DebtRepository
 import com.example.stock.core.domain.hedge.model.HedgeOverview
 import com.example.stock.core.domain.hedge.repository.HedgeClock
 import com.example.stock.core.domain.hedge.repository.SpotHoldingsSource
@@ -15,18 +17,22 @@ class RecordTotalAssetSnapshotUseCase @Inject constructor(
     private val observeHedgeOverview: ObserveHedgeOverviewUseCase,
     private val spotHoldingsSource: SpotHoldingsSource,
     private val repository: TotalAssetRepository,
+    private val debtRepository: DebtRepository,
     private val clock: HedgeClock
 ) {
 
     suspend operator fun invoke(): TotalAssetSnapshot {
         val overview = observeHedgeOverview().first()
+        val today = clock.today()
         val snapshot = TotalAssetCalculator.compute(
-            date = clock.today(),
+            date = today,
             accounts = spotHoldingsSource.observeAccounts().first(),
             holdings = spotHoldingsSource.observeHoldings().first(),
             cashBalances = spotHoldingsSource.observeCashBalances().first(),
             selected = repository.observeSelectedAccountIds().first(),
-            futuresEquity = futuresEquity(overview)
+            futuresEquity = futuresEquity(overview),
+            // 2026-12-18：質押＋貸款今天的剩餘，一起存，之後改負債紀錄不會改到過去的點
+            debt = DebtCalculator.totalDebt(debtRepository.observeAll().first(), today)
         )
         repository.save(snapshot)
         return snapshot

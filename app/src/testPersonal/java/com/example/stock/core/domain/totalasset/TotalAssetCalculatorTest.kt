@@ -1,5 +1,7 @@
 package com.example.stock.core.domain.totalasset
 
+import com.example.stock.core.domain.debt.DebtRecord
+import com.example.stock.core.domain.debt.DebtType
 import com.example.stock.core.domain.hedge.model.SpotAccount
 import com.example.stock.core.domain.hedge.model.SpotHolding
 import java.math.BigDecimal
@@ -74,5 +76,41 @@ class TotalAssetCalculatorTest {
 
         assertEquals(0L, result.futuresEquity)
         assertFalse(result.hasFuturesEquity)
+    }
+
+    @Test
+    fun `負債一起存，淨值是資產合計扣負債`() {
+        val result = TotalAssetCalculator.compute(day, accounts, holdings, cash, null, 120_000L, debt = 800_000L)
+
+        assertEquals(800_000L, result.debt)
+        assertEquals(result.total - 800_000L, result.net)
+    }
+
+    @Test
+    fun `舊的點沒有負債時用負債紀錄推回那天，有存的不動`() {
+        val loan = DebtRecord(
+            type = DebtType.LOAN,
+            name = "信貸",
+            principal = 300_000L,
+            annualRateBp = 240L,
+            startDate = LocalDate(2026, 1, 15),
+            termMonths = 84
+        )
+        val pledge = DebtRecord(
+            type = DebtType.PLEDGE,
+            name = "質押",
+            principal = 500_000L,
+            annualRateBp = 398L,
+            startDate = LocalDate(2026, 12, 18)
+        )
+        val old = TotalAssetSnapshot(LocalDate(2026, 2, 15), futuresEquity = 0L, cash = 0L, stockValue = 1_000_000L)
+        val saved = old.copy(date = day, debt = 123L)
+
+        val filled = TotalAssetCalculator.fillMissingDebt(listOf(old, saved), listOf(loan, pledge))
+
+        // 2/15 繳完第一期剩 296,717；質押 12/18 才借，那天不算
+        assertEquals(296_717L, filled[0].debt)
+        assertEquals(1_000_000L - 296_717L, filled[0].net)
+        assertEquals(123L, filled[1].debt)
     }
 }
