@@ -6,9 +6,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -17,10 +21,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.stock.core.domain.hedge.calc.OptionIndexDistanceCalculator
 import com.example.stock.core.domain.hedge.calc.OptionRiskBudgetCalculator
@@ -30,9 +36,9 @@ import com.example.stock.core.domain.hedge.calc.OptionTakeProfitCalculator
 import com.example.stock.core.domain.hedge.calc.Times100Parser
 import com.example.stock.core.domain.hedge.model.OptionBudgetStatus
 import com.example.stock.core.domain.hedge.model.OptionIncomeAllocation
-import com.example.stock.core.domain.hedge.model.OptionIndexZone
 import com.example.stock.core.domain.hedge.model.OptionIncomeTransfer
 import com.example.stock.core.domain.hedge.model.OptionIncomeTransferKind
+import com.example.stock.core.domain.hedge.model.OptionIndexZone
 import com.example.stock.core.domain.hedge.model.OptionRentConfig
 import com.example.stock.core.domain.hedge.model.OptionRentOverview
 import com.example.stock.core.domain.hedge.model.OptionRiskBudget
@@ -290,6 +296,8 @@ private fun TrialSection(budget: OptionRiskBudget, config: OptionRentConfig, ind
 /**
  * 資金分配（2026-12-14 決定）：兩筆錢各用一組固定比例。
  * 取利扣掉預留金後分可花與買回；結算回收（退回的預留金 ＋ 結算損益）分留存、買回、可花。捐款從可花出。
+ * 2026-12-18 精簡：最上面只放可花欠額、買回現貨欠額（各配一個記錄按鈕）和虧損準備餘額；
+ * 取利、結算回收、應得／已花等數字收進「怎麼算的」，點開才看到（OptionAllocationStepsText）。計算不變。
  */
 @Composable
 private fun AllocationSection(
@@ -302,23 +310,13 @@ private fun AllocationSection(
     onDeleteTransfer: (OptionIncomeTransfer) -> Unit
 ) {
     val error = MaterialTheme.colorScheme.error
+    var showingSteps by rememberSaveable { mutableStateOf(false) }
     HedgeSectionCard(title = "資金分配", info = OptionFormulaText.allocation(allocation, config)) {
-        Text("取利（突破後賣現貨）", style = MaterialTheme.typography.titleSmall)
-        HedgeLabelValue("取利實收合計", HedgeFormat.money(allocation.takeProfitTotal))
-        HedgeLabelValue("預留金（未平倉）", HedgeFormat.money(allocation.reserved))
-        HedgeLabelValue("取利可用", HedgeFormat.money(allocation.takeProfitAvailable), emphasized = true)
-        HedgeLabelValue("　可花／買回", "${HedgeFormat.money(allocation.takeProfitSpend)}／${HedgeFormat.money(allocation.takeProfitBuyBack)}")
-        HedgeHint("取利先扣這組最大虧損當預留金，剩下的照比例分。")
-        HorizontalDivider()
-        Text("結算回收（平倉後）", style = MaterialTheme.typography.titleSmall)
-        HedgeLabelValue("累計淨收租（已平倉）", HedgeFormat.signedMoney(cumulativeNetRent))
-        HedgeLabelValue("結算回收", HedgeFormat.money(allocation.settlementReturn), emphasized = true)
-        HedgeLabelValue(
-            "　留存／買回／可花",
-            "${HedgeFormat.money(allocation.rentKeep)}／${HedgeFormat.money(allocation.rentBuyBack)}／${HedgeFormat.money(allocation.rentSpend)}"
-        )
-        HedgeHint("結算回收 = 退回的預留金 ＋ 結算損益。虧滿由預留金付；沒被突破，預留金和租金都回來。")
-        HedgeLabelValue("超過預留金的虧損", HedgeFormat.money(allocation.lossBeyondReserve))
+        OwedRow("可花欠額", allocation.spendOwed, "記錄可花") { onRecord(OptionIncomeTransferKind.SPEND) }
+        if (allocation.spendOwed < 0L) {
+            HedgeHint("可花多花了 ${HedgeFormat.money(-allocation.spendOwed)}。", isError = true)
+        }
+        OwedRow("買回現貨欠額", allocation.buyBackOwed, "記錄買回") { onRecord(OptionIncomeTransferKind.BUY_BACK) }
         HedgeLabelValue(
             "虧損準備餘額",
             HedgeFormat.signedMoney(allocation.lossReserveBalance),
@@ -330,26 +328,43 @@ private fun AllocationSection(
                 isError = true
             )
         }
-        HorizontalDivider()
-        HedgeLabelValue(
-            "可花：應得／已花／已撥捐款",
-            "${HedgeFormat.money(allocation.spendShare)}／${HedgeFormat.money(allocation.spent)}／${HedgeFormat.money(allocation.donatedTotal)}"
-        )
-        HedgeLabelValue("可花欠額", HedgeFormat.signedMoney(allocation.spendOwed))
-        HedgeLabelValue("買回現貨：應得／已記", "${HedgeFormat.money(allocation.buyBackShare)}／${HedgeFormat.money(allocation.boughtBack)}")
-        HedgeLabelValue("買回現貨欠額", HedgeFormat.signedMoney(allocation.buyBackOwed))
-        HedgeHint("記錄買回會記一筆期貨出金，錢進你選的現金帳戶；買股票自己到交易紀錄照平常記。")
-        HedgeHint("可花不進空單取利的獎勵帳戶，另外記；從期貨帳戶出金時不要勾「空單取利出金」。")
-        HedgeHint("撥捐款從可花的錢裡出，在「捐款」那張卡記。")
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { onRecord(OptionIncomeTransferKind.SPEND) }, modifier = Modifier.weight(1f)) {
-                Text("記錄可花")
-            }
-            OutlinedButton(onClick = { onRecord(OptionIncomeTransferKind.BUY_BACK) }, modifier = Modifier.weight(1f)) {
-                Text("記錄買回")
-            }
+        if (transfers.isNotEmpty()) {
+            HorizontalDivider()
+            Text("可花／買回紀錄", style = MaterialTheme.typography.titleSmall)
+            TransferList(transfers, missingCoreTransferIds, onDeleteTransfer)
         }
-        TransferList(transfers, missingCoreTransferIds, onDeleteTransfer)
+        HorizontalDivider()
+        TextButton(onClick = { showingSteps = !showingSteps }) {
+            Text(if (showingSteps) "收起「怎麼算的」" else "怎麼算的")
+            Icon(
+                imageVector = if (showingSteps) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                contentDescription = null
+            )
+        }
+        if (showingSteps) {
+            val text = OptionAllocationStepsText.of(allocation, cumulativeNetRent)
+            text.steps.forEachIndexed { i, step ->
+                Text("${i + 1}. $step", style = MaterialTheme.typography.bodyMedium)
+            }
+            text.notes.forEach { HedgeHint(it) }
+        }
+    }
+}
+
+/** 一個欠額：左邊大字數字，右邊記錄按鈕。負數（多花／多記）用紅字 */
+@Composable
+private fun OwedRow(label: String, owed: Long, buttonLabel: String, onClick: () -> Unit) {
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                HedgeFormat.signedMoney(owed),
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                color = if (owed < 0L) MaterialTheme.colorScheme.error else Color.Unspecified
+            )
+        }
+        Button(onClick = onClick) { Text(buttonLabel) }
     }
 }
 
