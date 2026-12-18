@@ -51,7 +51,7 @@ import com.example.stock.core.data.swing.SwingWithdrawalMarkEntity
         DebtRecordEntity::class,
         HedgeWithdrawPresetEntity::class
     ],
-    version = 27,
+    version = 28,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -85,6 +85,7 @@ import com.example.stock.core.data.swing.SwingWithdrawalMarkEntity
         // 24 → 25（整體資產含避險）：新增 total_asset_snapshot、total_asset_config；手寫 HedgeMigration24To25，在 HedgeDatabaseModule 加入
         // 25 → 26（質押和貸款）：新增 debt_record、total_asset_snapshot 加 debt；手寫 HedgeMigration25To26，在 HedgeDatabaseModule 加入
         // 26 → 27（出金門檻預設組）：新增 hedge_withdraw_preset、hedge_rules 加 selectedWithdrawPresetId，現在的維持率三個門檻變成第一組；手寫 HedgeMigration26To27，在 HedgeDatabaseModule 加入
+        // 27 → 28（估算維持率不重複算收租）：margin_record 加 openSpreadIdsAtRecord；手寫 HedgeMigration27To28，在 HedgeDatabaseModule 加入
     ]
 )
 abstract class HedgeDatabase : RoomDatabase() {

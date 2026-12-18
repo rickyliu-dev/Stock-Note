@@ -36,11 +36,12 @@ object FuturesFormulaText {
         }
         return FormulaExplanation(
             title = "維持率怎麼算",
-            intro = "維持率看期貨帳戶的錢夠不夠撐住部位。每週抄一次期貨商的權益數和原始保證金合計。",
+            intro = "維持率看期貨帳戶的錢夠不夠撐住部位。每週抄一次期貨商的權益總值（權益數＋未沖銷選擇權市值）和原始保證金合計。" +
+                "權益總值已經扣掉賣出價差現在買回要花的錢，拿來算可出金比較不會多拿。",
             items = listOf(
                 FormulaItem(
                     "維持率",
-                    "權益數 ÷ 原始保證金合計 × 100%",
+                    "權益總值 ÷ 原始保證金合計 × 100%",
                     if (equity != null && margin != null && ratio != null) {
                         "${HedgeFormat.money(equity)} ÷ ${HedgeFormat.money(margin)} × 100% = ${pct(ratio)}"
                     } else {
@@ -49,8 +50,9 @@ object FuturesFormulaText {
                 ),
                 FormulaItem(
                     "估算維持率（參考）",
-                    "估算權益數 = 輸入的權益數 + 輸入後的期貨損益變化 + 輸入後的入金 − 出金；再除以目前部位的原始保證金合計。" +
-                        "損益用 App 的現價算，未平倉的收租不算，手續費平倉才扣，所以只當參考；可出金和動作還是用輸入的權益數。",
+                    "估算權益總值 = 輸入的權益總值 + 輸入後的期貨損益變化 + 輸入後的入金 − 出金；再除以目前部位的原始保證金合計。" +
+                        "損益用 App 的現價算，未平倉的收租不算，手續費平倉才扣，所以只當參考；可出金和動作還是用輸入的權益總值。" +
+                        "輸入時還開著的收租價差已經在你填的數字裡，之後平倉不再加它的損益，下次輸入新數字時校正。",
                     overview.maintenanceEstimate?.let { e ->
                         "${HedgeFormat.money(equity ?: 0L)} ${term(e.pnlChange)} ${term(e.netTransferChange)}" +
                             " = ${HedgeFormat.money(e.equity)}；÷ ${HedgeFormat.money(e.originalMarginTotal)} × 100% = " +
@@ -64,7 +66,7 @@ object FuturesFormulaText {
                 ),
                 FormulaItem(
                     "可出金／要補的金額",
-                    "可出金 = 權益數 − 原始保證金合計 × $base；要補 = 原始保證金合計 × $base − 權益數。要補時先用現金帳戶，不夠才賣 ${rules.sellSymbol}。",
+                    "可出金 = 權益總值 − 原始保證金合計 × $base；要補 = 原始保證金合計 × $base − 權益總值。要補時先用現金帳戶，不夠才賣 ${rules.sellSymbol}。",
                     actionMine
                 )
             )

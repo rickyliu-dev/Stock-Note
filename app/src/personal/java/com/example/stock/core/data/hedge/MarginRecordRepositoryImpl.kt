@@ -33,7 +33,8 @@ private fun MarginRecordEntity.toDomain() = MarginRecord(
     originalMarginTotal = originalMarginTotal,
     note = note,
     futuresPnlAtRecord = futuresPnlAtRecord,
-    netTransfersAtRecord = netTransfersAtRecord
+    netTransfersAtRecord = netTransfersAtRecord,
+    openSpreadIdsAtRecord = openSpreadIdsAtRecord?.let(::parseSpreadIds)
 )
 
 private fun MarginRecord.toEntity() = MarginRecordEntity(
@@ -43,5 +44,10 @@ private fun MarginRecord.toEntity() = MarginRecordEntity(
     originalMarginTotal = originalMarginTotal,
     note = note,
     futuresPnlAtRecord = futuresPnlAtRecord,
-    netTransfersAtRecord = netTransfersAtRecord
+    netTransfersAtRecord = netTransfersAtRecord,
+    openSpreadIdsAtRecord = openSpreadIdsAtRecord?.sorted()?.joinToString(",")
 )
+
+/** "3,5,8" → {3, 5, 8}；空字串 → 空集合（輸入時沒有開著的價差） */
+internal fun parseSpreadIds(text: String): Set<Long> =
+    text.split(',').mapNotNull { it.trim().toLongOrNull() }.toSet()

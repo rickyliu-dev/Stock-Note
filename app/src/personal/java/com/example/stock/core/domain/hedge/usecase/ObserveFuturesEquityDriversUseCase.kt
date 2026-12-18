@@ -46,7 +46,8 @@ class ObserveFuturesEquityDriversUseCase @Inject constructor(
         ) { valuations, spreads, transfers ->
             FuturesEquityDrivers(
                 totalPnl = MaintenanceEstimateCalculator.totalPnl(valuations, spreads),
-                netTransfers = MaintenanceEstimateCalculator.netTransfers(transfers)
+                netTransfers = MaintenanceEstimateCalculator.netTransfers(transfers),
+                spreads = spreads
             )
         }
     }

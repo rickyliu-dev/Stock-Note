@@ -126,9 +126,9 @@ private fun LatestSection(latest: TotalAssetSnapshot?, hasDebtRecords: Boolean, 
             TextButton(onClick = onManageDebts) { Text("管理質押和貸款") }
             return@HedgeSectionCard
         }
-        HedgeLabelValue("期貨權益數", HedgeFormat.money(latest.futuresEquity))
+        HedgeLabelValue("期貨權益總值", HedgeFormat.money(latest.futuresEquity))
         if (!latest.hasFuturesEquity) {
-            HedgeHint("還沒有輸入過權益數，期貨先算 0。到避險頁的維持率輸入一次就會算進來。", isError = true)
+            HedgeHint("還沒有輸入過權益總值，期貨先算 0。到避險頁的維持率輸入一次就會算進來。", isError = true)
         }
         HedgeLabelValue("現金", HedgeFormat.money(latest.cash))
         HedgeLabelValue("股票現值", HedgeFormat.money(latest.stockValue))
@@ -136,7 +136,7 @@ private fun LatestSection(latest: TotalAssetSnapshot?, hasDebtRecords: Boolean, 
         HedgeLabelValue("負債（質押＋貸款）", HedgeFormat.money(-(latest.debt ?: 0L)))
         HedgeLabelValue("淨值", HedgeFormat.money(latest.net), emphasized = true)
         if (!hasDebtRecords) HedgeHint("還沒有質押或貸款紀錄，淨值和資產合計一樣。")
-        HedgeHint("${latest.date} 存的；期貨權益數用避險頁的估算權益數，估算不出來時用最後一次輸入的。")
+        HedgeHint("${latest.date} 存的；期貨權益總值用避險頁的估算權益總值，估算不出來時用最後一次輸入的。")
         TextButton(onClick = onManageDebts) { Text("管理質押和貸款") }
     }
 }

@@ -4,6 +4,8 @@ import com.example.stock.core.domain.hedge.fake.HedgeTestEnvironment
 import com.example.stock.core.domain.hedge.model.FuturesCashTransfer
 import com.example.stock.core.domain.hedge.model.FuturesCashTransferDirection
 import com.example.stock.core.domain.hedge.model.MarginRecord
+import com.example.stock.core.domain.hedge.model.OptionSpread
+import com.example.stock.core.domain.hedge.model.OptionSpreadType
 import java.math.BigDecimal
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -63,6 +65,38 @@ class MaintenanceEstimateUseCaseTest {
         assertEquals(BigDecimal("316.67"), estimate.maintenance.ratioPct)
         // 輸入的維持率照舊：90,000 ÷ 30,000 = 300%
         assertEquals(BigDecimal("300.00"), overview.maintenance!!.ratioPct)
+    }
+
+    private fun openSpread(openDate: LocalDate) = OptionSpread(
+        openDate = openDate,
+        type = OptionSpreadType.entries.first(),
+        sellStrike = 23_000L,
+        buyStrike = 23_100L,
+        sets = 1L,
+        premiumTimes100 = 1_200L
+    )
+
+    @Test
+    fun `輸入時開著的收租價差平倉後不重複算 之後才開的照算`() = runTest {
+        env.addOpenPosition(lots = 3L)
+        env.setManualPrice(10_250L) // 期貨損益 0
+        val openAtRecord = env.optionSpreads.add(openSpread(day))
+        addMarginRecord(day, equity = 90_000L, originalMarginTotal = 30_000L)
+        assertEquals(setOf(openAtRecord), env.marginRecords.records.value.single().openSpreadIdsAtRecord)
+
+        val later = LocalDate(2026, 12, 17)
+        val openedLater = env.optionSpreads.add(openSpread(later))
+        env.optionSpreads.update(
+            env.optionSpreads.getById(openAtRecord)!!.copy(closeDate = later, realizedPnl = 1_200L)
+        )
+        env.optionSpreads.update(
+            env.optionSpreads.getById(openedLater)!!.copy(closeDate = later, realizedPnl = 800L)
+        )
+
+        val estimate = env.observeOverview().first().maintenanceEstimate!!
+        assertEquals(1_200L, estimate.excludedSpreadPnl)
+        assertEquals(800L, estimate.pnlChange)
+        assertEquals(90_800L, estimate.equity)
     }
 
     @Test

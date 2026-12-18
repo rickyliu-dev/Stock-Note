@@ -116,7 +116,7 @@ class FuturesCashTransfersViewModel @Inject constructor(
         launchHedgeInput(onResult) {
             addMarginRecord(
                 date = date,
-                equity = HedgeInputParser.wholeNumber(equityText, "權益數"),
+                equity = HedgeInputParser.wholeNumber(equityText, "權益總值"),
                 originalMarginTotal = HedgeInputParser.wholeNumber(originalMarginText, "原始保證金合計"),
                 note = note
             )

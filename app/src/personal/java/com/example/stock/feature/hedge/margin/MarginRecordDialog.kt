@@ -22,11 +22,11 @@ import com.example.stock.feature.hedge.common.HedgeNumberField
 import kotlinx.datetime.LocalDate
 
 /**
- * 輸入本週維持率（權益數、原始保證金合計），週檢視頁用。雜項 25：存好後只保留這一筆。
+ * 輸入本週維持率（權益總值、原始保證金合計），週檢視頁用。雜項 25：存好後只保留這一筆。
  *
  * @param defaultOriginalMarginTotal 預設帶入的原始保證金合計（Σ 口數 × 每口原始保證金），可改；null 代表不帶入
  * @param showMarginSetupHint 有部位但每口原始保證金還是 0：提示先去契約設定
- * @param defaultEquity 預設帶入的權益數（卡 56：記錄出入金後「同時更新維持率紀錄？」）；null 代表空白
+ * @param defaultEquity 預設帶入的權益總值（卡 56：記錄出入金後「同時更新維持率紀錄？」）；null 代表空白
  * @param title 對話框標題；@param dismissText 取消鈕的文字（卡 56 用「略過」）
  */
 @Composable
@@ -66,8 +66,8 @@ fun MarginRecordDialog(
                 HedgeNumberField(
                     value = equityText,
                     onValueChange = { equityText = it; error = null },
-                    label = "權益數（元）",
-                    supportingText = "期貨商 App 上的權益數"
+                    label = "權益總值（元）",
+                    supportingText = "期貨商 App 上的權益總值（權益數＋未沖銷選擇權市值），不是權益數"
                 )
                 HedgeNumberField(
                     value = marginText,

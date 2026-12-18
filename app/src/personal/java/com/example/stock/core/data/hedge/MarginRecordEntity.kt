@@ -12,7 +12,7 @@ data class MarginRecordEntity(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0L,
     val date: String,
-    /** 權益數（元） */
+    /** 權益總值（元）：權益數＋未沖銷選擇權市值；欄位名沿用 equity */
     val equity: Long,
     /** 原始保證金合計（元） */
     val originalMarginTotal: Long,
@@ -20,5 +20,7 @@ data class MarginRecordEntity(
     /** 輸入時 App 算的期貨累計損益（元）；v23 加的，舊紀錄是 null */
     val futuresPnlAtRecord: Long? = null,
     /** 輸入時的期貨淨入金（入金 − 出金，元）；v23 加的，舊紀錄是 null */
-    val netTransfersAtRecord: Long? = null
+    val netTransfersAtRecord: Long? = null,
+    /** 輸入時還開著的收租價差 id，逗號分隔（沒有就是空字串）；v28 加的，舊紀錄是 null */
+    val openSpreadIdsAtRecord: String? = null
 )

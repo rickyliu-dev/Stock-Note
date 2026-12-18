@@ -12,11 +12,14 @@ import com.example.stock.core.domain.hedge.model.OptionSpread
 /**
  * 估算維持率（2026-12-17，只當參考，不影響可出金與參考動作）：
  *
- * 估算權益數 = 輸入的權益數 + (現在的累計損益 − 輸入時的累計損益) + (現在的淨入金 − 輸入時的淨入金)
- * 估算維持率 = 估算權益數 ÷ 原始保證金合計 × 100
+ * 估算權益總值 = 輸入的權益總值 + (現在的累計損益 − 已算在輸入數字裡的價差損益 − 輸入時的累計損益) + (現在的淨入金 − 輸入時的淨入金)
+ * 估算維持率 = 估算權益總值 ÷ 原始保證金合計 × 100
  *
  * 累計損益 = Σ 期貨部位損益（未平倉用現價算未實現、不含手續費；已平倉用已實現）＋ Σ 已平倉收租價差的已實現損益。
  * 未平倉的收租價差不抓報價，不算在裡面；手續費、稅在平倉時才扣，所以和期貨商的數字會有落差，每週輸入一次就校正回來。
+ *
+ * 2026-12-18：輸入時還開著的收租價差，權利金和當下市值已經在期貨商的權益總值裡。
+ * 它們之後平倉時不再加已實現損益（不然會重複算），等下次輸入新數字自然校正；輸入之後才開的價差照常全額算。
  */
 object MaintenanceEstimateCalculator {
 
@@ -48,6 +51,23 @@ object MaintenanceEstimateCalculator {
         }
 
     /**
+     * 已經算在輸入數字裡、現在又平倉了的收租價差：輸入時還開著，現在已平倉。
+     * 紀錄有存 id（v28）就照 id；舊紀錄沒有，就用日期推斷：輸入日當天或之前開、輸入日之後才平倉。
+     * （同一天開或平的價差，舊紀錄分不出是在輸入前還是後，所以 v28 起改存 id。）
+     */
+    fun spreadsAlreadyInRecord(record: MarginRecord, spreads: List<OptionSpread>): List<OptionSpread> {
+        val ids = record.openSpreadIdsAtRecord
+        return spreads.filter { spread ->
+            val closeDate = spread.closeDate ?: return@filter false
+            if (ids != null) {
+                spread.id in ids
+            } else {
+                spread.openDate <= record.date && closeDate > record.date
+            }
+        }
+    }
+
+    /**
      * @param currentOriginalMarginTotal 目前部位的 Σ 口數 × 每口原始保證金；null 時用紀錄上的原始保證金合計
      * @return 紀錄沒有輸入時的快照（舊紀錄）、或現在算不出累計損益時 null
      */
@@ -60,7 +80,8 @@ object MaintenanceEstimateCalculator {
         val pnlAtRecord = record.futuresPnlAtRecord ?: return null
         val transfersAtRecord = record.netTransfersAtRecord ?: return null
         val pnlNow = drivers.totalPnl ?: return null
-        val pnlChange = pnlNow - pnlAtRecord
+        val alreadyIn = spreadsAlreadyInRecord(record, drivers.spreads).sumOf { it.realizedPnl ?: 0L }
+        val pnlChange = pnlNow - alreadyIn - pnlAtRecord
         val transferChange = drivers.netTransfers - transfersAtRecord
         val equity = record.equity + pnlChange + transferChange
         val originalMargin = currentOriginalMarginTotal ?: record.originalMarginTotal
@@ -69,6 +90,7 @@ object MaintenanceEstimateCalculator {
             originalMarginTotal = originalMargin,
             pnlChange = pnlChange,
             netTransferChange = transferChange,
+            excludedSpreadPnl = alreadyIn,
             maintenance = MaintenanceEvaluator.evaluate(equity, originalMargin, rules)
         )
     }

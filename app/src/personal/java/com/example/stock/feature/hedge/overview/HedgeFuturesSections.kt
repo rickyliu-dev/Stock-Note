@@ -82,7 +82,7 @@ internal fun MaintenanceSection(
         val record = overview.latestMargin
         val maintenance = overview.maintenance
         if (record == null || maintenance == null) {
-            HedgeHint("尚未輸入。每週輸入一次期貨帳戶的權益數與原始保證金合計。")
+            HedgeHint("尚未輸入。每週輸入一次期貨帳戶的權益總值（權益數＋未沖銷選擇權市值）與原始保證金合計。")
         } else {
             val action = overview.maintenanceAction
             HedgeLabelValue(
@@ -98,7 +98,7 @@ internal fun MaintenanceSection(
                 HedgeLabelValue("可出金金額", HedgeFormat.money(action.amount))
             }
             action?.let { MaintenanceActionLines(it, overview, onRecordTransfer) }
-            HedgeLabelValue("權益數／原始保證金", "${HedgeFormat.money(record.equity)}／${HedgeFormat.money(record.originalMarginTotal)}")
+            HedgeLabelValue("權益總值／原始保證金", "${HedgeFormat.money(record.equity)}／${HedgeFormat.money(record.originalMarginTotal)}")
             val daysAgo = daysBetween(record.date, overview)
             HedgeHint("輸入日期 ${record.date}" + if (daysAgo > 0) "（$daysAgo 天前）" else "（今天）")
         }
@@ -109,8 +109,8 @@ internal fun MaintenanceSection(
 }
 
 /**
- * 估算維持率（2026-12-17，只當參考）：輸入的權益數加上之後 App 算的損益變化與出入金。
- * 狀態、可出金、參考動作照舊用輸入的權益數，不跟著估算值動。
+ * 估算維持率（2026-12-17，只當參考）：輸入的權益總值加上之後 App 算的損益變化與出入金。
+ * 狀態、可出金、參考動作照舊用輸入的權益總值，不跟著估算值動。
  */
 @Composable
 private fun MaintenanceEstimateLines(overview: HedgeOverview) {
@@ -119,10 +119,17 @@ private fun MaintenanceEstimateLines(overview: HedgeOverview) {
     when {
         estimate != null -> {
             HedgeLabelValue("估算維持率（參考）", estimate.maintenance.ratioText())
+            // 2026-12-18：輸入時還開著、之後平倉的收租已經在填的權益總值裡，不重複加
+            val excludedText = if (estimate.excludedSpreadPnl != 0L) {
+                "輸入時還開著的收租已經在你填的數字裡，平倉的 ${HedgeFormat.signedMoney(estimate.excludedSpreadPnl)} 不重複加。"
+            } else {
+                ""
+            }
             HedgeHint(
-                "估算權益數 ${HedgeFormat.money(estimate.equity)}" +
+                "估算權益總值 ${HedgeFormat.money(estimate.equity)}" +
                     "（輸入後損益 ${HedgeFormat.signedMoney(estimate.pnlChange)}" +
                     "、出入金 ${HedgeFormat.signedMoney(estimate.netTransferChange)}）。" +
+                    excludedText +
                     "未平倉的收租不算在內，手續費平倉才扣；可出金和下面的動作還是用輸入的數字。"
             )
         }

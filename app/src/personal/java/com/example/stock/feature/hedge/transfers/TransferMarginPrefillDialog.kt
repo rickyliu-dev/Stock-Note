@@ -23,7 +23,7 @@ fun TransferMarginPrefillDialog(
         defaultEquity = prefill.equity,
         title = "同時更新維持率紀錄？",
         dismissText = "略過",
-        message = "出入金後期貨權益已經變了。已帶入：權益數 = 原本的權益 ∓ 這筆金額，原始保證金照舊；可以改，或按略過。",
+        message = "出入金後期貨權益已經變了。已帶入：權益總值 = 原本的權益總值 ∓ 這筆金額，原始保證金照舊；可以改，或按略過。",
         onConfirm = onConfirm
     )
 }
