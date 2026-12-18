@@ -137,7 +137,7 @@ fun OptionBudgetDetail(overview: OptionRentOverview, index: BigDecimal? = null) 
 }
 
 /**
- * 可用資金詳細頁：取利與資金分配，「記錄取利」在這裡。
+ * 可用資金詳細頁：取利與資金分配。
  * 2026-12-18：已平倉的價差從持有部位頁搬到這裡，放在資金分配卡片下面。
  */
 @Composable
@@ -148,13 +148,7 @@ fun OptionCashDetail(
     onClosedGroupedChange: (Boolean) -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Button(
-            onClick = {
-                val rows = overview.openRows
-                if (rows.size == 1) dialogs.takingProfit = rows.first() else dialogs.pickingTakeProfit = true
-            },
-            modifier = Modifier.fillMaxWidth()
-        ) { Text("記錄取利") }
+        // 2026-12-18：「記錄取利」按鈕拿掉，取利從持有部位每組價差的「取利」按鈕記
         AllocationSection(
             allocation = overview.allocation,
             config = overview.config,
