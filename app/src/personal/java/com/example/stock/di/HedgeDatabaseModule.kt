@@ -19,7 +19,9 @@ import com.example.stock.core.data.hedge.HedgeMigration20To21
 import com.example.stock.core.data.hedge.HedgeMigration21To22
 import com.example.stock.core.data.hedge.HedgeMigration22To23
 import com.example.stock.core.data.hedge.HedgeMigration23To24
+import com.example.stock.core.data.hedge.HedgeMigration24To25
 import com.example.stock.core.data.hedge.HedgeRatioPresetDao
+import com.example.stock.core.data.hedge.TotalAssetDao
 import com.example.stock.core.data.hedge.HedgeMigration9To10
 import com.example.stock.core.data.hedge.HedgeRulesDao
 import com.example.stock.core.data.hedge.HedgeSnapshotDao
@@ -57,7 +59,7 @@ object HedgeDatabaseModule {
             context,
             HedgeDatabase::class.java,
             HedgeDatabase.DATABASE_NAME
-        ).addMigrations(HedgeMigration9To10, HedgeMigration17To18, HedgeMigration18To19, HedgeMigration19To20, HedgeMigration20To21, HedgeMigration21To22, HedgeMigration22To23, HedgeMigration23To24).build()
+        ).addMigrations(HedgeMigration9To10, HedgeMigration17To18, HedgeMigration18To19, HedgeMigration19To20, HedgeMigration20To21, HedgeMigration21To22, HedgeMigration22To23, HedgeMigration23To24, HedgeMigration24To25).build()
 
     @Provides
     fun provideHedgeSymbolConfigDao(database: HedgeDatabase): HedgeSymbolConfigDao =
@@ -121,6 +123,10 @@ object HedgeDatabaseModule {
     // 2026-12-17：空單比例預設組
     @Provides
     fun provideHedgeRatioPresetDao(database: HedgeDatabase): HedgeRatioPresetDao = database.hedgeRatioPresetDao()
+
+    // 2026-12-18：整體資產（含避險）
+    @Provides
+    fun provideTotalAssetDao(database: HedgeDatabase): TotalAssetDao = database.totalAssetDao()
 
     @Provides
     fun provideHedgeSymbolConfigRepository(

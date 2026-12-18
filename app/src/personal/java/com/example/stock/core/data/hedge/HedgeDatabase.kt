@@ -45,9 +45,11 @@ import com.example.stock.core.data.swing.SwingWithdrawalMarkEntity
         OptionSpreadEntity::class,
         OptionRentConfigEntity::class,
         OptionIncomeTransferEntity::class,
-        HedgeRatioPresetEntity::class
+        HedgeRatioPresetEntity::class,
+        TotalAssetSnapshotEntity::class,
+        TotalAssetConfigEntity::class
     ],
-    version = 24,
+    version = 25,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -78,6 +80,7 @@ import com.example.stock.core.data.swing.SwingWithdrawalMarkEntity
         // 21 → 22（可花／撥捐款連動期貨出金）：option_income_transfer 加 futuresTransferId，手寫 HedgeMigration21To22，在 HedgeDatabaseModule 加入
         // 22 → 23（估算維持率）：margin_record 加 futuresPnlAtRecord、netTransfersAtRecord，手寫 HedgeMigration22To23，在 HedgeDatabaseModule 加入
         // 23 → 24（空單比例預設組）：新增 hedge_ratio_preset、hedge_rules 加 selectedRatioPresetId，現在的比例變成第一組；手寫 HedgeMigration23To24，在 HedgeDatabaseModule 加入
+        // 24 → 25（整體資產含避險）：新增 total_asset_snapshot、total_asset_config；手寫 HedgeMigration24To25，在 HedgeDatabaseModule 加入
     ]
 )
 abstract class HedgeDatabase : RoomDatabase() {
@@ -102,6 +105,7 @@ abstract class HedgeDatabase : RoomDatabase() {
     abstract fun optionRentConfigDao(): OptionRentConfigDao
     abstract fun optionIncomeTransferDao(): OptionIncomeTransferDao
     abstract fun hedgeRatioPresetDao(): HedgeRatioPresetDao
+    abstract fun totalAssetDao(): TotalAssetDao
 
     companion object {
         const val DATABASE_NAME = "hedge_database"

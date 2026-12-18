@@ -1,0 +1,22 @@
+package com.example.stock.core.domain.totalasset
+
+import kotlinx.datetime.LocalDate
+
+/**
+ * 整體資產（含避險）每天一筆（2026-12-18）：期貨權益數＋現金＋選的帳戶股票現值。
+ * 和首頁各帳戶的資產走勢分開存、分開畫。期貨權益不回補，從裝好那天起每天存一筆；同一天再存就覆蓋。
+ *
+ * @param futuresEquity 期貨權益數（元）：避險頁的估算權益數，估算不出來時用最後一次輸入的權益數，都沒有時 0
+ * @param cash 選的帳戶的現金合計（元，只算開現金管理的新台幣帳戶）
+ * @param stockValue 選的帳戶的股票現值合計（元，只算新台幣帳戶；沒有報價的用平均成本，同核心）
+ * @param hasFuturesEquity 當天有沒有權益數可用；沒有時 futuresEquity 是 0，畫面要提示
+ */
+data class TotalAssetSnapshot(
+    val date: LocalDate,
+    val futuresEquity: Long,
+    val cash: Long,
+    val stockValue: Long,
+    val hasFuturesEquity: Boolean = true
+) {
+    val total: Long get() = futuresEquity + cash + stockValue
+}

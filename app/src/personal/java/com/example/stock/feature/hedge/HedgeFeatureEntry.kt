@@ -21,6 +21,7 @@ import com.example.stock.feature.hedge.settings.HedgeRulesScreen
 import com.example.stock.feature.hedge.settings.HedgeSettingsScreen
 import com.example.stock.feature.hedge.simulation.HedgeSimulationScreen
 import com.example.stock.feature.hedge.symbols.HedgeSymbolsScreen
+import com.example.stock.feature.hedge.totalasset.TotalAssetScreen
 import com.example.stock.feature.hedge.transfers.FuturesCashTransfersScreen
 import com.example.stock.navigation.FeatureEntry
 import javax.inject.Inject
@@ -65,6 +66,7 @@ class HedgeFeatureEntry @Inject constructor() : FeatureEntry {
             hedgeScreen(HedgeRoutes.SIMULATION) { HedgeSimulationScreen(onBack = onBack) }
             hedgeScreen(HedgeRoutes.CASH_ACCOUNTS) { HedgeCashAccountsScreen(onBack = onBack) }
             hedgeScreen(HedgeRoutes.TRANSFERS) { FuturesCashTransfersScreen(onBack = onBack) }
+            hedgeScreen(HedgeRoutes.TOTAL_ASSET) { TotalAssetScreen(onBack = onBack) }
         }
     }
 }

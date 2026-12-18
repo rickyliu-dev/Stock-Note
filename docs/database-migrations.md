@@ -72,6 +72,7 @@
 | 18 | 卡 57 收租買回連動現貨（手寫 `HedgeMigration17To18`，因為 v17 已裝到手機測試、`17.json` 還沒 commit）：option_income_transfer 加 coreTransactionId（INTEGER，可為 null）。買回現貨改成和核心帳戶的現貨買進成對寫入、成對刪除；可花、捐款和舊的買回紀錄是 null。`17.json`、`18.json` 要一起 commit；`17.json` 在上次編譯 v17 的電腦上，AutoMigration 16→17 需要它 |
 | 19 | 避險頁改版（手寫 `HedgeMigration18To19`，因為 `17.json`、`18.json` 還沒 commit）：option_spread 加 expiryDate（TEXT ISO 日期，可為 null）。新增價差時預設下一個週三，自己確認或修改；舊的價差是 null，到修改對話框補。futures_position 加 dividendAdjustment（INTEGER NOT NULL DEFAULT 0，除息調整，元；舊部位是 0）。`19.json` 第一次編譯時產生，和 `17.json`、`18.json` 一起 commit |
 | 24 | 空單比例預設組（手寫 `HedgeMigration23To24`，2026-12-17）：新增 hedge_ratio_preset（id 自動產生、name、lowerBandBp、targetBp、upperBandBp，三個比例一組）；hedge_rules 加 selectedRatioPresetId（INTEGER，可為 null，不建外鍵；選的那組被刪掉時讀成沒有選）。升級時沒有 hedge_rules 那一列就先補一列預設值，再把現在的三個比例存成第一組「平常」並選中它，計算不變。`23.json`、`24.json` 第一次編譯時產生，要一起 commit |
+| 25 | 整體資產含避險（手寫 `HedgeMigration24To25`，2026-12-18）：新增 total_asset_snapshot（date ISO 主鍵、futuresEquity、cash、stockValue、hasFuturesEquity，每天一筆、同一天覆蓋；期貨權益不回補，升級後是空表）與 total_asset_config（固定一列 id = 1：selectedAccountIds 逗號分隔，null = 還沒選過、預設全部新台幣帳戶）。不動舊資料。`25.json` 第一次編譯時產生，和 `23.json`、`24.json` 一起 commit |
 
 - 表與表之間不建外鍵（用代碼對應）：刪除契約設定前由 `DeleteFuturesContractSpecUseCase` 檢查有沒有部位在用。
 - `futures_contract_spec` 的四筆預設契約不是在遷移時寫入，而是 `FuturesContractSpecRepositoryImpl` 開始觀察前「表是空的才寫入」，

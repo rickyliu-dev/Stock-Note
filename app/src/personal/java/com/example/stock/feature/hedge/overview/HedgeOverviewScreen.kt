@@ -440,6 +440,8 @@ private fun ColumnScope.FuturesTab(
 
     NavigationList(
         listOf(
+            // 2026-12-18：含避險的整體資產，和首頁各帳戶走勢分開；避險只有 Pro，所以 Basic 看不到
+            NavigationEntry("整體資產（含避險）", "期貨權益＋現金＋股票現值的區間漲跌") { onNavigate(HedgeRoutes.TOTAL_ASSET) },
             NavigationEntry("期貨部位", "空單、多單、平倉與手動現價") { onNavigate(HedgeRoutes.FUTURES) },
             NavigationEntry("期貨出入金", "出金／補回紀錄，和現金帳戶成對") { onNavigate(HedgeRoutes.TRANSFERS) },
             NavigationEntry("下跌獲利試算", "選擇 2 買現貨／選擇 3 平倉鎖利") { onNavigate(HedgeRoutes.SIMULATION) },
