@@ -31,4 +31,10 @@ interface AssetHistoryRepository {
 
     /** 清除這個帳戶的全部走勢紀錄（雜項 12） */
     suspend fun clear(accountId: Long)
+
+    /**
+     * 清除這個帳戶 [from]（含）到 [before]（不含）之間的走勢紀錄，其他的不動；交易改動後重算用（2026-12-18）。
+     * [before] 通常是今天：今天的點首頁會用即時報價重寫，不必清。
+     */
+    suspend fun clearRange(accountId: Long, from: LocalDate, before: LocalDate)
 }

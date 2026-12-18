@@ -14,8 +14,9 @@ import javax.inject.Inject
  * 算法與首頁 `StockViewModel` 寫快照時相同：
  * - 總資產＝持股（股數 > 0）市值總和（未預扣）＋現金（帳戶有開現金管理才算）
  * - 投入本金＝總資產 − 累積損益（未實現＋已實現＋股息〔含息時〕）
- * - 帳戶有「調整」紀錄時，第一次調整之前的日子現金一律當 0（2026-12-04 使用者決定）：
- *   調整前 App 不知道實際餘額，算出來的現金（初始餘額＋記錄到的現金流）常是負的或沒有意義。
+ * - 帳戶有「調整」紀錄時，第一次調整之前的日子現金用「往前算、不低於 0」（2026-12-18 使用者決定，取代 12-04 的一律當 0）：
+ *   從初始餘額開始加減記到的現金流（賣出、股利、出入金都算），買股錢不夠時當作新轉進去的錢，現金停在 0、不算成負數。
+ *   調整前 App 不知道實際餘額，沒記到的入金會讓現金一路變負，所以只擋掉負數；賣出拿到的錢照樣留著。
  *   首頁只算今天（在調整之後），不受影響。
  * - 賣光、總資產 0 也照樣回傳（走勢圖畫 0）
  */
@@ -41,14 +42,22 @@ class AssetSnapshotCalculator @Inject constructor(
         method: CostBasisMethod,
         includeDividends: Boolean
     ): AssetSnapshotValues {
-        val base = inventoryUseCase.calculateBase(transactions.filter { it.date <= date }, method)
+        val base = inventoryUseCase.calculateBase(
+            transactions.filter { it.date <= date },
+            method,
+            flooredCashStart = initialBalance
+        )
         // 歷史收盤沒有漲跌：今日損益不用，只需要市值與未實現損益
         val quotes = closes.mapValues { (_, price) -> StockQuote(currentPrice = price, change = 0.0, changePercent = 0.0) }
         val result = inventoryUseCase.evaluate(base, quotes, settings)
 
         val firstAdjustment = transactions.filter { it.type == TransactionType.ADJUSTMENT }.minOfOrNull { it.date }
         val beforeFirstAdjustment = firstAdjustment != null && date < firstAdjustment
-        val cash = if (cashManagementEnabled && !beforeFirstAdjustment) result.cashBalance(initialBalance) else 0.0
+        val cash = when {
+            !cashManagementEnabled -> 0.0
+            beforeFirstAdjustment -> base.flooredCashBalance
+            else -> result.cashBalance(initialBalance)
+        }
         val holdings = result.positions.values.filter { it.shares > 0 }.sumOf { it.marketValue }
         val totalAssets = holdings + cash
 

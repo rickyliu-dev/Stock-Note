@@ -48,8 +48,9 @@ class GetStockInventoryUseCase @Inject constructor(
      */
     fun calculateBase(
         allTransactions: List<TransactionItem>,
-        method: CostBasisMethod = CostBasisMethod.AVERAGE_COST
-    ): BaseCalculation = calculateBaseInventory(allTransactions, method)
+        method: CostBasisMethod = CostBasisMethod.AVERAGE_COST,
+        flooredCashStart: Double = 0.0
+    ): BaseCalculation = calculateBaseInventory(allTransactions, method, flooredCashStart)
 
     /**
      * 2. 套用股價與設定，計算市值、未實現損益與今日損益
@@ -180,6 +181,9 @@ class GetStockInventoryUseCase @Inject constructor(
         val totalCashDividend: Double,
         val totalCashFlow: Double,
         val cashResetBalance: Double?,
+        // 從 flooredCashStart 往前加減現金流、每天結束時不低於 0 的現金 (調整會直接設成調整後餘額)
+        // 資產走勢在第一次調整前用它：買股錢不夠時當作新轉進去的錢，不算成負數 (2026-12-18 使用者決定)
+        val flooredCashBalance: Double = 0.0,
         // 每一筆產生已實現損益的交易 (依日期排序)，供年度報表使用
         val realizedEvents: List<RealizedEvent> = emptyList(),
         // 股票相關的現金流 (買進為負，賣出、股息、減資退款為正)，供 XIRR 使用
@@ -224,7 +228,8 @@ class GetStockInventoryUseCase @Inject constructor(
 
     private fun calculateBaseInventory(
         allTransactions: List<TransactionItem>,
-        method: CostBasisMethod
+        method: CostBasisMethod,
+        flooredCashStart: Double
     ): BaseCalculation {
         val symbolDataMap = mutableMapOf<String, SymbolState>()
         var totalCashDividend = 0.0
@@ -242,7 +247,17 @@ class GetStockInventoryUseCase @Inject constructor(
             sortedByDate
         }
 
+        // 不低於 0 的現金：每筆交易開頭補上前一筆的現金流變化，換日時把負數拉回 0 (同一天先賣後買不會被提早拉回)
+        var flooredCash = flooredCashStart
+        var flowApplied = 0.0
+        var flooredDate: LocalDate? = null
+
         for (trade in sortedTransactions) {
+            flooredCash += totalCashFlow - flowApplied
+            flowApplied = totalCashFlow
+            if (flooredDate != null && trade.date != flooredDate) flooredCash = maxOf(0.0, flooredCash)
+            flooredDate = trade.date
+
             // 現金交易只影響現金流，不建立持股項目
             when (trade.type) {
                 TransactionType.DEPOSIT -> { totalCashFlow += trade.total; continue }
@@ -251,6 +266,8 @@ class GetStockInventoryUseCase @Inject constructor(
                     // 調整：餘額直接設為輸入的金額，之前的現金流不再計入
                     cashResetBalance = trade.total
                     totalCashFlow = 0.0
+                    flooredCash = trade.total
+                    flowApplied = 0.0
                     continue
                 }
                 else -> {}
@@ -399,6 +416,8 @@ class GetStockInventoryUseCase @Inject constructor(
             }
         }
 
+        flooredCash = maxOf(0.0, flooredCash + totalCashFlow - flowApplied)
+
         return BaseCalculation(
             inventoryMap = symbolDataMap.mapValues { (_, s) ->
                 SymbolData(s.name, s.shares, s.totalCostPool, s.totalBuyAmount, s.totalSellAmount, s.buyShares, s.sellShares, s.dividendAmount, s.pureBuyTotal, s.realizedProfit)
@@ -407,6 +426,7 @@ class GetStockInventoryUseCase @Inject constructor(
             totalCashDividend = totalCashDividend,
             totalCashFlow = totalCashFlow,
             cashResetBalance = cashResetBalance,
+            flooredCashBalance = flooredCash,
             realizedEvents = realizedEvents,
             investmentFlows = investmentFlows,
             openLots = symbolDataMap

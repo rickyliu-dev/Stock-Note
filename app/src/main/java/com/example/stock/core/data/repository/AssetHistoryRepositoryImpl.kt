@@ -46,4 +46,8 @@ class AssetHistoryRepositoryImpl @Inject constructor(
     override suspend fun clear(accountId: Long) {
         dao.deleteByAccount(accountId)
     }
+
+    override suspend fun clearRange(accountId: Long, from: LocalDate, before: LocalDate) {
+        dao.deleteRange(accountId, from.toString(), before.toString())
+    }
 }

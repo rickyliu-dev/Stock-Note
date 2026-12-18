@@ -1,5 +1,6 @@
 package com.example.stock.feature.home
 
+import com.example.stock.feature.home.asset.AssetRecomputeReminderCard
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -365,6 +366,11 @@ fun HomeScreen(
                         onAssetChartModeSelected = { mode -> viewModel.selectAssetChartMode(mode) },
                         onTimeRangeSelected = { range -> viewModel.selectAssetRange(range) }
                     )
+                }
+
+                // 資產走勢重算提醒（2026-12-18）：交易改動後才出現，沒有時不佔位置
+                item {
+                    AssetRecomputeReminderCard()
                 }
 
                 // 配息提醒（2026-12-15，Basic、Pro 都有）：沒有提醒時不佔位置

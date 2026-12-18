@@ -174,7 +174,7 @@ class BackfillAssetSnapshotsUseCaseTest {
     }
 
     @Test
-    fun `第一次調整之前現金當 0 而且賣光那天記 0`() = runTest {
+    fun `第一次調整之前現金往前算不低於 0 而且賣出的錢留著`() = runTest {
         // 開現金管理、初始餘額 0、沒有記入金，12/03 才用「調整」設定現金（波段帳戶的情況）
         accounts(
             Account(id = 1, name = "波段", isCashManagementEnabled = true) to listOf(
@@ -190,10 +190,10 @@ class BackfillAssetSnapshotsUseCaseTest {
         val count = useCase(limitPerAccount = null)
 
         assertEquals(3, count)
-        // 調整前：現金當 0，只算持股（原本會是 90,000 − 100,000 < 0 而不記錄）
+        // 調整前：買股錢不夠，現金停在 0，只算持股（不會是 90,000 − 100,000）
         assertEquals(90_000.0, written[1L to "2026-01-05"]!!, 0.0)
-        // 賣光、調整前：記 0
-        assertEquals(0.0, written[1L to "2026-01-06"]!!, 0.0)
+        // 賣光、調整前：賣出拿到的 110,000 留在現金
+        assertEquals(110_000.0, written[1L to "2026-01-06"]!!, 0.0)
         // 調整當天起照實際餘額
         assertEquals(50_000.0, written[1L to "2026-01-07"]!!, 0.0)
     }

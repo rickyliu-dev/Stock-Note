@@ -20,11 +20,15 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
 import com.example.stock.core.domain.repository.TransactionRepository
+import com.example.stock.core.domain.asset.AssetHistoryStaleRepository
+import com.example.stock.core.domain.asset.AssetStaleDates
+import com.example.stock.core.domain.model.TransactionType
 
 @Singleton
 class TransactionRepositoryImpl @Inject constructor(
     private val transactionDao: TransactionDao,
-    @ApplicationScope private val appScope: CoroutineScope
+    @ApplicationScope private val appScope: CoroutineScope,
+    private val staleRepository: AssetHistoryStaleRepository
 ) : TransactionRepository {
     // 取得所有帳戶
     override val allAccounts: Flow<List<Account>> = transactionDao.getAllAccounts()
@@ -68,12 +72,36 @@ class TransactionRepositoryImpl @Inject constructor(
         }
 
     override suspend fun upsert(item: TransactionItem) {
+        val before = if (item.id != 0L) itemBeforeChange(item.id) else null
         transactionDao.upsertTransaction(TransactionMapper.toEntity(item))
+        markAssetHistoryStale(listOfNotNull(before, item))
     }
 
     override suspend fun insert(item: TransactionItem): Long {
         require(item.id == 0L) { "新增交易的 id 必須是 0：${item.id}" }
-        return transactionDao.insertTransaction(TransactionMapper.toEntity(item))
+        val id = transactionDao.insertTransaction(TransactionMapper.toEntity(item))
+        markAssetHistoryStale(listOf(item.copy(id = id)))
+        return id
+    }
+
+    /** 改動前的那筆（改日期時舊日期也要算過期）；讀不到就略過，不影響寫入 */
+    private suspend fun itemBeforeChange(id: Long): TransactionItem? =
+        runCatching { getTransactionItemById(id) }.getOrNull()
+
+    /**
+     * 交易改動後記下資產走勢從哪天起過期（2026-12-18 使用者決定：只提醒，不自動重算）。
+     * 只是提醒用，出錯時略過，不能讓交易寫入失敗。
+     */
+    private suspend fun markAssetHistoryStale(changed: List<TransactionItem>) {
+        runCatching {
+            changed.groupBy { it.accountId }.forEach { (accountId, items) ->
+                val accountTransactions = if (items.any { it.type == TransactionType.ADJUSTMENT }) {
+                    transactionDao.getTransactionsByAccount(accountId).first().map { TransactionMapper.toItem(it) }
+                } else null
+                AssetStaleDates.affectedFrom(items, accountTransactions)
+                    ?.let { staleRepository.markStale(accountId, it) }
+            }
+        }
     }
 
     override suspend fun getTransactionItemById(id: Long): TransactionItem? {
@@ -101,15 +129,21 @@ class TransactionRepositoryImpl @Inject constructor(
     }
 
     override suspend fun deleteTransactionById(id: Long) {
+        val before = itemBeforeChange(id)
         transactionDao.deleteById(id)
+        markAssetHistoryStale(listOfNotNull(before))
     }
 
     override suspend fun deleteTransactionsByIds(ids: List<Long>) {
+        val before = ids.mapNotNull { itemBeforeChange(it) }
         transactionDao.deleteByIds(ids)
+        markAssetHistoryStale(before)
     }
 
     override suspend fun upsertTransactions(items: List<TransactionItem>) {
+        val before = items.filter { it.id != 0L }.mapNotNull { itemBeforeChange(it.id) }
         transactionDao.upsertTransactions(items.map { TransactionMapper.toEntity(it) })
+        markAssetHistoryStale(before + items)
     }
 
     override suspend fun upsertAccount(account: Account) {

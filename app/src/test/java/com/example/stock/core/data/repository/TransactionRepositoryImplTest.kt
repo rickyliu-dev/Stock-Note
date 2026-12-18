@@ -5,6 +5,7 @@ import com.example.stock.core.data.model.AccountEntity
 import com.example.stock.core.data.model.StockPriceEntity
 import com.example.stock.core.data.model.Transaction
 import com.example.stock.core.data.model.TransactionDao
+import com.example.stock.core.domain.asset.AssetHistoryStaleRepository
 import com.example.stock.core.domain.model.TransactionItem
 import com.example.stock.core.domain.model.TransactionType
 import io.mockk.coEvery
@@ -30,6 +31,7 @@ import org.junit.Test
 class TransactionRepositoryImplTest {
 
     private val dao = mockk<TransactionDao>(relaxed = true)
+    private val staleRepository = mockk<AssetHistoryStaleRepository>(relaxed = true)
 
     @Before
     fun setUp() {
@@ -40,7 +42,8 @@ class TransactionRepositoryImplTest {
 
     private fun TestScope.createRepo() = TransactionRepositoryImpl(
         transactionDao = dao,
-        appScope = CoroutineScope(UnconfinedTestDispatcher(testScheduler))
+        appScope = CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
+        staleRepository = staleRepository
     )
 
     // ---------- 預設帳戶 ----------

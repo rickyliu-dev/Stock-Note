@@ -436,4 +436,46 @@ class GetStockInventoryUseCaseTest {
             assertEquals(combined, split)
         }
     }
+
+    // ---------- 不低於 0 的現金（資產走勢第一次調整前用，2026-12-18） ----------
+
+    private fun flooredCash(items: List<TransactionItem>, upToDay: Int, start: Double = 0.0) =
+        useCase.calculateBase(items.filter { it.date.dayOfMonth <= upToDay }, flooredCashStart = start).flooredCashBalance
+
+    @Test
+    fun `不低於 0 的現金買股錢不夠時停在 0 賣出和股利照加`() {
+        val items = listOf(
+            tx(TransactionType.BUY, "0050", day = 1, price = 100.0, shares = 1000),
+            tx(TransactionType.DIVIDEND, "0050", day = 2, total = 2_000.0),
+            tx(TransactionType.SELL, "0050", day = 3, price = 100.0, shares = 300),
+            tx(TransactionType.BUY, "0050", day = 4, price = 100.0, shares = 400)
+        )
+        assertEquals(0.0, flooredCash(items, 1), 0.0)
+        assertEquals(2_000.0, flooredCash(items, 2), 0.0)
+        assertEquals(32_000.0, flooredCash(items, 3), 0.0)
+        assertEquals(0.0, flooredCash(items, 4), 0.0)
+    }
+
+    @Test
+    fun `不低於 0 的現金同一天先買後賣看當天結束的淨額`() {
+        val items = listOf(
+            tx(TransactionType.BUY, "2884", day = 1, price = 10.0, shares = 1000),
+            tx(TransactionType.BUY, "0050", day = 2, price = 100.0, shares = 500),
+            tx(TransactionType.SELL, "2884", day = 2, price = 60.0, shares = 1000)
+        )
+        // 第 2 天 −50,000＋60,000：中途雖然是負的，當天結束有 10,000
+        assertEquals(10_000.0, flooredCash(items, 2), 0.0)
+    }
+
+    @Test
+    fun `不低於 0 的現金從初始餘額開始而且調整直接設成調整後餘額`() {
+        val items = listOf(
+            tx(TransactionType.BUY, "0050", day = 1, price = 100.0, shares = 100),
+            tx(TransactionType.ADJUSTMENT, "", day = 2, total = 5_000.0),
+            tx(TransactionType.WITHDRAW, "", day = 3, total = 1_000.0)
+        )
+        assertEquals(20_000.0, flooredCash(items, 1, start = 30_000.0), 0.0)
+        assertEquals(5_000.0, flooredCash(items, 2, start = 30_000.0), 0.0)
+        assertEquals(4_000.0, flooredCash(items, 3, start = 30_000.0), 0.0)
+    }
 }

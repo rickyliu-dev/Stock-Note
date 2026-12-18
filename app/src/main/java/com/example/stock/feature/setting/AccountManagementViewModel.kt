@@ -8,6 +8,7 @@ import com.example.stock.core.domain.repository.SettingsRepository
 import com.example.stock.core.domain.repository.TransactionRepository
 import com.example.stock.core.domain.DeleteAccountUseCase
 import com.example.stock.core.domain.asset.MissingSnapshotDates
+import com.example.stock.core.domain.asset.AssetHistoryStaleRepository
 import com.example.stock.core.util.AssetBackfillScheduler
 import com.example.stock.core.util.AssetBackfillState
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,7 +31,8 @@ class AccountManagementViewModel @Inject constructor(
     private val deleteAccountUseCase: DeleteAccountUseCase,
     private val assetHistoryRepository: AssetHistoryRepository,
     private val assetBackfillScheduler: AssetBackfillScheduler,
-    private val clock: Clock
+    private val clock: Clock,
+    private val assetHistoryStaleRepository: AssetHistoryStaleRepository
 ) : ViewModel() {
 
     /** 清除走勢後立即補回的進度（卡 A3） */
@@ -98,6 +100,8 @@ class AccountManagementViewModel @Inject constructor(
     fun clearAssetHistory(account: Account) {
         viewModelScope.launch {
             assetHistoryRepository.clear(account.id)
+            // 整個清掉之後就沒有過期的點了，首頁的重算提醒一起取消
+            assetHistoryStaleRepository.clearStale(account.id)
             _backfillPrompt.value = estimateBackfill(account)
         }
     }
