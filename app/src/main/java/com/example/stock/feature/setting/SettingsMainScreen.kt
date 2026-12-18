@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.SaveAlt
 import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material.icons.filled.Wallet
 import androidx.compose.material3.AlertDialog
@@ -56,11 +57,15 @@ import androidx.compose.ui.platform.toClipEntry
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.stock.BuildConfig
 import com.example.stock.navigation.AllScreens
 import com.example.stock.core.domain.dataimport.ImportFormat
 import com.example.stock.core.data.LicenseManager
 import com.example.stock.core.ui.theme.SettingHeader
+import com.example.stock.core.domain.model.AppThemeColor
+import com.example.stock.feature.setting.theme.AppThemeViewModel
+import com.example.stock.feature.setting.theme.ThemePickerDialog
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -71,8 +76,22 @@ import java.util.Locale
 @Composable
 fun SettingsMainScreen(
     onNavigate: (String) -> Unit,
-    viewModel: SettingsViewModel = hiltViewModel()
+    viewModel: SettingsViewModel = hiltViewModel(),
+    themeViewModel: AppThemeViewModel = hiltViewModel()
 ) {
+    // 主題顏色（2026-12-18 從避險設定搬過來，Basic 也有，整個 App 一起換）
+    val theme by themeViewModel.theme.collectAsStateWithLifecycle()
+    var showThemePicker by remember { mutableStateOf(false) }
+    if (showThemePicker) {
+        ThemePickerDialog(
+            current = theme ?: AppThemeColor.DEFAULT,
+            onDismiss = { showThemePicker = false },
+            onPick = { picked ->
+                themeViewModel.setTheme(picked)
+                showThemePicker = false
+            }
+        )
+    }
     val clipboard = LocalClipboard.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -263,6 +282,18 @@ fun SettingsMainScreen(
                         )
                     },
                     modifier = Modifier.clickable { onNavigate(AllScreens.DisplaySettings.route) }
+                )
+                ListItem(
+                    headlineContent = { Text("主題顏色") },
+                    supportingContent = { Text(theme?.label ?: "墨綠／石墨灰／深藍／紫") },
+                    leadingContent = {
+                        Icon(
+                            imageVector = Icons.Default.Palette,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    },
+                    modifier = Modifier.clickable { showThemePicker = true }
                 )
                 // 底部導覽列順序（2026-12-18）：前四個放導覽列，其他放「更多」
                 ListItem(

@@ -28,7 +28,6 @@ import com.example.stock.core.data.hedge.HedgeRatioPresetRepositoryImpl
 import com.example.stock.core.data.hedge.HedgeWithdrawPresetRepositoryImpl
 import com.example.stock.core.data.hedge.HedgeRulesRepositoryImpl
 import com.example.stock.core.data.hedge.HedgeSnapshotRepositoryImpl
-import com.example.stock.core.data.hedge.HedgeThemePreferencesImpl
 import com.example.stock.core.data.hedge.MarginRecordRepositoryImpl
 import com.example.stock.core.data.hedge.OptionIncomeTransferRepositoryImpl
 import com.example.stock.core.data.hedge.OptionRentConfigRepositoryImpl
@@ -59,7 +58,6 @@ import com.example.stock.core.domain.hedge.repository.HedgeRatioPresetRepository
 import com.example.stock.core.domain.hedge.repository.HedgeWithdrawPresetRepository
 import com.example.stock.core.domain.hedge.repository.HedgeRulesRepository
 import com.example.stock.core.domain.hedge.repository.HedgeSnapshotRepository
-import com.example.stock.core.domain.hedge.repository.HedgeThemePreferences
 import com.example.stock.core.domain.hedge.repository.MarginRecordRepository
 import com.example.stock.core.domain.hedge.repository.OptionIncomeTransferRepository
 import com.example.stock.core.domain.hedge.repository.OptionRentConfigRepository
@@ -172,10 +170,6 @@ abstract class HedgeRepositoryModule {
 
     @Binds
     abstract fun bindFuturesDisplayPreferences(impl: FuturesDisplayPreferencesImpl): FuturesDisplayPreferences
-
-    // 避險頁改版：主題顏色
-    @Binds
-    abstract fun bindHedgeThemePreferences(impl: HedgeThemePreferencesImpl): HedgeThemePreferences
 
     @Binds
     abstract fun bindTaiexIndexRepository(impl: TaiexIndexRepositoryImpl): TaiexIndexRepository
