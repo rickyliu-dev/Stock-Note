@@ -18,7 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import com.example.stock.core.ui.component.SelectChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SecondaryTabRow
@@ -112,7 +112,7 @@ fun ReportScreen(
 private fun YearChips(years: List<Int>, selectedYear: Int, onSelectYear: (Int) -> Unit) {
     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items(years, key = { it }) { year ->
-            FilterChip(
+            SelectChip(
                 selected = year == selectedYear,
                 onClick = { onSelectYear(year) },
                 label = { Text("$year") }

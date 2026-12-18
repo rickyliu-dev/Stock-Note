@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
+import com.example.stock.core.ui.component.SelectChip
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -194,7 +194,7 @@ fun HedgeRulesScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 uiState.specs.forEach { spec ->
-                    FilterChip(
+                    SelectChip(
                         selected = form.defaultContractCode == spec.code,
                         onClick = { update(form.copy(defaultContractCode = spec.code)) },
                         label = { Text("${spec.code} ${spec.displayName}") }
@@ -426,7 +426,7 @@ private fun PresetPicker(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             items.forEach { (id, name) ->
-                FilterChip(
+                SelectChip(
                     selected = id == selectedId,
                     onClick = { onSelect(id) },
                     label = { Text(name) }

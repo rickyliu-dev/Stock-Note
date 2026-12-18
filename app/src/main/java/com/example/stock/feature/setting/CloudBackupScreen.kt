@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.stock.core.domain.model.AutoBackupInterval
+import com.example.stock.core.ui.component.SelectChip
 import com.example.stock.core.util.DriveAuthResult
 import java.text.SimpleDateFormat
 import java.util.*
@@ -237,7 +238,7 @@ fun CloudBackupScreen(
                     Spacer(modifier = Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AutoBackupInterval.entries.forEach { interval ->
-                            FilterChip(
+                            SelectChip(
                                 selected = autoBackupInterval == interval,
                                 onClick = { viewModel.setAutoBackupInterval(interval) },
                                 label = { Text(interval.label) },

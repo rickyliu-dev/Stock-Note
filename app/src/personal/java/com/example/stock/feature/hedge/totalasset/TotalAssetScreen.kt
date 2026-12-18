@@ -18,7 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
+import com.example.stock.core.ui.component.SelectChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -151,7 +151,7 @@ private fun ChartSection(
     HedgeSectionCard(title = "區間漲跌") {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TotalAssetChartValue.entries.forEach { value ->
-                FilterChip(
+                SelectChip(
                     selected = uiState.chartValue == value,
                     onClick = { onValueSelected(value) },
                     label = { Text(value.label) }
@@ -160,7 +160,7 @@ private fun ChartSection(
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
             TotalAssetRange.entries.forEach { range ->
-                FilterChip(
+                SelectChip(
                     selected = uiState.range == range,
                     onClick = { onRangeSelected(range) },
                     label = { Text(range.label) }
@@ -168,7 +168,7 @@ private fun ChartSection(
             }
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(
+            SelectChip(
                 selected = uiState.flowAdjusted,
                 onClick = { onFlowAdjustedChange(!uiState.flowAdjusted) },
                 label = { Text("扣掉入出金") }

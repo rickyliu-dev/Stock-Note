@@ -8,7 +8,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilterChip
+import com.example.stock.core.ui.component.SelectChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -116,7 +116,7 @@ fun OptionSpreadDialog(
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OptionSpreadType.entries.forEach { option ->
-                        FilterChip(
+                        SelectChip(
                             selected = type == option,
                             onClick = { type = option; error = null },
                             label = { Text(option.label) }

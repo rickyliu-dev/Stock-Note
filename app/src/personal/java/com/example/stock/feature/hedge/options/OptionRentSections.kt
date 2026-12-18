@@ -10,7 +10,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
+import com.example.stock.core.ui.component.SelectChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -250,7 +250,7 @@ private fun TrialSection(budget: OptionRiskBudget, config: OptionRentConfig, ind
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OptionSpreadType.entries.forEach { option ->
-                FilterChip(
+                SelectChip(
                     selected = type == option,
                     onClick = { type = option },
                     label = { Text(option.label) }

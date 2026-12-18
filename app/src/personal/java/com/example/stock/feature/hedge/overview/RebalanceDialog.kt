@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
+import com.example.stock.core.ui.component.SelectChip
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -74,7 +74,7 @@ fun RebalanceDialog(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     RebalanceReason.entries.forEach { option ->
-                        FilterChip(
+                        SelectChip(
                             selected = reason == option,
                             onClick = { reason = option },
                             label = { Text(option.label()) }

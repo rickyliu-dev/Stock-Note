@@ -9,7 +9,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilterChip
+import com.example.stock.core.ui.component.SelectChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -86,7 +86,7 @@ fun FuturesCashTransferDialog(
                 if (directionEditable) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FuturesCashTransferDirection.entries.forEach { option ->
-                            FilterChip(
+                            SelectChip(
                                 selected = direction == option,
                                 onClick = { direction = option; error = null },
                                 label = { Text(option.label) }
@@ -126,7 +126,7 @@ fun FuturesCashTransferDialog(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         accounts.forEach { account ->
-                            FilterChip(
+                            SelectChip(
                                 selected = accountId == account.accountId,
                                 onClick = { accountId = account.accountId; error = null },
                                 label = { Text(account.name) }
@@ -135,7 +135,7 @@ fun FuturesCashTransferDialog(
                         // 修改舊紀錄時，原帳戶可能已取消勾選或已刪除：照樣顯示，保持原值
                         val current = accountId
                         if (current != null && accounts.none { it.accountId == current }) {
-                            FilterChip(selected = true, onClick = {}, label = { Text("原帳戶（已取消勾選或已刪除）") })
+                            SelectChip(selected = true, onClick = {}, label = { Text("原帳戶（已取消勾選或已刪除）") })
                         }
                     }
                 }

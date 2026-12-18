@@ -8,7 +8,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilterChip
+import com.example.stock.core.ui.component.SelectChip
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -68,7 +68,7 @@ fun OptionIncomeTransferDialog(
                 HedgeDateField(label = "日期", date = date, onDateChange = { date = it })
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(OptionIncomeTransferKind.SPEND, OptionIncomeTransferKind.DONATE).forEach { option ->
-                        FilterChip(
+                        SelectChip(
                             selected = kind == option,
                             onClick = { kind = option; error = null },
                             label = { Text(option.label) }

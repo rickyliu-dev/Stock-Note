@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
+import com.example.stock.core.ui.component.SelectChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -63,7 +63,7 @@ fun DebtDialog(
                 if (typeEditable) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         DebtType.entries.forEach { option ->
-                            FilterChip(
+                            SelectChip(
                                 selected = form.type == option,
                                 onClick = { update(form.copy(type = option)) },
                                 label = { Text(option.label) }

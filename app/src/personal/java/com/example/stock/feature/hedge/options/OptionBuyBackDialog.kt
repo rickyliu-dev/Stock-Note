@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
+import com.example.stock.core.ui.component.SelectChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -85,7 +85,7 @@ fun OptionBuyBackDialog(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     cashAccounts.forEach { account ->
-                        FilterChip(
+                        SelectChip(
                             selected = accountId == account.accountId,
                             onClick = { pickedAccountId = account.accountId; error = null },
                             label = { Text(account.name) }

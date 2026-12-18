@@ -30,8 +30,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
+import com.example.stock.core.ui.component.SelectChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -151,7 +150,7 @@ fun AddTransactionScreen(
                         // 以股票為主，現金類型排在最後
                         item == TransactionType.DEPOSIT || item == TransactionType.WITHDRAW || item == TransactionType.ADJUSTMENT
                     }.forEach { item ->
-                        FilterChip(
+                        SelectChip(
                             selected = state.type == item,
                             onClick = { viewModel.onTypeChange(item) },
                             label = {
@@ -169,11 +168,7 @@ fun AddTransactionScreen(
                                     )
                                 }
                             },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = item.getColor().copy(alpha = 0.1f),
-                                selectedLabelColor = item.getColor(),
-                                selectedLeadingIconColor = item.getColor()
-                            )
+                            accentColor = item.getColor()
                         )
                     }
                 }

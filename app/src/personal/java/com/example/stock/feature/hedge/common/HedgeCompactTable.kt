@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
+import com.example.stock.core.ui.component.SelectionStyle
 import com.example.stock.core.ui.theme.LossColor
 import com.example.stock.core.ui.theme.ProfitColor
 
@@ -19,7 +20,7 @@ import com.example.stock.core.ui.theme.ProfitColor
  * 券商式精簡表格共用的小元件（雜項 28 的期貨部位頁；2026-12-16 選擇權已平倉也用同一套）。
  */
 
-/** 彙總／明細切換 */
+/** 彙總／明細切換（2026-12-18：選中的有粗框和較深底色，和 SelectChip 一樣） */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HedgeDisplayModeToggle(
@@ -32,12 +33,16 @@ fun HedgeDisplayModeToggle(
             selected = grouped,
             onClick = { onGroupedChange(true) },
             shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+            colors = SelectionStyle.segmentedColors(),
+            border = SelectionStyle.segmentedBorder(selected = grouped),
             label = { Text("彙總") }
         )
         SegmentedButton(
             selected = !grouped,
             onClick = { onGroupedChange(false) },
             shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+            colors = SelectionStyle.segmentedColors(),
+            border = SelectionStyle.segmentedBorder(selected = !grouped),
             label = { Text("明細") }
         )
     }

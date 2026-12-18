@@ -24,7 +24,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import com.example.stock.core.ui.component.SelectChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -141,7 +141,7 @@ fun ImportPreviewScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     uiState.accounts.forEach { account ->
-                        FilterChip(
+                        SelectChip(
                             selected = account.id == uiState.selectedAccountId,
                             onClick = { viewModel.selectAccount(account.id) },
                             label = { Text(account.name) }

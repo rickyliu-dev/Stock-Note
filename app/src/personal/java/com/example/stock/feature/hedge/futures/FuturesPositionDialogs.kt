@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
+import com.example.stock.core.ui.component.SelectChip
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -71,7 +71,7 @@ internal fun FuturesPositionDialog(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     specs.forEach { spec ->
-                        FilterChip(
+                        SelectChip(
                             selected = form.contractCode == spec.code,
                             onClick = { update(form.copy(contractCode = spec.code)) },
                             label = { Text("${spec.code} ${spec.displayName}") }
@@ -79,12 +79,12 @@ internal fun FuturesPositionDialog(
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
+                    SelectChip(
                         selected = form.side == FuturesSide.SHORT,
                         onClick = { update(form.copy(side = FuturesSide.SHORT)) },
                         label = { Text("空單") }
                     )
-                    FilterChip(
+                    SelectChip(
                         selected = form.side == FuturesSide.LONG,
                         onClick = { update(form.copy(side = FuturesSide.LONG)) },
                         label = { Text("多單") }
