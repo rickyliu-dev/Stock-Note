@@ -4,6 +4,8 @@ import com.example.stock.core.data.hedge.CoreCashTransferWriterImpl
 import com.example.stock.core.data.hedge.CoreSpotBuyWriterImpl
 import com.example.stock.core.data.hedge.CoreSpotHoldingsSource
 import com.example.stock.core.data.hedge.CoreSpotQuoteRefresher
+import com.example.stock.core.data.hedge.CoreTotalAssetFlowSource
+import com.example.stock.core.data.hedge.TotalAssetDisplayPreferencesImpl
 import com.example.stock.core.data.hedge.FuturesCashTransferRepositoryImpl
 import com.example.stock.core.data.hedge.FuturesContractSpecRepositoryImpl
 import com.example.stock.core.data.hedge.FuturesDisplayPreferencesImpl
@@ -19,6 +21,8 @@ import com.example.stock.core.data.hedge.DebtRepositoryImpl
 import com.example.stock.core.data.hedge.PledgeAlertPreferencesImpl
 import com.example.stock.core.domain.debt.DebtRepository
 import com.example.stock.core.domain.debt.PledgeAlertPreferences
+import com.example.stock.core.domain.totalasset.TotalAssetDisplayPreferences
+import com.example.stock.core.domain.totalasset.TotalAssetFlowSource
 import com.example.stock.core.domain.totalasset.TotalAssetRepository
 import com.example.stock.core.data.hedge.HedgeRatioPresetRepositoryImpl
 import com.example.stock.core.data.hedge.HedgeWithdrawPresetRepositoryImpl
@@ -186,4 +190,11 @@ abstract class HedgeRepositoryModule {
 
     @Binds
     abstract fun bindPledgeAlertPreferences(impl: PledgeAlertPreferencesImpl): PledgeAlertPreferences
+
+    // 2026-12-18：整體資產「扣掉入出金」與資產頁顯示設定
+    @Binds
+    abstract fun bindTotalAssetFlowSource(impl: CoreTotalAssetFlowSource): TotalAssetFlowSource
+
+    @Binds
+    abstract fun bindTotalAssetDisplayPreferences(impl: TotalAssetDisplayPreferencesImpl): TotalAssetDisplayPreferences
 }

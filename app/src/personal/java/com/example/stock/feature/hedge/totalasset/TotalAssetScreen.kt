@@ -20,6 +20,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -41,6 +42,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.stock.core.domain.asset.AssetChartMode
+import com.example.stock.core.domain.model.AssetHistoryRange
 import com.example.stock.core.domain.totalasset.TotalAssetChartValue
 import com.example.stock.core.domain.totalasset.TotalAssetRange
 import com.example.stock.core.domain.totalasset.TotalAssetSnapshot
@@ -48,6 +51,7 @@ import com.example.stock.feature.hedge.common.HedgeFormat
 import com.example.stock.feature.hedge.common.HedgeHint
 import com.example.stock.feature.hedge.common.HedgeLabelValue
 import com.example.stock.feature.hedge.common.HedgeSectionCard
+import com.example.stock.feature.home.component.AssetLineChartPage
 import com.example.stock.feature.home.component.ChartPointLocator
 import java.util.Locale
 
@@ -92,7 +96,14 @@ fun TotalAssetContent(
         ChartSection(
             uiState = uiState,
             onRangeSelected = viewModel::selectRange,
-            onValueSelected = viewModel::selectChartValue
+            onValueSelected = viewModel::selectChartValue,
+            onFlowAdjustedChange = viewModel::setFlowAdjusted
+        )
+        MultiAccountTrendSection(
+            uiState = uiState,
+            onShowChange = viewModel::setShowMultiAccountTrend,
+            onRangeSelected = viewModel::selectMultiTrendRange,
+            onModeSelected = viewModel::selectMultiTrendMode
         )
         AccountsSection(
             uiState = uiState,
@@ -101,7 +112,8 @@ fun TotalAssetContent(
         )
         HedgeHint(
             "每天打開首頁更新報價、或打開這頁時存一筆，同一天只留最後一筆；期貨權益不回補，從開始用這頁那天算起。" +
-                "轉薪水等入金進選的帳戶也會算成上漲；改帳戶選擇只影響今天以後的點。"
+                (if (uiState.flowAdjusted) "" else "沒扣掉入出金時，轉薪水等入金進選的帳戶也會算成上漲；") +
+                "改帳戶選擇只影響今天以後的點（扣掉入出金用的是現在勾選的帳戶）。"
         )
     }
 }
@@ -133,7 +145,8 @@ private fun LatestSection(latest: TotalAssetSnapshot?, hasDebtRecords: Boolean, 
 private fun ChartSection(
     uiState: TotalAssetUiState,
     onRangeSelected: (TotalAssetRange) -> Unit,
-    onValueSelected: (TotalAssetChartValue) -> Unit
+    onValueSelected: (TotalAssetChartValue) -> Unit,
+    onFlowAdjustedChange: (Boolean) -> Unit
 ) {
     HedgeSectionCard(title = "區間漲跌") {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -154,8 +167,29 @@ private fun ChartSection(
                 )
             }
         }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = uiState.flowAdjusted,
+                onClick = { onFlowAdjustedChange(!uiState.flowAdjusted) },
+                label = { Text("扣掉入出金") }
+            )
+        }
         val change = uiState.periodChange
-        if (change != null) {
+        val adjusted = uiState.adjustedChange
+        if (uiState.flowAdjusted && adjusted != null) {
+            val percentText = adjusted.percent?.let { " (${signedPercent(it)})" } ?: ""
+            HedgeLabelValue(
+                label = "${adjusted.startDate} ~ ${adjusted.endDate} 真正賺賠",
+                value = HedgeFormat.signedMoney(adjusted.gain) + percentText,
+                valueColor = if (adjusted.gain >= 0) UpColor else DownColor,
+                emphasized = true
+            )
+            if (change != null) HedgeLabelValue("帳面變化", HedgeFormat.signedMoney(change.change))
+            HedgeLabelValue("期間入出金（放進 +、拿出 −）", HedgeFormat.signedMoney(adjusted.flows))
+            if (uiState.chartValue == TotalAssetChartValue.NET && adjusted.debtChange != 0L) {
+                HedgeLabelValue("期間借款 +／還款 −", HedgeFormat.signedMoney(adjusted.debtChange))
+            }
+        } else if (change != null) {
             val percentText = change.percent?.let { " (${signedPercent(it)})" } ?: ""
             HedgeLabelValue(
                 label = "${change.startDate} ~ ${change.endDate}",
@@ -182,8 +216,15 @@ private fun ChartSection(
             }
         }
         HedgeHint(
-            "以區間第一天為 0%，看${uiState.chartValue.label}往上或往下多少。點一下或按住拖動看每天的數字。" +
-                "淨值 = 資產合計 − 質押和貸款；用質押借錢買股票時，資產會變多，淨值不會。"
+            if (uiState.flowAdjusted) {
+                "扣掉入出金：每兩天之間的漲跌先扣掉那段的入金、出金，剩下的才算賺賠，再一段段連乘成報酬 %（時間加權）。" +
+                    "轉薪水進來不算上漲，本金變大也不會把 % 稀釋。入出金算：選的帳戶的入金、出金、調整的差額、" +
+                    "沒開現金管理帳戶的買賣和股息、期貨出入金；帳戶之間互轉兩邊抵掉。" +
+                    "淨值模式另外把借款、還款也當入出金，% 用淨值當分母，看自己的錢的報酬。點一下或按住拖動看每天的數字。"
+            } else {
+                "以區間第一天為 0%，看${uiState.chartValue.label}往上或往下多少，入金也會算成上漲。點一下或按住拖動看每天的數字。" +
+                    "淨值 = 資產合計 − 質押和貸款；用質押借錢買股票時，資產會變多，淨值不會。"
+            }
         )
     }
 }
@@ -279,6 +320,41 @@ private fun TotalAssetLineChart(
                 drawCircle(color = LineColor, radius = 5.dp.toPx(), center = point)
             }
         }
+    }
+}
+
+/**
+ * 多帳戶走勢（2026-12-18）：勾選帳戶首頁的資產走勢（股票＋現金，不含期貨和負債）每天加起來，
+ * 用的是各帳戶已經存好的每日紀錄，所以有以前的歷史；圖和首頁的資產走勢一樣（總資產／累積損益）。
+ * 可以關掉，關掉時只留開關。
+ */
+@Composable
+private fun MultiAccountTrendSection(
+    uiState: TotalAssetUiState,
+    onShowChange: (Boolean) -> Unit,
+    onRangeSelected: (AssetHistoryRange) -> Unit,
+    onModeSelected: (AssetChartMode) -> Unit
+) {
+    HedgeSectionCard(title = "多帳戶走勢") {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("顯示多帳戶走勢", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            Switch(checked = uiState.showMultiAccountTrend, onCheckedChange = onShowChange)
+        }
+        if (!uiState.showMultiAccountTrend) return@HedgeSectionCard
+        // 首頁的資產走勢圖本身就有區間、模式和「不到兩天」的提示
+        Box(modifier = Modifier.fillMaxWidth().height(320.dp)) {
+            AssetLineChartPage(
+                historyData = uiState.multiTrendPoints,
+                selectedRange = uiState.multiTrendRange,
+                onRangeSelected = onRangeSelected,
+                mode = uiState.multiTrendMode,
+                onModeSelected = onModeSelected
+            )
+        }
+        HedgeHint(
+            "把下面勾選帳戶在首頁的資產走勢（股票＋現金，不含期貨和負債）每天加起來，有以前的紀錄。" +
+                "累積損益模式的 % 和首頁一樣扣掉入出金（時間加權）。某帳戶那天沒紀錄時用它前一天的值，還沒開始的帳戶算 0。"
+        )
     }
 }
 

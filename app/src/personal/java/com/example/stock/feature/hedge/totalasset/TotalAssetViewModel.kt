@@ -3,29 +3,44 @@ package com.example.stock.feature.hedge.totalasset
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.stock.core.domain.asset.AssetChartMode
+import com.example.stock.core.domain.asset.AssetHistoryPoint
 import com.example.stock.core.domain.debt.DebtRepository
+import com.example.stock.core.domain.hedge.repository.FuturesCashTransferRepository
 import com.example.stock.core.domain.hedge.repository.HedgeClock
 import com.example.stock.core.domain.hedge.repository.SpotHoldingsSource
+import com.example.stock.core.domain.model.AssetHistoryRange
+import com.example.stock.core.domain.model.AssetSnapshot
+import com.example.stock.core.domain.totalasset.ObserveMultiAccountTrendUseCase
 import com.example.stock.core.domain.totalasset.RecordTotalAssetSnapshotUseCase
 import com.example.stock.core.domain.totalasset.TotalAssetCalculator
 import com.example.stock.core.domain.totalasset.TotalAssetChartCalculator
 import com.example.stock.core.domain.totalasset.TotalAssetChartValue
 import com.example.stock.core.domain.totalasset.TotalAssetRange
+import com.example.stock.core.domain.totalasset.TotalAssetDisplayPreferences
+import com.example.stock.core.domain.totalasset.TotalAssetFlowSource
 import com.example.stock.core.domain.totalasset.TotalAssetRepository
+import com.example.stock.core.domain.totalasset.TotalAssetReturnCalculator
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * 整體資產頁（2026-12-18）：期貨權益數＋現金＋選的帳戶股票現值，看區間漲跌 %。
+ * 整體資產頁（2026-12-18）：期貨權益數＋現金＋選的帳戶股票現值，看區間漲跌 %（可扣掉入出金）；
+ * 下面另有多帳戶走勢（選的帳戶首頁資產走勢加總）。
  * 打開時先存今天一筆（同一天覆蓋）；改帳戶選擇後也重存今天，之前的日子不動。
  */
 @HiltViewModel
@@ -34,18 +49,46 @@ class TotalAssetViewModel @Inject constructor(
     private val spotHoldingsSource: SpotHoldingsSource,
     private val recordSnapshot: RecordTotalAssetSnapshotUseCase,
     debtRepository: DebtRepository,
+    futuresCashTransferRepository: FuturesCashTransferRepository,
+    totalAssetFlowSource: TotalAssetFlowSource,
+    private val displayPreferences: TotalAssetDisplayPreferences,
+    observeMultiAccountTrend: ObserveMultiAccountTrendUseCase,
     private val clock: HedgeClock
 ) : ViewModel() {
 
-    /** 圖的選項：區間、畫資產還是淨值 */
+    /** 圖的選項：區間、畫資產還是淨值；多帳戶走勢的區間和模式（2026-12-18） */
     private data class ChartOptions(
         val range: TotalAssetRange = TotalAssetRange.MONTH,
-        val value: TotalAssetChartValue = TotalAssetChartValue.ASSET
+        val value: TotalAssetChartValue = TotalAssetChartValue.ASSET,
+        val multiRange: AssetHistoryRange = AssetHistoryRange.MONTH,
+        val multiMode: AssetChartMode = AssetChartMode.TOTAL_ASSETS
     )
 
     private val options = MutableStateFlow(ChartOptions())
 
-    val uiState: StateFlow<TotalAssetUiState> = combine(
+    /** 實際採用的帳戶（整體資產和多帳戶走勢共用同一個多選） */
+    private val effectiveAccountIds = combine(
+        repository.observeSelectedAccountIds(),
+        spotHoldingsSource.observeAccounts()
+    ) { selected, accounts -> TotalAssetCalculator.effectiveAccountIds(accounts, selected) }
+        .distinctUntilChanged()
+
+    /** 算進整體資產的入出金：選的帳戶＋期貨出入金（2026-12-18） */
+    private val flows = combine(
+        totalAssetFlowSource.observeAccountFlows(),
+        futuresCashTransferRepository.observeAll(),
+        effectiveAccountIds
+    ) { accountFlows, transfers, ids -> TotalAssetReturnCalculator.selectFlows(accountFlows, transfers, ids) }
+
+    /** 多帳戶走勢：關掉時不讀 */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val multiTrend = combine(displayPreferences.showMultiAccountTrendFlow, effectiveAccountIds) { show, ids ->
+        if (show) ids else null
+    }.distinctUntilChanged().flatMapLatest { ids ->
+        if (ids == null) flowOf(emptyList<AssetSnapshot>()) else observeMultiAccountTrend(ids)
+    }
+
+    private val baseState: Flow<TotalAssetUiState> = combine(
         repository.observeSnapshots(),
         repository.observeSelectedAccountIds(),
         spotHoldingsSource.observeAccounts(),
@@ -75,6 +118,28 @@ class TotalAssetViewModel @Inject constructor(
             chartValue = chartOptions.value,
             hasDebtRecords = debts.isNotEmpty()
         )
+    }
+
+    val uiState: StateFlow<TotalAssetUiState> = combine(
+        baseState,
+        flows,
+        displayPreferences.flowAdjustedFlow,
+        displayPreferences.showMultiAccountTrendFlow,
+        combine(multiTrend, options) { trend, chartOptions -> trend to chartOptions }
+    ) { base, selectedFlows, flowAdjusted, showMulti, (trend, chartOptions) ->
+        val adjusted = TotalAssetReturnCalculator.adjust(base.points, selectedFlows, base.chartValue)
+        base.copy(
+            flowAdjusted = flowAdjusted,
+            // 扣掉入出金時圖畫時間加權的累積報酬 %；不扣時維持相對第一天的漲跌 %
+            percents = if (flowAdjusted) adjusted.percents else base.percents,
+            adjustedChange = adjusted.change,
+            showMultiAccountTrend = showMulti,
+            multiTrendPoints = chartOptions.multiRange.filter(trend, clock.today()).map {
+                AssetHistoryPoint(date = it.date, totalAssets = it.totalAssets, investedCapital = it.investedCapital)
+            },
+            multiTrendRange = chartOptions.multiRange,
+            multiTrendMode = chartOptions.multiMode
+        )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), TotalAssetUiState())
 
     init {
@@ -87,6 +152,24 @@ class TotalAssetViewModel @Inject constructor(
 
     fun selectChartValue(value: TotalAssetChartValue) {
         options.update { it.copy(value = value) }
+    }
+
+    /** 區間漲跌要不要扣掉入出金（存起來，下次打開一樣） */
+    fun setFlowAdjusted(enabled: Boolean) {
+        viewModelScope.launch { displayPreferences.setFlowAdjusted(enabled) }
+    }
+
+    /** 顯示或收起多帳戶走勢（存起來） */
+    fun setShowMultiAccountTrend(show: Boolean) {
+        viewModelScope.launch { displayPreferences.setShowMultiAccountTrend(show) }
+    }
+
+    fun selectMultiTrendRange(range: AssetHistoryRange) {
+        options.update { it.copy(multiRange = range) }
+    }
+
+    fun selectMultiTrendMode(mode: AssetChartMode) {
+        options.update { it.copy(multiMode = mode) }
     }
 
     /** 勾／取消一個帳戶；第一次改的時候，把「全部」換成明確的清單 */
