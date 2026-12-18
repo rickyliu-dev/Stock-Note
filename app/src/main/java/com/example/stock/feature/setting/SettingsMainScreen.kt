@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.SaveAlt
 import androidx.compose.material.icons.filled.UploadFile
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material.icons.filled.Wallet
@@ -262,6 +263,19 @@ fun SettingsMainScreen(
                         )
                     },
                     modifier = Modifier.clickable { onNavigate(AllScreens.DisplaySettings.route) }
+                )
+                // 底部導覽列順序（2026-12-18）：前四個放導覽列，其他放「更多」
+                ListItem(
+                    headlineContent = { Text("底部導覽列") },
+                    supportingContent = { Text("哪些頁面放在導覽列、「更多」裡的順序") },
+                    leadingContent = {
+                        Icon(
+                            imageVector = Icons.Default.Menu,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    },
+                    modifier = Modifier.clickable { onNavigate(AllScreens.NavOrderSettings.route) }
                 )
                 // 配息提醒（2026-12-15）：開關與要看哪幾種
                 ListItem(

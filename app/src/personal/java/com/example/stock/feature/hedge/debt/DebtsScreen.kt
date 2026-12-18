@@ -4,17 +4,14 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,81 +26,93 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.stock.core.domain.debt.DebtType
+import com.example.stock.core.domain.debt.PledgeAlertLevel
 import com.example.stock.feature.hedge.common.HedgeConfirmDialog
 import com.example.stock.feature.hedge.common.HedgeFormat
 import com.example.stock.feature.hedge.common.HedgeHint
 import com.example.stock.feature.hedge.common.HedgeLabelValue
-import com.example.stock.feature.hedge.common.HedgeScaffold
 import com.example.stock.feature.hedge.common.HedgeSectionCard
 import java.util.Locale
 
-/** 維持率低於這個數字時標紅（一般券商的追繳線，實際以券商為準） */
-private const val PLEDGE_WARNING_PERCENT = 130.0
-private val WarningColor = Color(0xFFE53935)
+private val WatchColor = Color(0xFFF9A825)
+private val TopUpColor = Color(0xFFE53935)
 
 /**
- * 質押和貸款頁（2026-12-18，只有 Pro）：記負債，整體資產頁會扣掉它們算淨值。
- * 入口在避險頁期貨分頁的清單、和整體資產頁的「管理質押和貸款」。
+ * 資產頁的「負債」分頁內容（2026-12-18，只有 Pro）：記質押和貸款，「整體資產」分頁會扣掉它們算淨值。
+ * 外框（標題、新增鈕、右上角提醒線設定）在 AssetScreen。
+ *
+ * @param adding 是否開著新增對話框（新增鈕在外框）
+ * @param editingThresholds 是否開著維持率提醒線對話框（齒輪在外框）
  */
 @Composable
-fun DebtsScreen(
-    onBack: () -> Unit,
+fun DebtsContent(
+    padding: PaddingValues,
+    adding: Boolean,
+    onAddingChange: (Boolean) -> Unit,
+    editingThresholds: Boolean,
+    onEditingThresholdsChange: (Boolean) -> Unit,
     viewModel: DebtsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    var adding by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<DebtRow?>(null) }
     var confirmDelete by remember { mutableStateOf<DebtRow?>(null) }
 
-    HedgeScaffold(
-        title = "質押和貸款",
-        onBack = onBack,
-        floatingActionButton = {
-            FloatingActionButton(onClick = { adding = true }) {
-                Icon(Icons.Default.Add, contentDescription = "新增質押或貸款")
-            }
+    if (!uiState.isLoaded) {
+        Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator()
         }
-    ) { padding ->
-        if (!uiState.isLoaded) {
-            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
-            return@HedgeScaffold
+        return
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(padding)
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        HedgeSectionCard(title = "合計") {
+            HedgeLabelValue("負債合計", HedgeFormat.money(uiState.totalDebt), emphasized = true)
+            HedgeLabelValue("這個月要付", HedgeFormat.money(uiState.monthlyOutflow))
+            HedgeHint("這個月要付 = 貸款月付金＋質押利息；「整體資產」分頁會用負債合計算淨值。")
         }
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            HedgeSectionCard(title = "合計") {
-                HedgeLabelValue("負債合計", HedgeFormat.money(uiState.totalDebt), emphasized = true)
-                HedgeLabelValue("這個月要付", HedgeFormat.money(uiState.monthlyOutflow))
-                HedgeHint("這個月要付 = 貸款月付金＋質押利息；整體資產頁會用負債合計算淨值。")
-            }
-            HedgeSectionCard(title = "質押") {
-                if (uiState.pledges.isEmpty()) HedgeHint("還沒有質押紀錄。按右下角新增，選「質押」。")
-                uiState.pledges.forEachIndexed { index, row ->
-                    if (index > 0) HorizontalDivider()
-                    PledgeItem(row = row, onClick = { editing = row })
-                }
-            }
-            HedgeSectionCard(title = "貸款") {
-                if (uiState.loans.isEmpty()) HedgeHint("還沒有貸款紀錄。按右下角新增，選「貸款」。")
-                uiState.loans.forEachIndexed { index, row ->
-                    if (index > 0) HorizontalDivider()
-                    LoanItem(row = row, onClick = { editing = row })
-                }
+        HedgeSectionCard(title = "質押") {
+            if (uiState.pledges.isEmpty()) HedgeHint("還沒有質押紀錄。按右下角新增，選「質押」。")
+            uiState.pledges.forEachIndexed { index, row ->
+                if (index > 0) HorizontalDivider()
+                PledgeItem(row = row, onClick = { editing = row })
             }
             HedgeHint(
-                "點一筆可以修改或刪除。提前還款或只知道現在剩多少時：把本金改成現在的剩餘、撥款日改成最近一次繳款日、期數改成剩下的期數。" +
-                    "改負債只會重算今天的整體資產，之前存的點不動。"
+                "維持率低於 ${uiState.thresholds.watchPercent}% 黃字「注意」，" +
+                    "低於 ${uiState.thresholds.topUpPercent}% 紅字「要先補錢」；右上角齒輪可以改。"
             )
-            // 底部留白，最後一筆不被新增鈕擋住
-            Box(Modifier.padding(32.dp))
         }
+        HedgeSectionCard(title = "貸款") {
+            if (uiState.loans.isEmpty()) HedgeHint("還沒有貸款紀錄。按右下角新增，選「貸款」。")
+            uiState.loans.forEachIndexed { index, row ->
+                if (index > 0) HorizontalDivider()
+                LoanItem(row = row, onClick = { editing = row })
+            }
+        }
+        HedgeHint(
+            "點一筆可以修改或刪除。提前還款或只知道現在剩多少時：把本金改成現在的剩餘、撥款日改成最近一次繳款日、期數改成剩下的期數。" +
+                "改負債只會重算今天的整體資產，之前存的點不動。"
+        )
+        // 底部留白，最後一筆不被新增鈕擋住
+        Box(Modifier.padding(32.dp))
+    }
+
+    if (editingThresholds) {
+        PledgeAlertDialog(
+            initial = uiState.thresholds,
+            onDismiss = { onEditingThresholdsChange(false) },
+            onConfirm = { watch, topUp, onResult ->
+                viewModel.saveThresholds(watch, topUp) { error ->
+                    onResult(error)
+                    if (error == null) onEditingThresholdsChange(false)
+                }
+            }
+        )
     }
 
     if (adding) {
@@ -112,11 +121,11 @@ fun DebtsScreen(
             initial = DebtForm.empty(DebtType.LOAN, viewModel.today()),
             today = viewModel.today(),
             typeEditable = true,
-            onDismiss = { adding = false },
+            onDismiss = { onAddingChange(false) },
             onConfirm = { form, onResult ->
                 viewModel.save(0L, form) { error ->
                     onResult(error)
-                    if (error == null) adding = false
+                    if (error == null) onAddingChange(false)
                 }
             }
         )
@@ -176,8 +185,18 @@ private fun PledgeItem(row: DebtRow, onClick: () -> Unit) {
                 HedgeLabelValue(
                     label = "維持率（參考）",
                     value = String.format(Locale.US, "%.1f%%", percent),
-                    valueColor = if (percent < PLEDGE_WARNING_PERCENT) WarningColor else Color.Unspecified
+                    valueColor = when (row.alertLevel) {
+                        PledgeAlertLevel.TOP_UP -> TopUpColor
+                        PledgeAlertLevel.WATCH -> WatchColor
+                        else -> Color.Unspecified
+                    }
                 )
+                // 不能只靠顏色：低於提醒線時多一行字
+                when (row.alertLevel) {
+                    PledgeAlertLevel.TOP_UP -> HedgeHint("低於補錢線：要先補錢或還一部分，免得到券商追繳線。", isError = true)
+                    PledgeAlertLevel.WATCH -> HedgeHint("低於注意線：留意股價，準備好補錢的錢。")
+                    else -> Unit
+                }
                 row.price?.let { HedgeHint("用現價 ${HedgeFormat.spotPrice(it)} 算；追繳線以你的券商為準。") }
             }
         }

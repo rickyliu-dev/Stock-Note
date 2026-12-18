@@ -7,6 +7,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -46,8 +47,6 @@ import com.example.stock.core.domain.totalasset.TotalAssetSnapshot
 import com.example.stock.feature.hedge.common.HedgeFormat
 import com.example.stock.feature.hedge.common.HedgeHint
 import com.example.stock.feature.hedge.common.HedgeLabelValue
-import com.example.stock.feature.hedge.common.HedgeRoutes
-import com.example.stock.feature.hedge.common.HedgeScaffold
 import com.example.stock.feature.hedge.common.HedgeSectionCard
 import com.example.stock.feature.home.component.ChartPointLocator
 import java.util.Locale
@@ -57,53 +56,53 @@ private val DownColor = Color(0xFF43A047)
 private val LineColor = Color(0xFF2196F3)
 
 /**
- * 整體資產頁（2026-12-18，只有 Pro）：期貨權益數＋現金＋選的帳戶股票現值，看區間第一天到最後一天的漲跌 %。
- * 和首頁各帳戶的資產走勢分開，方便對照。入口在避險頁期貨分頁底下的清單。
- * 2026-12-18：多顯示質押和貸款的負債與淨值，圖可以切換畫資產或淨值。
+ * 資產頁的「整體資產」分頁內容（2026-12-18，只有 Pro）：期貨權益數＋現金＋選的帳戶股票現值，
+ * 看區間第一天到最後一天的漲跌 %，和首頁各帳戶的資產走勢分開。外框（標題、分頁）在 AssetScreen。
+ * 也顯示質押和貸款的負債與淨值，圖可以切換畫資產或淨值。
+ *
+ * @param onManageDebts 「管理質押和貸款」：切到「負債」分頁
  */
 @Composable
-fun TotalAssetScreen(
-    onBack: () -> Unit,
-    onNavigate: (String) -> Unit,
+fun TotalAssetContent(
+    padding: PaddingValues,
+    onManageDebts: () -> Unit,
     viewModel: TotalAssetViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    HedgeScaffold(title = "整體資產（含避險）", onBack = onBack) { padding ->
-        if (!uiState.isLoaded) {
-            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
-            return@HedgeScaffold
+    if (!uiState.isLoaded) {
+        Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator()
         }
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            LatestSection(
-                latest = uiState.latest,
-                hasDebtRecords = uiState.hasDebtRecords,
-                onManageDebts = { onNavigate(HedgeRoutes.DEBTS) }
-            )
-            ChartSection(
-                uiState = uiState,
-                onRangeSelected = viewModel::selectRange,
-                onValueSelected = viewModel::selectChartValue
-            )
-            AccountsSection(
-                uiState = uiState,
-                onCheckedChange = viewModel::setAccountChecked,
-                onFollowAll = viewModel::followAllAccounts
-            )
-            HedgeHint(
-                "每天打開首頁更新報價、或打開這頁時存一筆，同一天只留最後一筆；期貨權益不回補，從開始用這頁那天算起。" +
-                    "轉薪水等入金進選的帳戶也會算成上漲；改帳戶選擇只影響今天以後的點。"
-            )
-        }
+        return
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(padding)
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        LatestSection(
+            latest = uiState.latest,
+            hasDebtRecords = uiState.hasDebtRecords,
+            onManageDebts = onManageDebts
+        )
+        ChartSection(
+            uiState = uiState,
+            onRangeSelected = viewModel::selectRange,
+            onValueSelected = viewModel::selectChartValue
+        )
+        AccountsSection(
+            uiState = uiState,
+            onCheckedChange = viewModel::setAccountChecked,
+            onFollowAll = viewModel::followAllAccounts
+        )
+        HedgeHint(
+            "每天打開首頁更新報價、或打開這頁時存一筆，同一天只留最後一筆；期貨權益不回補，從開始用這頁那天算起。" +
+                "轉薪水等入金進選的帳戶也會算成上漲；改帳戶選擇只影響今天以後的點。"
+        )
     }
 }
 

@@ -18,6 +18,9 @@ sealed class AllScreens(val route: String) {
     object DividendReminderSettings : AllScreens("dividend_reminder_settings")
     object Report : AllScreens("report")
 
+    /** 底部導覽列順序（2026-12-18） */
+    object NavOrderSettings : AllScreens("nav_order_settings")
+
     /** 底部分頁列放不下的功能列表（2026-12-16） */
     object More : AllScreens("more")
 

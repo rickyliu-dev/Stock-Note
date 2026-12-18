@@ -1,5 +1,6 @@
 package com.example.stock.di
 
+import com.example.stock.feature.asset.AssetFeatureEntry
 import com.example.stock.feature.hedge.HedgeFeatureEntry
 import com.example.stock.navigation.FeatureEntry
 import dagger.Binds
@@ -18,4 +19,9 @@ abstract class HedgeModule {
     abstract fun bindHedgeFeatureEntry(
         entry: HedgeFeatureEntry
     ): FeatureEntry
+
+    // 2026-12-18：資產頁（整體資產＋負債），同樣只有 personal
+    @Binds
+    @IntoSet
+    abstract fun bindAssetFeatureEntry(entry: AssetFeatureEntry): FeatureEntry
 }

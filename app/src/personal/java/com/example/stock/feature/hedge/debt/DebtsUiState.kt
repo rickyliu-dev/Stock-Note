@@ -3,6 +3,8 @@ package com.example.stock.feature.hedge.debt
 import com.example.stock.core.domain.debt.DebtCalculator
 import com.example.stock.core.domain.debt.DebtRecord
 import com.example.stock.core.domain.debt.DebtType
+import com.example.stock.core.domain.debt.PledgeAlertLevel
+import com.example.stock.core.domain.debt.PledgeAlertThresholds
 import java.math.BigDecimal
 import kotlinx.datetime.LocalDate
 
@@ -16,6 +18,7 @@ import kotlinx.datetime.LocalDate
  * @param payoffDate 貸款預計還清日
  * @param price 質押股票現價（沒填股票或沒有報價時 null）
  * @param maintenancePercent 質押維持率（%）
+ * @param alertLevel 維持率在哪一段（照設定的兩條提醒線）；沒有維持率時 null
  */
 data class DebtRow(
     val record: DebtRecord,
@@ -26,11 +29,18 @@ data class DebtRow(
     val payoffDate: LocalDate?,
     val price: BigDecimal?,
     val maintenancePercent: Double?,
+    val alertLevel: PledgeAlertLevel?,
     val notStarted: Boolean
 ) {
     companion object {
-        fun of(record: DebtRecord, today: LocalDate, quotes: Map<String, BigDecimal>): DebtRow {
+        fun of(
+            record: DebtRecord,
+            today: LocalDate,
+            quotes: Map<String, BigDecimal>,
+            thresholds: PledgeAlertThresholds = PledgeAlertThresholds.DEFAULT
+        ): DebtRow {
             val price = record.pledgedSymbol?.let { quotes[it] }
+            val maintenance = DebtCalculator.pledgeMaintenancePercent(record, price?.toDouble())
             return DebtRow(
                 record = record,
                 remaining = DebtCalculator.remainingBalance(record, today),
@@ -42,7 +52,8 @@ data class DebtRow(
                 paymentsMade = DebtCalculator.paymentsMade(record, today),
                 payoffDate = DebtCalculator.payoffDate(record),
                 price = price,
-                maintenancePercent = DebtCalculator.pledgeMaintenancePercent(record, price?.toDouble()),
+                maintenancePercent = maintenance,
+                alertLevel = maintenance?.let { thresholds.levelOf(it) },
                 notStarted = today < record.startDate
             )
         }
@@ -53,6 +64,7 @@ data class DebtRow(
  * 質押和貸款頁（2026-12-18）。
  * @param isLoaded false 時顯示讀取中
  * @param monthlyOutflow 這個月要付：貸款月付金＋質押利息（還清或還沒開始的不算）
+ * @param thresholds 質押維持率的兩條提醒線（資產頁右上角齒輪可改）
  */
 data class DebtsUiState(
     val isLoaded: Boolean = false,
@@ -60,5 +72,6 @@ data class DebtsUiState(
     val pledges: List<DebtRow> = emptyList(),
     val loans: List<DebtRow> = emptyList(),
     val totalDebt: Long = 0L,
-    val monthlyOutflow: Long = 0L
+    val monthlyOutflow: Long = 0L,
+    val thresholds: PledgeAlertThresholds = PledgeAlertThresholds.DEFAULT
 )

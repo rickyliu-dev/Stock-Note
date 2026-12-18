@@ -23,5 +23,10 @@ interface FeatureEntry {
      */
     val startRoute: String get() = route
 
+    /**
+     * 預設排序（2026-12-18）：數字小的排前面，一樣時照標題。使用者在「設定 → 底部導覽列」排過之後以他排的為準。
+     */
+    val defaultOrder: Int get() = 100
+
     fun NavGraphBuilder.register(navController: NavHostController)
 }

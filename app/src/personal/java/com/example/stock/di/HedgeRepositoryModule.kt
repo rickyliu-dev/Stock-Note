@@ -16,7 +16,9 @@ import com.example.stock.core.data.hedge.HedgeCashBalanceRepositoryImpl
 import com.example.stock.core.data.hedge.HedgeQuoteRefreshHook
 import com.example.stock.core.data.hedge.TotalAssetRepositoryImpl
 import com.example.stock.core.data.hedge.DebtRepositoryImpl
+import com.example.stock.core.data.hedge.PledgeAlertPreferencesImpl
 import com.example.stock.core.domain.debt.DebtRepository
+import com.example.stock.core.domain.debt.PledgeAlertPreferences
 import com.example.stock.core.domain.totalasset.TotalAssetRepository
 import com.example.stock.core.data.hedge.HedgeRatioPresetRepositoryImpl
 import com.example.stock.core.data.hedge.HedgeRulesRepositoryImpl
@@ -175,4 +177,7 @@ abstract class HedgeRepositoryModule {
     // 2026-12-18：質押和貸款
     @Binds
     abstract fun bindDebtRepository(impl: DebtRepositoryImpl): DebtRepository
+
+    @Binds
+    abstract fun bindPledgeAlertPreferences(impl: PledgeAlertPreferencesImpl): PledgeAlertPreferences
 }

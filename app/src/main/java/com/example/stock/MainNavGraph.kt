@@ -9,10 +9,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.BarChart
-import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.MoreHoriz
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -27,6 +24,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -66,25 +64,23 @@ fun MainNavGraph(
     navController: NavHostController = rememberNavController(),
     mainViewModel: MainViewModel = hiltViewModel()
 ) {
-    // 底部分頁列：持股、統計、flavor 功能（basic 沒有）、設定；放不下時最後一格是「更多」，見 BottomBarLayout
-    val split = remember(mainViewModel) { BottomBarLayout.split(mainViewModel.featureEntries) }
+    // 底部分頁列：照「設定 → 底部導覽列」的順序，超過 5 格時最後一格是「更多」，見 BottomBarLayout（2026-12-18）
+    val split by mainViewModel.bottomBar.collectAsStateWithLifecycle()
     val tabs = remember(split) {
+        val current = split ?: return@remember emptyList<BottomTab>()
         buildList {
-            add(BottomTab("持股", Icons.Default.Home, AllScreens.Home.route, AllScreens.Home.route))
-            add(BottomTab("統計", Icons.Default.BarChart, AllScreens.Report.route, AllScreens.Report.route))
-            split.onBar.forEach { entry ->
-                add(BottomTab(entry.shortTitle, entry.icon, entry.route, entry.startRoute))
+            current.onBar.forEach { page ->
+                add(BottomTab(page.label, page.icon, page.route, page.startRoute))
             }
-            add(BottomTab("設定", Icons.Default.Settings, AllScreens.Settings.route, AllScreens.Settings.route))
-            if (split.hasMore) {
+            if (current.hasMore) {
                 add(
                     BottomTab(
                         label = "更多",
                         icon = Icons.Default.MoreHoriz,
                         route = AllScreens.More.route,
                         rootRoute = AllScreens.More.route,
-                        // 從「更多」頁進去的功能，第一頁也顯示分頁列，選中的是「更多」
-                        selectedRoutes = setOf(AllScreens.More.route) + split.inMore.map { it.startRoute }
+                        // 從「更多」頁進去的頁面，第一頁也顯示分頁列，選中的是「更多」
+                        selectedRoutes = setOf(AllScreens.More.route) + current.inMore.map { it.startRoute }
                     )
                 )
             }
@@ -162,11 +158,14 @@ fun MainNavGraph(
                 with(entry) { register(navController) }
             }
 
-            // 底部分頁列放不下的功能（現在用不到，功能超過 5 格時才會出現）
+            // 底部分頁列放不下的頁面（超過 5 格時才會出現）
             composable(route = AllScreens.More.route) {
                 MoreScreen(
-                    entries = split.inMore,
-                    onOpen = { route -> navController.navigate(route) }
+                    pages = split?.inMore.orEmpty(),
+                    onOpen = { page ->
+                        // 持股是起始頁：直接退回去，不要再疊一個
+                        if (page.isHome) navController.navigateToTab(page.route) else navController.navigate(page.route)
+                    }
                 )
             }
 

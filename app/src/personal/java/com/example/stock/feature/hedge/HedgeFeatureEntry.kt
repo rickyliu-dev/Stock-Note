@@ -13,7 +13,6 @@ import androidx.navigation.compose.navigation
 import com.example.stock.feature.hedge.cash.HedgeCashAccountsScreen
 import com.example.stock.feature.hedge.common.HedgeRoutes
 import com.example.stock.feature.hedge.common.HedgeThemed
-import com.example.stock.feature.hedge.debt.DebtsScreen
 import com.example.stock.feature.hedge.futures.FuturesPositionsScreen
 import com.example.stock.feature.hedge.history.HedgeHistoryScreen
 import com.example.stock.feature.hedge.overview.HedgeOverviewScreen
@@ -22,7 +21,6 @@ import com.example.stock.feature.hedge.settings.HedgeRulesScreen
 import com.example.stock.feature.hedge.settings.HedgeSettingsScreen
 import com.example.stock.feature.hedge.simulation.HedgeSimulationScreen
 import com.example.stock.feature.hedge.symbols.HedgeSymbolsScreen
-import com.example.stock.feature.hedge.totalasset.TotalAssetScreen
 import com.example.stock.feature.hedge.transfers.FuturesCashTransfersScreen
 import com.example.stock.navigation.FeatureEntry
 import javax.inject.Inject
@@ -38,6 +36,9 @@ class HedgeFeatureEntry @Inject constructor() : FeatureEntry {
     override val icon: ImageVector = Icons.Default.Shield
     override val route = HedgeRoutes.GRAPH
     override val startRoute = HedgeRoutes.OVERVIEW
+
+    // 預設導覽列順序：波段、避險、資產（設定可改）
+    override val defaultOrder = 20
 
     override fun NavGraphBuilder.register(navController: NavHostController) {
         val onBack: () -> Unit = { navController.popBackStack() }
@@ -67,8 +68,6 @@ class HedgeFeatureEntry @Inject constructor() : FeatureEntry {
             hedgeScreen(HedgeRoutes.SIMULATION) { HedgeSimulationScreen(onBack = onBack) }
             hedgeScreen(HedgeRoutes.CASH_ACCOUNTS) { HedgeCashAccountsScreen(onBack = onBack) }
             hedgeScreen(HedgeRoutes.TRANSFERS) { FuturesCashTransfersScreen(onBack = onBack) }
-            hedgeScreen(HedgeRoutes.TOTAL_ASSET) { TotalAssetScreen(onBack = onBack, onNavigate = onNavigate) }
-            hedgeScreen(HedgeRoutes.DEBTS) { DebtsScreen(onBack = onBack) }
         }
     }
 }

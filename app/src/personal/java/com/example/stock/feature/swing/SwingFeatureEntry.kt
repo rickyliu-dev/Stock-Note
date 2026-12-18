@@ -27,6 +27,9 @@ class SwingFeatureEntry @Inject constructor() : FeatureEntry {
     override val shortTitle = "波段"
     override val startRoute = SwingRoutes.OVERVIEW
 
+    // 預設導覽列順序：波段、避險、資產（設定可改）
+    override val defaultOrder = 10
+
     override fun NavGraphBuilder.register(navController: NavHostController) {
         val onBack: () -> Unit = { navController.popBackStack() }
         val onNavigate: (String) -> Unit = { navController.navigate(it) }

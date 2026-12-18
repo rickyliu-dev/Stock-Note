@@ -18,17 +18,17 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import com.example.stock.navigation.FeatureEntry
+import com.example.stock.navigation.NavPage
 
 /**
- * 底部分頁列的「更多」頁（2026-12-16）：分頁列放不下的功能列在這裡，點了進入該功能。
- * 現在 personal 剛好 5 格、Basic 3 格，都用不到這頁；之後功能變多才會出現。
+ * 底部分頁列的「更多」頁（2026-12-16）：分頁列放不下的頁面列在這裡，點了進入。
+ * 2026-12-18：順序照「設定 → 底部導覽列」，設定頁本身也可能在這裡。Basic 只有 3 頁，用不到這頁。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MoreScreen(
-    entries: List<FeatureEntry>,
-    onOpen: (route: String) -> Unit
+    pages: List<NavPage>,
+    onOpen: (NavPage) -> Unit
 ) {
     Scaffold(
         topBar = {
@@ -39,12 +39,12 @@ fun MoreScreen(
         }
     ) { innerPadding ->
         LazyColumn(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
-            items(entries, key = { it.route }) { entry ->
+            items(pages, key = { it.key }) { page ->
                 ListItem(
-                    headlineContent = { Text(entry.title) },
-                    leadingContent = { Icon(entry.icon, contentDescription = null) },
+                    headlineContent = { Text(page.title) },
+                    leadingContent = { Icon(page.icon, contentDescription = null) },
                     trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
-                    modifier = Modifier.clickable { onOpen(entry.route) }
+                    modifier = Modifier.clickable { onOpen(page) }
                 )
                 HorizontalDivider()
             }
