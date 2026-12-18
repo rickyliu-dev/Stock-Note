@@ -86,7 +86,7 @@ private enum class HedgeDetail(val title: String) {
     RESERVE_POOL("備用金池"),
     OPTION_POSITIONS("持有部位"),
     OPTION_BUDGET("風險預算與組數試算"),
-    OPTION_CASH("取利與資金分配"),
+    OPTION_CASH("可用資金"),
     OPTION_DONATION("捐款")
 }
 
