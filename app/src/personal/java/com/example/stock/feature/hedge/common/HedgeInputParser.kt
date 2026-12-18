@@ -24,6 +24,37 @@ object HedgeInputParser {
             ?: throw HedgeInputException("${label}要是整數，虧損填負數")
     }
 
+    /**
+     * 平倉時賣方、買方兩腳的損益相加成淨已實現損益（卡 57，2026-12-18）。
+     * 期貨商把兩腳分開給，Call、Put 都一樣；其中一格空白當 0，兩格都空白要擋。
+     */
+    fun legPnlSum(sellText: String, buyText: String): Long {
+        val sellBlank = sellText.isBlank()
+        val buyBlank = buyText.isBlank()
+        if (sellBlank && buyBlank) throw HedgeInputException("平倉要填賣方損益和買方損益（抄期貨商，已扣手續費稅；虧損填負數）")
+        val sell = if (sellBlank) 0L else signedWholeNumber(sellText, "賣方損益")
+        val buy = if (buyBlank) 0L else signedWholeNumber(buyText, "買方損益")
+        return sell + buy
+    }
+
+    /** 對話框預覽用：兩格加總，還沒填或格式不對時回 null，不丟例外 */
+    fun legPnlSumOrNull(sellText: String, buyText: String): Long? =
+        try {
+            legPnlSum(sellText, buyText)
+        } catch (e: HedgeInputException) {
+            null
+        }
+
+    /** 「±」按鈕：前面有負號就拿掉，沒有就加上（有些數字鍵盤打不出負號） */
+    fun flipSign(text: String): String {
+        val trimmed = text.trim()
+        return when {
+            trimmed.startsWith("-") || trimmed.startsWith("−") -> trimmed.drop(1)
+            trimmed.startsWith("+") -> "-" + trimmed.drop(1)
+            else -> "-$trimmed"
+        }
+    }
+
     /** 價格（最多兩位小數）→ ×100 的整數 */
     fun priceTimes100(text: String, label: String): Long =
         Times100Parser.parse(text) ?: throw HedgeInputException("${label}要是數字，最多兩位小數")

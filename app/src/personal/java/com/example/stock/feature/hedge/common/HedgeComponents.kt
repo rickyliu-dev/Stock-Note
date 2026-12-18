@@ -210,7 +210,8 @@ fun HedgeNumberField(
     label: String,
     modifier: Modifier = Modifier,
     decimal: Boolean = false,
-    supportingText: String? = null
+    supportingText: String? = null,
+    signToggle: Boolean = false
 ) {
     OutlinedTextField(
         value = value,
@@ -218,6 +219,12 @@ fun HedgeNumberField(
         label = { Text(label) },
         singleLine = true,
         supportingText = supportingText?.let { { Text(it) } },
+        // 可負的金額：旁邊放「±」切換正負，數字鍵盤沒有負號也能填虧損
+        trailingIcon = if (signToggle) {
+            { TextButton(onClick = { onValueChange(HedgeInputParser.flipSign(value)) }) { Text("±") } }
+        } else {
+            null
+        },
         keyboardOptions = KeyboardOptions(
             keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number
         ),

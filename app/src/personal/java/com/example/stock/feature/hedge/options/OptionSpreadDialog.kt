@@ -31,6 +31,7 @@ import com.example.stock.core.domain.hedge.model.OptionSpreadType
 import com.example.stock.feature.hedge.common.HedgeDateField
 import com.example.stock.feature.hedge.common.HedgeFormat
 import com.example.stock.feature.hedge.common.HedgeHint
+import com.example.stock.feature.hedge.common.HedgeInputParser
 import com.example.stock.feature.hedge.common.HedgeNumberField
 import java.math.BigDecimal
 import kotlin.math.abs
@@ -68,7 +69,9 @@ fun OptionSpreadDialog(
     var premiumText by remember { mutableStateOf(initial?.premiumTimes100?.let { HedgeFormat.priceInput(it) }.orEmpty()) }
     var closed by remember { mutableStateOf(startClosed || initial?.closeDate != null) }
     var closeDate by remember { mutableStateOf(initial?.closeDate ?: today) }
-    var realizedText by remember { mutableStateOf(initial?.realizedPnl?.toString().orEmpty()) }
+    // 只存兩腳加總；舊紀錄或再修改時，淨損益整筆放在賣方欄、買方欄空白（空白當 0）
+    var sellPnlText by remember { mutableStateOf(initial?.realizedPnl?.toString().orEmpty()) }
+    var buyPnlText by remember { mutableStateOf("") }
     var note by remember { mutableStateOf(initial?.note.orEmpty()) }
     // 結算日：預設進場日後的下一個週三；自己改過（或舊資料已有）就不再跟著進場日變
     var expiryDate by remember {
@@ -146,11 +149,18 @@ fun OptionSpreadDialog(
                 if (closed) {
                     HedgeDateField(label = "出場日", date = closeDate, onDateChange = { closeDate = it })
                     HedgeNumberField(
-                        value = realizedText,
-                        onValueChange = { realizedText = it; error = null },
-                        label = "淨已實現損益（元）",
-                        supportingText = "抄期貨商的平倉損益，已扣手續費稅；虧損填負數"
+                        value = sellPnlText,
+                        onValueChange = { sellPnlText = it; error = null },
+                        label = "賣方損益（元）",
+                        signToggle = true
                     )
+                    HedgeNumberField(
+                        value = buyPnlText,
+                        onValueChange = { buyPnlText = it; error = null },
+                        label = "買方損益（元）",
+                        signToggle = true
+                    )
+                    LegPnlSummary(sellPnlText, buyPnlText, editingSavedNet = initial?.realizedPnl != null)
                 }
                 OutlinedTextField(
                     value = note,
@@ -173,7 +183,8 @@ fun OptionSpreadDialog(
                     premiumText = premiumText,
                     closed = closed,
                     closeDate = closeDate,
-                    realizedPnlText = realizedText,
+                    sellPnlText = sellPnlText,
+                    buyPnlText = buyPnlText,
                     note = note,
                     takeProfitDate = initial?.takeProfitDate,
                     takeProfitAmount = initial?.takeProfitAmount,
@@ -189,6 +200,25 @@ fun OptionSpreadDialog(
             }
         }
     )
+}
+
+/** 兩腳損益下面顯示加總後的淨已實現損益；修改已存的紀錄時說明淨額放在賣方欄 */
+@Composable
+private fun LegPnlSummary(sellText: String, buyText: String, editingSavedNet: Boolean) {
+    val net = HedgeInputParser.legPnlSumOrNull(sellText, buyText)
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            if (net == null) "淨已實現損益：—" else "淨已實現損益：${HedgeFormat.signedMoney(net)} 元",
+            style = MaterialTheme.typography.bodyMedium
+        )
+        HedgeHint(
+            if (editingSavedNet) {
+                "已存的是兩腳加總，先整筆放在賣方欄；要分開就改兩格。"
+            } else {
+                "抄期貨商兩腳的平倉損益，已扣手續費稅；虧損按 ± 變負數。"
+            }
+        )
+    }
 }
 
 /** 新增時：建議的 SC／SP，按「帶入」填進賣方履約價；沒有指數時不顯示，免得多一行字 */
