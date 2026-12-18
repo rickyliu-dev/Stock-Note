@@ -490,9 +490,8 @@ private fun ColumnScope.OptionsTab(
     )
     NavigationList(
         listOf(
-            NavigationEntry("新增價差", "記錄一組新的價差單") { dialogs.adding = true },
-            NavigationEntry("風險預算與組數試算", "Call／Put 預算、可做幾組") { onOpen(HedgeDetail.OPTION_BUDGET) },
-            NavigationEntry("捐款", "每年的捐款目標與已撥紀錄") { onOpen(HedgeDetail.OPTION_DONATION) }
+            // 2026-12-18：風險預算、取利與資金分配、捐款和上方摘要卡重複，只留卡片當入口
+            NavigationEntry("新增價差", "記錄一組新的價差單") { dialogs.adding = true }
         )
     )
 }
