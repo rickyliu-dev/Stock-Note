@@ -18,7 +18,7 @@ import com.example.stock.core.domain.hedge.model.HedgeRatioPreset
 import com.example.stock.feature.hedge.common.HedgeHint
 
 /**
- * 空單比例預設組的名稱輸入（新增、改名共用，2026-12-17）。
+ * 預設組的名稱輸入（新增、改名共用；空單比例 2026-12-17、出金門檻 2026-12-18 共用）。
  *
  * @param onConfirm 送出名稱；驗證失敗時呼叫端把原因放進 [error]
  */

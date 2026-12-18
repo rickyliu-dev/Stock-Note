@@ -68,7 +68,10 @@ data class HedgeRulesEntity(
     val shortProfitRewardPct: Long = 10L,
     // v24（空單比例預設組，2026-12-17）
     /** 目前選中的 hedge_ratio_preset.id；null 代表沒有選（不建外鍵，選的那組被刪掉時讀成沒有選） */
-    val selectedRatioPresetId: Long? = null
+    val selectedRatioPresetId: Long? = null,
+    // v27（出金門檻預設組，2026-12-18）
+    /** 目前選中的 hedge_withdraw_preset.id；null 代表沒有選（不建外鍵，選的那組被刪掉時讀成沒有選） */
+    val selectedWithdrawPresetId: Long? = null
 ) {
     companion object {
         const val SINGLE_ROW_ID = 1L

@@ -21,6 +21,7 @@ import com.example.stock.core.domain.debt.DebtRepository
 import com.example.stock.core.domain.debt.PledgeAlertPreferences
 import com.example.stock.core.domain.totalasset.TotalAssetRepository
 import com.example.stock.core.data.hedge.HedgeRatioPresetRepositoryImpl
+import com.example.stock.core.data.hedge.HedgeWithdrawPresetRepositoryImpl
 import com.example.stock.core.data.hedge.HedgeRulesRepositoryImpl
 import com.example.stock.core.data.hedge.HedgeSnapshotRepositoryImpl
 import com.example.stock.core.data.hedge.HedgeThemePreferencesImpl
@@ -51,6 +52,7 @@ import com.example.stock.core.domain.hedge.repository.HedgeCashAccountConfigRepo
 import com.example.stock.core.domain.hedge.repository.HedgeCashBalanceRepository
 import com.example.stock.core.domain.hedge.repository.HedgeClock
 import com.example.stock.core.domain.hedge.repository.HedgeRatioPresetRepository
+import com.example.stock.core.domain.hedge.repository.HedgeWithdrawPresetRepository
 import com.example.stock.core.domain.hedge.repository.HedgeRulesRepository
 import com.example.stock.core.domain.hedge.repository.HedgeSnapshotRepository
 import com.example.stock.core.domain.hedge.repository.HedgeThemePreferences
@@ -94,6 +96,10 @@ abstract class HedgeRepositoryModule {
     // 2026-12-17：空單比例預設組
     @Binds
     abstract fun bindHedgeRatioPresetRepository(impl: HedgeRatioPresetRepositoryImpl): HedgeRatioPresetRepository
+
+    // 2026-12-18：出金門檻預設組
+    @Binds
+    abstract fun bindHedgeWithdrawPresetRepository(impl: HedgeWithdrawPresetRepositoryImpl): HedgeWithdrawPresetRepository
 
     @Binds
     abstract fun bindMarginRecordRepository(impl: MarginRecordRepositoryImpl): MarginRecordRepository

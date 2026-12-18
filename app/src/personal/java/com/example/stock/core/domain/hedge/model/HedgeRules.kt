@@ -25,6 +25,8 @@ package com.example.stock.core.domain.hedge.model
  * @param shortProfitRewardPct 空單取利出金分給獎勵帳戶的百分比 X（0–100，說明書 v0.11）
  * @param selectedRatioPresetId 目前選中的空單比例預設組（2026-12-17）；null 代表沒有選。
  *   上面三個比例（區間下限、目標、區間上限）仍是計算用的值，切換預設組時會把那一組的三個比例複製過來。
+ * @param selectedWithdrawPresetId 目前選中的出金門檻預設組（2026-12-18）；null 代表沒有選。
+ *   維持率下限、基準、出金門檻仍是計算用的值，切換預設組時會把那一組的三個數字複製過來。
  */
 data class HedgeRules(
     val lowerBandBp: Long = 2500L,
@@ -45,7 +47,8 @@ data class HedgeRules(
     val resetSellBelowTargetBp: Long = 5000L,
     val resetSellAtTargetBp: Long = 3333L,
     val shortProfitRewardPct: Long = 10L,
-    val selectedRatioPresetId: Long? = null
+    val selectedRatioPresetId: Long? = null,
+    val selectedWithdrawPresetId: Long? = null
 ) {
     companion object {
         val DEFAULT = HedgeRules()

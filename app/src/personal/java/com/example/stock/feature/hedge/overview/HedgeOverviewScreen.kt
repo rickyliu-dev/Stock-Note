@@ -53,6 +53,7 @@ import com.example.stock.core.domain.hedge.model.FuturesDividendReminder
 import com.example.stock.core.domain.hedge.model.FuturesCashTransferDirection
 import com.example.stock.core.domain.hedge.model.HedgeOverview
 import com.example.stock.core.domain.hedge.model.HedgeRatioPreset
+import com.example.stock.core.domain.hedge.model.HedgeWithdrawPreset
 import com.example.stock.core.domain.hedge.model.MarginPrefill
 import com.example.stock.feature.hedge.common.HedgeFormat
 import com.example.stock.feature.hedge.common.HedgeHint
@@ -104,12 +105,14 @@ fun HedgeOverviewScreen(
     viewModel: HedgeOverviewViewModel = hiltViewModel(),
     optionViewModel: OptionRentViewModel = hiltViewModel(),
     dividendViewModel: DividendReminderViewModel = hiltViewModel(),
-    presetViewModel: HedgeRatioPresetViewModel = hiltViewModel()
+    presetViewModel: HedgeRatioPresetViewModel = hiltViewModel(),
+    withdrawPresetViewModel: HedgeWithdrawPresetViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val optionUiState by optionViewModel.uiState.collectAsStateWithLifecycle()
     val dividendUiState by dividendViewModel.uiState.collectAsStateWithLifecycle()
     val presetUiState by presetViewModel.uiState.collectAsStateWithLifecycle()
+    val withdrawPresetUiState by withdrawPresetViewModel.uiState.collectAsStateWithLifecycle()
 
     // 雜項 24 第二段：看得到這頁的時候，期貨交易時段每 1 分鐘更新即時價；離開或切到背景就停止
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -215,6 +218,14 @@ fun HedgeOverviewScreen(
                             presetUiState = presetUiState,
                             onSelectPreset = { preset ->
                                 presetViewModel.select(preset.id) { error ->
+                                    scope.launch {
+                                        snackbarHostState.showSnackbar(error ?: "已切換到「${preset.name}」")
+                                    }
+                                }
+                            },
+                            withdrawPresetUiState = withdrawPresetUiState,
+                            onSelectWithdrawPreset = { preset ->
+                                withdrawPresetViewModel.select(preset.id) { error ->
                                     scope.launch {
                                         snackbarHostState.showSnackbar(error ?: "已切換到「${preset.name}」")
                                     }
@@ -399,6 +410,8 @@ private fun ColumnScope.FuturesTab(
     onDismissDividend: (FuturesDividendReminder) -> Unit,
     presetUiState: HedgeRatioPresetUiState,
     onSelectPreset: (HedgeRatioPreset) -> Unit,
+    withdrawPresetUiState: HedgeWithdrawPresetUiState,
+    onSelectWithdrawPreset: (HedgeWithdrawPreset) -> Unit,
     onOpen: (HedgeDetail) -> Unit,
     onRefresh: () -> Unit,
     onRebalance: () -> Unit,
@@ -417,6 +430,9 @@ private fun ColumnScope.FuturesTab(
 
     // 2026-12-17：空單比例預設組，看大盤情況一鍵切換三個比例
     RatioPresetSection(state = presetUiState.state, onSelect = onSelectPreset)
+
+    // 2026-12-18：出金門檻預設組，例如跌多時切成出金降回 200% 多留現金
+    WithdrawPresetSection(state = withdrawPresetUiState.state, onSelect = onSelectWithdrawPreset)
 
     // 原本在避險比例區塊裡的警告：摘要卡看不到，這裡提醒一行，細節點進「避險比例」
     val needsAttention = uiState.symbolConflicts.size + overview.expiredOpenPositions.size + overview.uncomputablePositions.size

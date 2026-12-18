@@ -19,7 +19,7 @@ class HedgeRatioPresetUseCasesTest {
     private val applyPreset = ApplyHedgeRatioPresetUseCase(presets, env.rules)
     private val delete = DeleteHedgeRatioPresetUseCase(presets)
     private val observe = ObserveHedgeRatioPresetsUseCase(presets, env.rules)
-    private val updateRules = UpdateHedgeRulesUseCase(env.rules, presets)
+    private val updateRules = UpdateHedgeRulesUseCase(env.rules, presets, env.withdrawPresets)
 
     /** 輸入不合法要丟 HedgeInputException */
     private suspend fun assertRejected(block: suspend () -> Unit) {

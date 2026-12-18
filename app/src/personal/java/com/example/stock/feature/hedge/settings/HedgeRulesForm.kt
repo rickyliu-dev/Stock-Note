@@ -2,6 +2,7 @@ package com.example.stock.feature.hedge.settings
 
 import com.example.stock.core.domain.hedge.model.HedgeRatioPreset
 import com.example.stock.core.domain.hedge.model.HedgeRules
+import com.example.stock.core.domain.hedge.model.HedgeWithdrawPreset
 import com.example.stock.feature.hedge.common.HedgeFormat
 
 /**
@@ -26,7 +27,9 @@ data class HedgeRulesForm(
     val defaultBuySymbol: String,
     val shortProfitRewardText: String,
     /** 選中的空單比例預設組（2026-12-17）；null 代表沒有選 */
-    val selectedPresetId: Long? = null
+    val selectedPresetId: Long? = null,
+    /** 選中的出金門檻預設組（2026-12-18）；null 代表沒有選 */
+    val selectedWithdrawPresetId: Long? = null
 ) {
     /** 點了某一組：三個比例換成那一組的值 */
     fun withPreset(preset: HedgeRatioPreset) = copy(
@@ -34,6 +37,14 @@ data class HedgeRulesForm(
         targetText = HedgeFormat.bpNumber(preset.targetBp),
         upperBandText = HedgeFormat.bpNumber(preset.upperBandBp),
         selectedPresetId = preset.id
+    )
+
+    /** 點了某一組出金門檻：維持率下限、基準、出金門檻換成那一組的值 */
+    fun withWithdrawPreset(preset: HedgeWithdrawPreset) = copy(
+        maintenanceFloorText = preset.maintenanceFloorPct.toString(),
+        maintenanceBaseText = preset.maintenanceBasePct.toString(),
+        withdrawTriggerText = preset.withdrawTriggerPct.toString(),
+        selectedWithdrawPresetId = preset.id
     )
 
     companion object {
@@ -54,7 +65,8 @@ data class HedgeRulesForm(
             optionThreeMaxText = HedgeFormat.bpNumber(rules.optionThreeMaxBp),
             defaultBuySymbol = rules.defaultBuySymbol,
             shortProfitRewardText = rules.shortProfitRewardPct.toString(),
-            selectedPresetId = rules.selectedRatioPresetId
+            selectedPresetId = rules.selectedRatioPresetId,
+            selectedWithdrawPresetId = rules.selectedWithdrawPresetId
         )
     }
 }

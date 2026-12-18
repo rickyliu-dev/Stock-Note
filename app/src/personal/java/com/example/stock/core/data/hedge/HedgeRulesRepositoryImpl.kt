@@ -44,7 +44,8 @@ private fun HedgeRulesEntity.toDomain() = HedgeRules(
     resetSellBelowTargetBp = resetSellBelowTargetBp,
     resetSellAtTargetBp = resetSellAtTargetBp,
     shortProfitRewardPct = shortProfitRewardPct,
-    selectedRatioPresetId = selectedRatioPresetId
+    selectedRatioPresetId = selectedRatioPresetId,
+    selectedWithdrawPresetId = selectedWithdrawPresetId
 )
 
 private fun HedgeRules.toEntity() = HedgeRulesEntity(
@@ -67,5 +68,6 @@ private fun HedgeRules.toEntity() = HedgeRulesEntity(
     resetSellBelowTargetBp = resetSellBelowTargetBp,
     resetSellAtTargetBp = resetSellAtTargetBp,
     shortProfitRewardPct = shortProfitRewardPct,
-    selectedRatioPresetId = selectedRatioPresetId
+    selectedRatioPresetId = selectedRatioPresetId,
+    selectedWithdrawPresetId = selectedWithdrawPresetId
 )

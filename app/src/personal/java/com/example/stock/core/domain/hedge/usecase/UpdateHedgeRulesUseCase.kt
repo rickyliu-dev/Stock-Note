@@ -5,6 +5,7 @@ import com.example.stock.core.domain.hedge.model.HedgeInputException
 import com.example.stock.core.domain.hedge.model.HedgeRules
 import com.example.stock.core.domain.hedge.repository.HedgeRatioPresetRepository
 import com.example.stock.core.domain.hedge.repository.HedgeRulesRepository
+import com.example.stock.core.domain.hedge.repository.HedgeWithdrawPresetRepository
 import javax.inject.Inject
 
 /**
@@ -12,10 +13,12 @@ import javax.inject.Inject
  *
  * 空單比例預設組（2026-12-17）：有選中某一組時，三個比例（區間下限、目標、區間上限）一起存回那一組，
  * 兩邊保持一致；選的那組已經被刪掉就改成沒有選。
+ * 出金門檻預設組（2026-12-18）同樣做法：有選中某一組時，維持率下限、基準、出金門檻一起存回那一組。
  */
 class UpdateHedgeRulesUseCase @Inject constructor(
     private val rulesRepository: HedgeRulesRepository,
-    private val presetRepository: HedgeRatioPresetRepository
+    private val presetRepository: HedgeRatioPresetRepository,
+    private val withdrawPresetRepository: HedgeWithdrawPresetRepository
 ) {
 
     /** @throws HedgeInputException 參數之間的大小關係不對 */
@@ -52,11 +55,22 @@ class UpdateHedgeRulesUseCase @Inject constructor(
                 )
             )
         }
+        val selectedWithdraw = rules.selectedWithdrawPresetId?.let { withdrawPresetRepository.getById(it) }
+        if (selectedWithdraw != null && !selectedWithdraw.matches(rules)) {
+            withdrawPresetRepository.update(
+                selectedWithdraw.copy(
+                    maintenanceFloorPct = rules.maintenanceFloorPct,
+                    maintenanceBasePct = rules.maintenanceBasePct,
+                    withdrawTriggerPct = rules.withdrawTriggerPct
+                )
+            )
+        }
         rulesRepository.save(
             rules.copy(
                 sellSymbol = rules.sellSymbol.trim().uppercase(),
                 defaultBuySymbol = rules.defaultBuySymbol.trim().uppercase(),
-                selectedRatioPresetId = selected?.id
+                selectedRatioPresetId = selected?.id,
+                selectedWithdrawPresetId = selectedWithdraw?.id
             )
         )
     }

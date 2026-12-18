@@ -35,7 +35,7 @@ class ShortProfitRewardTransferTest {
     private val delete = DeleteFuturesCashTransferUseCase(writer, transfers, optionTransfers)
     private val observeRows = ObserveFuturesCashTransfersUseCase(transfers, env.spot, writer, optionTransfers)
     private val rewardBalance = ObserveShortProfitRewardBalanceUseCase(transfers)
-    private val updateRules = UpdateHedgeRulesUseCase(env.rules, env.ratioPresets)
+    private val updateRules = UpdateHedgeRulesUseCase(env.rules, env.ratioPresets, env.withdrawPresets)
 
     // 過去的日期（12/11 那筆）
     private val pastDay = LocalDate(2026, 12, 11)
