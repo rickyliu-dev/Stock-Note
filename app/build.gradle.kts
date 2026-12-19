@@ -192,6 +192,9 @@ dependencies {
     implementation(libs.androidx.hilt.work)
     ksp(libs.androidx.hilt.compiler)
 
+    // --- 桌面小工具（2026-12-19，淨值和期貨估算維持率，只有 personal） ---
+    "personalImplementation"(libs.androidx.glance.appwidget)
+
     // --- Google Services & Network ---
     implementation(libs.play.services.ads)
     implementation(libs.play.services.auth)

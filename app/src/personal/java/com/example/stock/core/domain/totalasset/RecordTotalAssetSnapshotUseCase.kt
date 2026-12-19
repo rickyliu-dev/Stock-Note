@@ -22,20 +22,25 @@ class RecordTotalAssetSnapshotUseCase @Inject constructor(
 ) {
 
     suspend operator fun invoke(): TotalAssetSnapshot {
-        val overview = observeHedgeOverview().first()
+        val snapshot = compute()
+        repository.save(snapshot)
+        return snapshot
+    }
+
+    /** 算今天的整體資產但不存（2026-12-19，桌面小工具用）；已經有週檢視資料時傳進來，不用再算一次 */
+    suspend fun compute(overview: HedgeOverview? = null): TotalAssetSnapshot {
+        val hedge = overview ?: observeHedgeOverview().first()
         val today = clock.today()
-        val snapshot = TotalAssetCalculator.compute(
+        return TotalAssetCalculator.compute(
             date = today,
             accounts = spotHoldingsSource.observeAccounts().first(),
             holdings = spotHoldingsSource.observeHoldings().first(),
             cashBalances = spotHoldingsSource.observeCashBalances().first(),
             selected = repository.observeSelectedAccountIds().first(),
-            futuresEquity = futuresEquity(overview),
+            futuresEquity = futuresEquity(hedge),
             // 2026-12-18：質押＋貸款今天的剩餘，一起存，之後改負債紀錄不會改到過去的點
             debt = DebtCalculator.totalDebt(debtRepository.observeAll().first(), today)
         )
-        repository.save(snapshot)
-        return snapshot
     }
 
     companion object {

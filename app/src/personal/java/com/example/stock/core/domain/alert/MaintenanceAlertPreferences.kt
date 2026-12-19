@@ -47,7 +47,7 @@ interface MaintenanceAlertNotifier {
 
 /** 背景定時檢查的排程（WorkManager 在 data 層） */
 interface MaintenanceAlertScheduler {
-    /** 有任何一個通知打開就排每 30 分鐘一次，都關掉就取消 */
+    /** 有任何一個通知打開、或桌面上有小工具，就排每 30 分鐘一次；都沒有就取消 */
     fun apply(settings: MaintenanceAlertSettings)
 }
 

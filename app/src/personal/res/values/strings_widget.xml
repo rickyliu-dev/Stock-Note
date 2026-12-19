@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 桌面小工具（2026-12-19，只有 personal） -->
+    <string name="net_worth_widget_label">淨值與維持率</string>
+    <string name="net_worth_widget_description">淨值和期貨估算維持率</string>
+</resources>
