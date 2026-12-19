@@ -24,6 +24,8 @@ import com.example.stock.core.data.hedge.HedgeMigration25To26
 import com.example.stock.core.data.hedge.HedgeMigration26To27
 import com.example.stock.core.data.hedge.HedgeMigration27To28
 import com.example.stock.core.data.hedge.HedgeMigration28To29
+import com.example.stock.core.data.hedge.HedgeMigration29To30
+import com.example.stock.core.data.hedge.HedgeDecisionLogDao
 import com.example.stock.core.data.hedge.HedgeWithdrawPresetDao
 import com.example.stock.core.data.hedge.DebtDao
 import com.example.stock.core.data.hedge.HedgeRatioPresetDao
@@ -65,7 +67,7 @@ object HedgeDatabaseModule {
             context,
             HedgeDatabase::class.java,
             HedgeDatabase.DATABASE_NAME
-        ).addMigrations(HedgeMigration9To10, HedgeMigration17To18, HedgeMigration18To19, HedgeMigration19To20, HedgeMigration20To21, HedgeMigration21To22, HedgeMigration22To23, HedgeMigration23To24, HedgeMigration24To25, HedgeMigration25To26, HedgeMigration26To27, HedgeMigration27To28, HedgeMigration28To29).build()
+        ).addMigrations(HedgeMigration9To10, HedgeMigration17To18, HedgeMigration18To19, HedgeMigration19To20, HedgeMigration20To21, HedgeMigration21To22, HedgeMigration22To23, HedgeMigration23To24, HedgeMigration24To25, HedgeMigration25To26, HedgeMigration26To27, HedgeMigration27To28, HedgeMigration28To29, HedgeMigration29To30).build()
 
     @Provides
     fun provideHedgeSymbolConfigDao(database: HedgeDatabase): HedgeSymbolConfigDao =
@@ -133,6 +135,10 @@ object HedgeDatabaseModule {
     // 2026-12-18：出金門檻預設組
     @Provides
     fun provideHedgeWithdrawPresetDao(database: HedgeDatabase): HedgeWithdrawPresetDao = database.hedgeWithdrawPresetDao()
+
+    // 2026-12-19：避險決策紀錄
+    @Provides
+    fun provideHedgeDecisionLogDao(database: HedgeDatabase): HedgeDecisionLogDao = database.hedgeDecisionLogDao()
 
     // 2026-12-18：整體資產（含避險）
     @Provides

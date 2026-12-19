@@ -70,6 +70,8 @@ fun HedgeSettingsScreen(
                     HorizontalDivider()
                     SettingsItem("維持率通知", "期貨估算維持率、質押維持率跨線時推通知") { onNavigate(HedgeRoutes.ALERTS) }
                     HorizontalDivider()
+                    SettingsItem("決策紀錄", "切換空單比例、出金門檻預設組的時間和原因") { onNavigate(HedgeRoutes.DECISIONS) }
+                    HorizontalDivider()
                     SettingsItem("選擇權設定", "取利倍數、分配比例、捐款目標") {
                         if (optionUiState.overview != null) optionDialogs.showConfig = true
                     }

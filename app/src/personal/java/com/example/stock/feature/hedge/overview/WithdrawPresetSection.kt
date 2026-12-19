@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.rememberScrollState
 import com.example.stock.core.ui.component.SelectChip
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -23,7 +24,8 @@ import com.example.stock.feature.hedge.common.HedgeSectionCard
 @Composable
 internal fun WithdrawPresetSection(
     state: HedgeWithdrawPresetState?,
-    onSelect: (HedgeWithdrawPreset) -> Unit
+    onSelect: (HedgeWithdrawPreset) -> Unit,
+    onOpenDecisions: () -> Unit = {}
 ) {
     if (state == null) return
     HedgeSectionCard(title = "出金門檻預設組") {
@@ -49,6 +51,8 @@ internal fun WithdrawPresetSection(
         HedgeHint(
             if (state.selectedId == null) "$current，不屬於任何一組。" else "$current。切換只影響之後的計算，已記錄的不會改。"
         )
+        // 2026-12-19：切換時記的原因
+        TextButton(onClick = onOpenDecisions) { Text("看決策紀錄") }
         if (state.presets.size == 1) {
             HedgeHint("到右上齒輪 →「規則參數」的維持率可以新增其他組。")
         }
