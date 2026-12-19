@@ -11,6 +11,7 @@ import com.example.stock.core.domain.hedge.repository.HedgeClock
 import com.example.stock.core.domain.hedge.repository.SpotHoldingsSource
 import com.example.stock.core.domain.model.AssetHistoryRange
 import com.example.stock.core.domain.model.AssetSnapshot
+import com.example.stock.core.domain.totalasset.EstimateTotalAssetHistoryUseCase
 import com.example.stock.core.domain.totalasset.ObserveMultiAccountTrendUseCase
 import com.example.stock.core.domain.totalasset.RecordTotalAssetSnapshotUseCase
 import com.example.stock.core.domain.totalasset.TotalAssetCalculator
@@ -21,6 +22,7 @@ import com.example.stock.core.domain.totalasset.TotalAssetDisplayPreferences
 import com.example.stock.core.domain.totalasset.TotalAssetFlowSource
 import com.example.stock.core.domain.totalasset.TotalAssetRepository
 import com.example.stock.core.domain.totalasset.TotalAssetReturnCalculator
+import com.example.stock.core.domain.totalasset.TotalAssetSnapshot
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
@@ -42,6 +44,7 @@ import kotlinx.coroutines.launch
  * 整體資產頁（2026-12-18）：期貨權益數＋現金＋選的帳戶股票現值，看區間漲跌 %（可扣掉入出金）；
  * 下面另有多帳戶走勢（選的帳戶首頁資產走勢加總）。
  * 打開時先存今天一筆（同一天覆蓋）；改帳戶選擇後也重存今天，之前的日子不動。
+ * 2026-12-19：第一筆真實紀錄以前的日子往前推估（EstimateTotalAssetHistoryUseCase），畫成虛線。
  */
 @HiltViewModel
 class TotalAssetViewModel @Inject constructor(
@@ -53,6 +56,7 @@ class TotalAssetViewModel @Inject constructor(
     totalAssetFlowSource: TotalAssetFlowSource,
     private val displayPreferences: TotalAssetDisplayPreferences,
     observeMultiAccountTrend: ObserveMultiAccountTrendUseCase,
+    estimateHistory: EstimateTotalAssetHistoryUseCase,
     private val clock: HedgeClock
 ) : ViewModel() {
 
@@ -88,8 +92,17 @@ class TotalAssetViewModel @Inject constructor(
         if (ids == null) flowOf(emptyList<AssetSnapshot>()) else observeMultiAccountTrend(ids)
     }
 
-    private val baseState: Flow<TotalAssetUiState> = combine(
+    /**
+     * 真實紀錄＋往前推估的點（2026-12-19）：第一筆真實紀錄以前的日子用帳戶走勢、負債和期貨紀錄推估，
+     * 推估的點 estimated = true，不存資料庫
+     */
+    private val allSnapshots: Flow<List<TotalAssetSnapshot>> = combine(
         repository.observeSnapshots(),
+        estimateHistory(effectiveAccountIds)
+    ) { real, estimated -> (estimated + real).sortedBy { it.date } }
+
+    private val baseState: Flow<TotalAssetUiState> = combine(
+        allSnapshots,
         repository.observeSelectedAccountIds(),
         spotHoldingsSource.observeAccounts(),
         debtRepository.observeAll(),
@@ -105,7 +118,8 @@ class TotalAssetViewModel @Inject constructor(
             points = points,
             percents = TotalAssetChartCalculator.percentSeries(points, chartOptions.value),
             periodChange = TotalAssetChartCalculator.periodChange(points, chartOptions.value),
-            latest = filled.maxByOrNull { it.date },
+            latest = filled.filter { !it.estimated }.maxByOrNull { it.date },
+            estimatedCount = points.count { it.estimated },
             accounts = TotalAssetCalculator.selectableAccounts(accounts).map {
                 TotalAssetAccountRow(
                     accountId = it.id,

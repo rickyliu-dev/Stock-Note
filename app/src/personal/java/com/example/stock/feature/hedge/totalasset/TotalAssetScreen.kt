@@ -215,6 +215,13 @@ private fun ChartSection(
                 TotalAssetLineChart(points = uiState.points, percents = uiState.percents, value = uiState.chartValue)
             }
         }
+        if (uiState.estimatedCount > 0) {
+            HedgeHint(
+                "淡色虛線是往前推估的 ${uiState.estimatedCount} 天：股票和現金用帳戶走勢，負債用質押、貸款紀錄推回；" +
+                    "期貨權益從第一筆真實紀錄往回扣掉之後的出入金和損益，還開著的期貨部位用 0050 收盤換算那天的價格" +
+                    "（小台、微台用 0050 的漲跌比例代替，比較粗），還開著的選擇權不算浮動損益。最早一筆期貨紀錄以前不畫。"
+            )
+        }
         HedgeHint(
             if (uiState.flowAdjusted) {
                 "扣掉入出金：每兩天之間的漲跌先扣掉那段的入金、出金，剩下的才算賺賠，再一段段連乘成報酬 %（時間加權）。" +
@@ -247,7 +254,8 @@ private fun TotalAssetLineChart(
         val label = selected?.let { index ->
             val point = points[index]
             val percentText = if (usePercent) "  ${signedPercent(percents[index])}" else ""
-            "${point.date}  ${HedgeFormat.money(value.of(point))}$percentText"
+            val estimatedText = if (point.estimated) "（估算）" else ""
+            "${point.date}$estimatedText  ${HedgeFormat.money(value.of(point))}$percentText"
         } ?: " "
         Text(
             text = label,
@@ -300,14 +308,31 @@ private fun TotalAssetLineChart(
             }
 
             val offsets = values.mapIndexed { index, value -> Offset(index * stepX, y(value)) }
-            val path = Path().apply {
-                offsets.forEachIndexed { i, p -> if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y) }
+            fun pathOf(part: List<Offset>) = Path().apply {
+                part.forEachIndexed { i, p -> if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y) }
             }
-            drawPath(
-                path = path,
-                color = LineColor,
-                style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-            )
+            // 2026-12-19：往前推估的點都在真實紀錄前面，那一段畫淡色虛線，一直接到第一個真實的點
+            val lastEstimated = points.indexOfLast { it.estimated }
+            if (lastEstimated >= 0) {
+                drawPath(
+                    path = pathOf(offsets.subList(0, minOf(lastEstimated + 2, offsets.size))),
+                    color = LineColor.copy(alpha = 0.45f),
+                    style = Stroke(
+                        width = 2.dp.toPx(),
+                        cap = StrokeCap.Round,
+                        join = StrokeJoin.Round,
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f))
+                    )
+                )
+            }
+            val realStart = lastEstimated + 1
+            if (realStart < offsets.size - 1) {
+                drawPath(
+                    path = pathOf(offsets.subList(realStart, offsets.size)),
+                    color = LineColor,
+                    style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                )
+            }
 
             selected?.let { index ->
                 val point = offsets[index]
