@@ -52,6 +52,8 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.example.stock.core.domain.hedge.model.FuturesDividendReminder
 import com.example.stock.core.domain.hedge.model.FuturesCashTransferDirection
 import com.example.stock.core.domain.hedge.model.HedgeOverview
+import com.example.stock.core.domain.hedge.decision.HedgeDecisionKind
+import com.example.stock.core.domain.hedge.decision.HedgeDecisionText
 import com.example.stock.core.domain.hedge.model.HedgeRatioPreset
 import com.example.stock.core.domain.hedge.model.HedgeWithdrawPreset
 import com.example.stock.core.domain.hedge.model.MarginPrefill
@@ -129,6 +131,8 @@ fun HedgeOverviewScreen(
     var transferRequest by remember { mutableStateOf<TransferRequest?>(null) }
     var transferPrefill by remember { mutableStateOf<MarginPrefill?>(null) }
     val optionDialogs = rememberOptionRentDialogState()
+    // 2026-12-19：切換預設組前問原因（避險決策紀錄）
+    var pendingSwitch by remember { mutableStateOf<PendingPresetSwitch?>(null) }
 
     // 在詳細頁時，系統返回鍵先回到摘要
     BackHandler(enabled = detail != null) { detail = null }
@@ -217,18 +221,29 @@ fun HedgeOverviewScreen(
                             onDismissDividend = { dividendViewModel.dismiss(it) },
                             presetUiState = presetUiState,
                             onSelectPreset = { preset ->
-                                presetViewModel.select(preset.id) { error ->
-                                    scope.launch {
-                                        snackbarHostState.showSnackbar(error ?: "已切換到「${preset.name}」")
-                                    }
+                                // 2026-12-19：先問一句原因（選填），確認後才切換並記進決策紀錄；已經是這一組時不動作
+                                if (preset.id != presetUiState.state?.selectedId) {
+                                    pendingSwitch = PendingPresetSwitch(
+                                        kind = HedgeDecisionKind.RATIO,
+                                        presetId = preset.id,
+                                        presetName = preset.name,
+                                        summary = HedgeDecisionText.ratioSummary(preset.lowerBandBp, preset.targetBp, preset.upperBandBp)
+                                    )
                                 }
                             },
                             withdrawPresetUiState = withdrawPresetUiState,
                             onSelectWithdrawPreset = { preset ->
-                                withdrawPresetViewModel.select(preset.id) { error ->
-                                    scope.launch {
-                                        snackbarHostState.showSnackbar(error ?: "已切換到「${preset.name}」")
-                                    }
+                                if (preset.id != withdrawPresetUiState.state?.selectedId) {
+                                    pendingSwitch = PendingPresetSwitch(
+                                        kind = HedgeDecisionKind.WITHDRAW,
+                                        presetId = preset.id,
+                                        presetName = preset.name,
+                                        summary = HedgeDecisionText.withdrawSummary(
+                                            preset.maintenanceFloorPct,
+                                            preset.maintenanceBasePct,
+                                            preset.withdrawTriggerPct
+                                        )
+                                    )
                                 }
                             },
                             onOpen = { detail = it },
@@ -317,6 +332,23 @@ fun HedgeOverviewScreen(
                 }
             }
         }
+    }
+
+    pendingSwitch?.let { pending ->
+        PresetSwitchDialog(
+            pending = pending,
+            onDismiss = { pendingSwitch = null },
+            onConfirm = { reason ->
+                pendingSwitch = null
+                val onResult: (String?) -> Unit = { error ->
+                    scope.launch { snackbarHostState.showSnackbar(error ?: "已切換到「${pending.presetName}」，記進決策紀錄") }
+                }
+                when (pending.kind) {
+                    HedgeDecisionKind.RATIO -> presetViewModel.select(pending.presetId, reason, onResult)
+                    HedgeDecisionKind.WITHDRAW -> withdrawPresetViewModel.select(pending.presetId, reason, onResult)
+                }
+            }
+        )
     }
 
     val overview = uiState.overview
@@ -433,10 +465,18 @@ private fun ColumnScope.FuturesTab(
     )
 
     // 2026-12-17：空單比例預設組，看大盤情況一鍵切換三個比例
-    RatioPresetSection(state = presetUiState.state, onSelect = onSelectPreset)
+    RatioPresetSection(
+        state = presetUiState.state,
+        onSelect = onSelectPreset,
+        onOpenDecisions = { onNavigate(HedgeRoutes.DECISIONS) }
+    )
 
     // 2026-12-18：出金門檻預設組，例如跌多時切成出金降回 200% 多留現金
-    WithdrawPresetSection(state = withdrawPresetUiState.state, onSelect = onSelectWithdrawPreset)
+    WithdrawPresetSection(
+        state = withdrawPresetUiState.state,
+        onSelect = onSelectWithdrawPreset,
+        onOpenDecisions = { onNavigate(HedgeRoutes.DECISIONS) }
+    )
 
     // 原本在避險比例區塊裡的警告：摘要卡看不到，這裡提醒一行，細節點進「避險比例」
     val needsAttention = uiState.symbolConflicts.size + overview.expiredOpenPositions.size + overview.uncomputablePositions.size

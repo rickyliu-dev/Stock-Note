@@ -3,7 +3,7 @@ package com.example.stock.feature.hedge.overview
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.stock.core.domain.hedge.model.HedgeWithdrawPresetState
-import com.example.stock.core.domain.hedge.usecase.ApplyHedgeWithdrawPresetUseCase
+import com.example.stock.core.domain.hedge.decision.SwitchHedgeWithdrawPresetUseCase
 import com.example.stock.core.domain.hedge.usecase.ObserveHedgeWithdrawPresetsUseCase
 import com.example.stock.feature.hedge.common.launchHedgeInput
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -24,19 +24,21 @@ data class HedgeWithdrawPresetUiState(val state: HedgeWithdrawPresetState? = nul
 @HiltViewModel
 class HedgeWithdrawPresetViewModel @Inject constructor(
     observePresets: ObserveHedgeWithdrawPresetsUseCase,
-    private val applyPreset: ApplyHedgeWithdrawPresetUseCase
+    private val switchPreset: SwitchHedgeWithdrawPresetUseCase
 ) : ViewModel() {
 
     val uiState: StateFlow<HedgeWithdrawPresetUiState> = observePresets()
         .map { HedgeWithdrawPresetUiState(it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), HedgeWithdrawPresetUiState())
 
-    /** 切換到這一組；失敗時 onResult 帶原因 */
-    fun select(presetId: Long, onResult: (String?) -> Unit) {
+    /**
+     * 切換到這一組，並記一筆避險決策紀錄（2026-12-19，[reason] 選填）；失敗時 onResult 帶原因
+     */
+    fun select(presetId: Long, reason: String = "", onResult: (String?) -> Unit) {
         if (uiState.value.state?.selectedId == presetId) {
             onResult(null)
             return
         }
-        launchHedgeInput(onResult) { applyPreset(presetId) }
+        launchHedgeInput(onResult) { switchPreset(presetId, reason) }
     }
 }

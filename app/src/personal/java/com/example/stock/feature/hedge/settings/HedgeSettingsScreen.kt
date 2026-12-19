@@ -68,6 +68,8 @@ fun HedgeSettingsScreen(
                     HorizontalDivider()
                     SettingsItem("契約設定", "契約乘數與每口原始保證金") { onNavigate(HedgeRoutes.CONTRACTS) }
                     HorizontalDivider()
+                    SettingsItem("決策紀錄", "切換空單比例、出金門檻預設組的時間和原因") { onNavigate(HedgeRoutes.DECISIONS) }
+                    HorizontalDivider()
                     SettingsItem("選擇權設定", "取利倍數、分配比例、捐款目標") {
                         if (optionUiState.overview != null) optionDialogs.showConfig = true
                     }
