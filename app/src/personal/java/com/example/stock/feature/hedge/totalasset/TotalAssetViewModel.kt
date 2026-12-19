@@ -7,11 +7,13 @@ import com.example.stock.core.domain.asset.AssetChartMode
 import com.example.stock.core.domain.asset.AssetHistoryPoint
 import com.example.stock.core.domain.debt.DebtRepository
 import com.example.stock.core.domain.hedge.repository.FuturesCashTransferRepository
+import com.example.stock.core.domain.hedge.model.HedgeInputException
 import com.example.stock.core.domain.hedge.repository.HedgeClock
 import com.example.stock.core.domain.hedge.repository.SpotHoldingsSource
 import com.example.stock.core.domain.model.AssetHistoryRange
 import com.example.stock.core.domain.model.AssetSnapshot
 import com.example.stock.core.domain.totalasset.EstimateTotalAssetHistoryUseCase
+import com.example.stock.core.domain.totalasset.NetWorthGoalCalculator
 import com.example.stock.core.domain.totalasset.ObserveMultiAccountTrendUseCase
 import com.example.stock.core.domain.totalasset.RecordTotalAssetSnapshotUseCase
 import com.example.stock.core.domain.totalasset.TotalAssetCalculator
@@ -23,6 +25,8 @@ import com.example.stock.core.domain.totalasset.TotalAssetFlowSource
 import com.example.stock.core.domain.totalasset.TotalAssetRepository
 import com.example.stock.core.domain.totalasset.TotalAssetReturnCalculator
 import com.example.stock.core.domain.totalasset.TotalAssetSnapshot
+import com.example.stock.feature.hedge.common.HedgeInputParser
+import com.example.stock.feature.hedge.common.launchHedgeInput
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
@@ -134,6 +138,17 @@ class TotalAssetViewModel @Inject constructor(
         )
     }
 
+    /**
+     * 淨值目標（2026-12-19）：用全部的點（含往前推估的，負債補好），不受圖的區間影響
+     */
+    private val goalState = combine(
+        allSnapshots,
+        debtRepository.observeAll(),
+        displayPreferences.netWorthGoalFlow
+    ) { snapshots, debts, goalValue ->
+        goalValue to NetWorthGoalCalculator.progress(goalValue, TotalAssetCalculator.fillMissingDebt(snapshots, debts))
+    }
+
     val uiState: StateFlow<TotalAssetUiState> = combine(
         baseState,
         flows,
@@ -154,6 +169,8 @@ class TotalAssetViewModel @Inject constructor(
             multiTrendRange = chartOptions.multiRange,
             multiTrendMode = chartOptions.multiMode
         )
+    }.combine(goalState) { state, (goalValue, progress) ->
+        state.copy(netWorthGoal = goalValue, goalProgress = progress)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), TotalAssetUiState())
 
     init {
@@ -176,6 +193,20 @@ class TotalAssetViewModel @Inject constructor(
     /** 顯示或收起多帳戶走勢（存起來） */
     fun setShowMultiAccountTrend(show: Boolean) {
         viewModelScope.launch { displayPreferences.setShowMultiAccountTrend(show) }
+    }
+
+    /** 存淨值目標：填「萬」，空白代表清掉；不合理時 onResult 收到錯誤訊息 */
+    fun saveNetWorthGoal(wanText: String, onResult: (String?) -> Unit) {
+        launchHedgeInput(onResult) {
+            val goal = if (wanText.isBlank()) {
+                null
+            } else {
+                val wan = HedgeInputParser.wholeNumber(wanText, "目標")
+                if (wan <= 0L || wan > MAX_GOAL_WAN) throw HedgeInputException("目標要在 1 到 $MAX_GOAL_WAN 萬之間")
+                wan * 10_000L
+            }
+            displayPreferences.setNetWorthGoal(goal)
+        }
     }
 
     fun selectMultiTrendRange(range: AssetHistoryRange) {
@@ -207,6 +238,11 @@ class TotalAssetViewModel @Inject constructor(
 
     private fun recordToday() {
         viewModelScope.launch { recordTodayNow() }
+    }
+
+    private companion object {
+        /** 目標最多填 100 億（100 萬萬），避免打錯一長串 */
+        const val MAX_GOAL_WAN = 1_000_000L
     }
 
     private suspend fun recordTodayNow() {

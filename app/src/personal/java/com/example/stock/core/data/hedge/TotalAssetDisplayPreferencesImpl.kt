@@ -4,6 +4,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
 import com.example.stock.core.domain.totalasset.TotalAssetDisplayPreferences
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -28,7 +29,16 @@ class TotalAssetDisplayPreferencesImpl @Inject constructor(
         dataStore.edit { it[SHOW_MULTI_TREND] = show }
     }
 
+    override val netWorthGoalFlow: Flow<Long?> = dataStore.data.map { prefs -> prefs[NET_WORTH_GOAL]?.takeIf { it > 0L } }
+
+    override suspend fun setNetWorthGoal(goal: Long?) {
+        dataStore.edit {
+            if (goal == null) it.remove(NET_WORTH_GOAL) else it[NET_WORTH_GOAL] = goal
+        }
+    }
+
     private companion object {
+        val NET_WORTH_GOAL = longPreferencesKey("total_asset_net_worth_goal")
         val FLOW_ADJUSTED = booleanPreferencesKey("total_asset_flow_adjusted")
         val SHOW_MULTI_TREND = booleanPreferencesKey("total_asset_show_multi_account_trend")
     }

@@ -3,6 +3,7 @@ package com.example.stock.feature.hedge.totalasset
 import com.example.stock.core.domain.asset.AssetChartMode
 import com.example.stock.core.domain.asset.AssetHistoryPoint
 import com.example.stock.core.domain.model.AssetHistoryRange
+import com.example.stock.core.domain.totalasset.NetWorthGoalProgress
 import com.example.stock.core.domain.totalasset.TotalAssetChartValue
 import com.example.stock.core.domain.totalasset.TotalAssetFlowAdjustedChange
 import com.example.stock.core.domain.totalasset.TotalAssetPeriodChange
@@ -33,6 +34,8 @@ data class TotalAssetAccountRow(
  * @param adjustedChange 扣掉入出金後的區間變化；不扣時也算好，畫面只在 flowAdjusted 時顯示
  * @param showMultiAccountTrend 要不要顯示多帳戶走勢（2026-12-18，預設顯示）
  * @param multiTrendPoints 多帳戶走勢區間內的點（選的帳戶首頁資產走勢加總），由舊到新
+ * @param netWorthGoal 淨值目標（元，2026-12-19）；沒設是 null
+ * @param goalProgress 淨值目標的進度和照目前速度的推算；沒設目標或沒有紀錄時 null
  */
 data class TotalAssetUiState(
     val isLoaded: Boolean = false,
@@ -51,5 +54,7 @@ data class TotalAssetUiState(
     val showMultiAccountTrend: Boolean = true,
     val multiTrendPoints: List<AssetHistoryPoint> = emptyList(),
     val multiTrendRange: AssetHistoryRange = AssetHistoryRange.MONTH,
-    val multiTrendMode: AssetChartMode = AssetChartMode.TOTAL_ASSETS
+    val multiTrendMode: AssetChartMode = AssetChartMode.TOTAL_ASSETS,
+    val netWorthGoal: Long? = null,
+    val goalProgress: NetWorthGoalProgress? = null
 )

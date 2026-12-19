@@ -93,6 +93,11 @@ fun TotalAssetContent(
             hasDebtRecords = uiState.hasDebtRecords,
             onManageDebts = onManageDebts
         )
+        NetWorthGoalSection(
+            goal = uiState.netWorthGoal,
+            progress = uiState.goalProgress,
+            onSave = viewModel::saveNetWorthGoal
+        )
         ChartSection(
             uiState = uiState,
             onRangeSelected = viewModel::selectRange,

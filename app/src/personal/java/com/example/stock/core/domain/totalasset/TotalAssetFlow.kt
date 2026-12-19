@@ -49,4 +49,10 @@ interface TotalAssetDisplayPreferences {
     val showMultiAccountTrendFlow: Flow<Boolean>
 
     suspend fun setShowMultiAccountTrend(show: Boolean)
+
+    /** 淨值目標（元，2026-12-19）；沒設是 null */
+    val netWorthGoalFlow: Flow<Long?>
+
+    /** null 代表清掉目標 */
+    suspend fun setNetWorthGoal(goal: Long?)
 }
