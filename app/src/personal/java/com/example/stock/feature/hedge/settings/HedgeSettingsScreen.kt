@@ -68,7 +68,7 @@ fun HedgeSettingsScreen(
                     HorizontalDivider()
                     SettingsItem("契約設定", "契約乘數與每口原始保證金") { onNavigate(HedgeRoutes.CONTRACTS) }
                     HorizontalDivider()
-                    SettingsItem("維持率通知", "估算維持率跌破下限或達到出金門檻時推通知") { onNavigate(HedgeRoutes.ALERTS) }
+                    SettingsItem("維持率通知", "期貨估算維持率、質押維持率跨線時推通知") { onNavigate(HedgeRoutes.ALERTS) }
                     HorizontalDivider()
                     SettingsItem("選擇權設定", "取利倍數、分配比例、捐款目標") {
                         if (optionUiState.overview != null) optionDialogs.showConfig = true

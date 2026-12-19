@@ -33,6 +33,7 @@ import com.example.stock.feature.hedge.common.HedgeLabelValue
 import com.example.stock.feature.hedge.common.HedgeScaffold
 import com.example.stock.feature.hedge.common.HedgeSectionCard
 import java.math.RoundingMode
+import java.util.Locale
 
 /**
  * 維持率通知（2026-12-19）：從避險設定進來。打開開關時，Android 13 以上會先問通知權限。
@@ -90,6 +91,29 @@ fun MaintenanceAlertScreen(
                     uiState.estimatedRatio?.let { "${it.setScale(1, RoundingMode.HALF_UP).toPlainString()}%" } ?: "算不出來"
                 )
                 HedgeHint("兩條線就是「規則參數」的維持率下限和出金門檻，切換出金門檻預設組也會跟著變。")
+            }
+
+            HedgeSectionCard(title = "質押維持率") {
+                AlertSwitchRow(
+                    label = "變差時通知",
+                    checked = uiState.settings.pledgeEnabled,
+                    onCheckedChange = { checked ->
+                        if (checked) turnOn(viewModel::setPledgeEnabled) else viewModel.setPledgeEnabled(false)
+                    }
+                )
+                HedgeLabelValue("低於這條通知「注意」", "${uiState.pledgeThresholds.watchPercent}%")
+                HedgeLabelValue("低於這條通知「要先補錢」", "${uiState.pledgeThresholds.topUpPercent}%")
+                if (uiState.pledges.isEmpty()) {
+                    HedgeHint("還沒有填了股票和股數的質押，算不出維持率。")
+                } else {
+                    uiState.pledges.forEach { row ->
+                        HedgeLabelValue(
+                            "${row.name}（${row.symbol}）",
+                            row.ratioPct?.let { String.format(Locale.US, "%.1f%%", it) } ?: "沒有報價"
+                        )
+                    }
+                }
+                HedgeHint("質押維持率 = 質押股數 × 現價 ÷ 借款。兩條線在資產頁「負債」右上角的齒輪改；一般券商 130% 追繳，實際以券商為準。")
             }
 
             HedgeSectionCard(title = "什麼時候檢查") {

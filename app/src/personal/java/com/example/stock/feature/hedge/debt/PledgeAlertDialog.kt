@@ -54,6 +54,7 @@ fun PledgeAlertDialog(
                     supportingText = "預設 ${PledgeAlertThresholds.DEFAULT_TOP_UP_PERCENT}，要比上面低"
                 )
                 HedgeHint("一般券商 130% 追繳，實際以你的券商為準；提醒線設高一點，才有時間補錢。")
+                HedgeHint("要跌破時推通知：避險設定 → 維持率通知，打開「質押維持率」。")
                 error?.let { HedgeHint(it, isError = true) }
             }
         },

@@ -8,6 +8,8 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import com.example.stock.core.domain.alert.HedgeAlertZone
 import com.example.stock.core.domain.alert.MaintenanceAlertPreferences
 import com.example.stock.core.domain.alert.MaintenanceAlertSettings
+import com.example.stock.core.domain.alert.PledgeAlertLevelCodec
+import com.example.stock.core.domain.debt.PledgeAlertLevel
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
@@ -21,7 +23,10 @@ class MaintenanceAlertPreferencesImpl @Inject constructor(
 ) : MaintenanceAlertPreferences {
 
     override val settingsFlow: Flow<MaintenanceAlertSettings> = dataStore.data.map {
-        MaintenanceAlertSettings(hedgeEnabled = it[HEDGE_ENABLED] ?: false)
+        MaintenanceAlertSettings(
+            hedgeEnabled = it[HEDGE_ENABLED] ?: false,
+            pledgeEnabled = it[PLEDGE_ENABLED] ?: false
+        )
     }
 
     override suspend fun setHedgeEnabled(enabled: Boolean) {
@@ -40,7 +45,23 @@ class MaintenanceAlertPreferencesImpl @Inject constructor(
         }
     }
 
+    override suspend fun setPledgeEnabled(enabled: Boolean) {
+        dataStore.edit {
+            it[PLEDGE_ENABLED] = enabled
+            it.remove(PLEDGE_LEVELS)
+        }
+    }
+
+    override suspend fun lastPledgeLevels(): Map<Long, PledgeAlertLevel> =
+        PledgeAlertLevelCodec.decode(dataStore.data.first()[PLEDGE_LEVELS])
+
+    override suspend fun setLastPledgeLevels(levels: Map<Long, PledgeAlertLevel>) {
+        dataStore.edit { it[PLEDGE_LEVELS] = PledgeAlertLevelCodec.encode(levels) }
+    }
+
     private companion object {
+        val PLEDGE_ENABLED = booleanPreferencesKey("maintenance_alert_pledge_enabled")
+        val PLEDGE_LEVELS = stringPreferencesKey("maintenance_alert_pledge_last_levels")
         val HEDGE_ENABLED = booleanPreferencesKey("maintenance_alert_hedge_enabled")
         val HEDGE_ZONE = stringPreferencesKey("maintenance_alert_hedge_last_zone")
     }

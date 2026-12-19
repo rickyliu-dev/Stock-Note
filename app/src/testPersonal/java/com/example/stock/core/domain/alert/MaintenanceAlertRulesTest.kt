@@ -1,5 +1,7 @@
 package com.example.stock.core.domain.alert
 
+import com.example.stock.core.domain.debt.PledgeAlertLevel
+import com.example.stock.core.domain.debt.PledgeAlertThresholds
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -59,5 +61,43 @@ class MaintenanceAlertRulesTest {
             previous = current
         }
         assertEquals(2, notified)
+    }
+
+    private fun pledge(ratio: Double, previous: PledgeAlertLevel?) =
+        MaintenanceAlertRules.pledgeLevel(ratio, PledgeAlertThresholds.DEFAULT, previous)
+
+    @Test
+    fun pledgeLevel_getsWorseImmediately() {
+        assertEquals(PledgeAlertLevel.WATCH, pledge(199.0, PledgeAlertLevel.OK))
+        assertEquals(PledgeAlertLevel.TOP_UP, pledge(159.0, PledgeAlertLevel.OK))
+        assertEquals(PledgeAlertLevel.TOP_UP, pledge(159.0, PledgeAlertLevel.WATCH))
+    }
+
+    @Test
+    fun pledgeLevel_improvesOnlyTenPointsAboveLine() {
+        assertEquals(PledgeAlertLevel.TOP_UP, pledge(169.9, PledgeAlertLevel.TOP_UP))
+        assertEquals(PledgeAlertLevel.WATCH, pledge(170.0, PledgeAlertLevel.TOP_UP))
+        assertEquals(PledgeAlertLevel.WATCH, pledge(205.0, PledgeAlertLevel.WATCH))
+        assertEquals(PledgeAlertLevel.OK, pledge(210.0, PledgeAlertLevel.WATCH))
+        assertEquals(PledgeAlertLevel.OK, pledge(250.0, PledgeAlertLevel.TOP_UP))
+    }
+
+    @Test
+    fun shouldNotifyPledge_onlyWhenWorse() {
+        assertTrue(MaintenanceAlertRules.shouldNotifyPledge(null, PledgeAlertLevel.WATCH))
+        assertTrue(MaintenanceAlertRules.shouldNotifyPledge(PledgeAlertLevel.OK, PledgeAlertLevel.WATCH))
+        assertTrue(MaintenanceAlertRules.shouldNotifyPledge(PledgeAlertLevel.WATCH, PledgeAlertLevel.TOP_UP))
+        assertFalse(MaintenanceAlertRules.shouldNotifyPledge(PledgeAlertLevel.TOP_UP, PledgeAlertLevel.WATCH))
+        assertFalse(MaintenanceAlertRules.shouldNotifyPledge(PledgeAlertLevel.WATCH, PledgeAlertLevel.WATCH))
+        assertFalse(MaintenanceAlertRules.shouldNotifyPledge(null, PledgeAlertLevel.OK))
+    }
+
+    @Test
+    fun pledgeLevelCodec_roundTrip_andSkipsBrokenParts() {
+        val levels = mapOf(5L to PledgeAlertLevel.OK, 3L to PledgeAlertLevel.WATCH)
+        assertEquals("3:WATCH,5:OK", PledgeAlertLevelCodec.encode(levels))
+        assertEquals(levels, PledgeAlertLevelCodec.decode("3:WATCH,5:OK"))
+        assertEquals(mapOf(3L to PledgeAlertLevel.TOP_UP), PledgeAlertLevelCodec.decode("x:OK,3:TOP_UP,4:BAD"))
+        assertEquals(emptyMap<Long, PledgeAlertLevel>(), PledgeAlertLevelCodec.decode(null))
     }
 }

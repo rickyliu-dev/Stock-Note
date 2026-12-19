@@ -1,5 +1,12 @@
 package com.example.stock.core.domain.alert
 
+import com.example.stock.core.domain.debt.DebtCalculator
+import com.example.stock.core.domain.debt.DebtRepository
+import com.example.stock.core.domain.debt.DebtType
+import com.example.stock.core.domain.debt.PledgeAlertLevel
+import com.example.stock.core.domain.debt.PledgeAlertPreferences
+import com.example.stock.core.domain.hedge.repository.HedgeClock
+import com.example.stock.core.domain.hedge.repository.SpotHoldingsSource
 import com.example.stock.core.domain.hedge.usecase.ObserveHedgeOverviewUseCase
 import javax.inject.Inject
 import kotlinx.coroutines.flow.first
@@ -10,18 +17,26 @@ import kotlinx.coroutines.flow.first
  * 期貨：用避險頁的「估算維持率」，低於維持率下限、或達到出金門檻時通知；兩條線就是規則參數（或出金門檻預設組）裡的數字。
  * 估算不出來時（沒有維持率紀錄、舊紀錄、有部位算不出損益）不通知，也不改上一次的狀態。
  *
+ * 質押：每筆有填股票和股數的質押，用快取的現價算維持率，照資產頁的兩條提醒線（注意、要先補錢），變差時通知。
+ * 沒有報價、還沒開始的質押跳過（保留上一次的狀態）；刪掉的質押狀態一起清掉。
+ *
  * @return 這次推出去的通知（測試和「現在檢查一次」用）
  */
 class CheckMaintenanceAlertsUseCase @Inject constructor(
     private val preferences: MaintenanceAlertPreferences,
     private val observeHedgeOverview: ObserveHedgeOverviewUseCase,
-    private val notifier: MaintenanceAlertNotifier
+    private val notifier: MaintenanceAlertNotifier,
+    private val debtRepository: DebtRepository,
+    private val spotHoldingsSource: SpotHoldingsSource,
+    private val pledgeAlertPreferences: PledgeAlertPreferences,
+    private val clock: HedgeClock
 ) {
 
     suspend operator fun invoke(): List<MaintenanceAlert> {
         val settings = preferences.settingsFlow.first()
         val alerts = mutableListOf<MaintenanceAlert>()
         if (settings.hedgeEnabled) checkHedge()?.let { alerts += it }
+        if (settings.pledgeEnabled) alerts += checkPledges()
         if (alerts.isNotEmpty()) notifier.notify(alerts)
         return alerts
     }
@@ -40,5 +55,32 @@ class CheckMaintenanceAlertsUseCase @Inject constructor(
         if (zone != previous) preferences.setLastHedgeZone(zone)
         if (!MaintenanceAlertRules.shouldNotifyHedge(previous, zone)) return null
         return MaintenanceAlert.Hedge(zone, ratio, rules.maintenanceFloorPct, rules.withdrawTriggerPct)
+    }
+
+    private suspend fun checkPledges(): List<MaintenanceAlert.Pledge> {
+        val today = clock.today()
+        val pledges = debtRepository.observeAll().first().filter { it.type == DebtType.PLEDGE }
+        val quotes = spotHoldingsSource.observeQuotePrices().first()
+        val thresholds = pledgeAlertPreferences.thresholdsFlow.first()
+        val previousLevels = preferences.lastPledgeLevels()
+        val nextLevels = mutableMapOf<Long, PledgeAlertLevel>()
+        val alerts = mutableListOf<MaintenanceAlert.Pledge>()
+        for (record in pledges) {
+            val previous = previousLevels[record.id]
+            val symbol = record.pledgedSymbol
+            val ratio = symbol?.let { quotes[it] }?.let { DebtCalculator.pledgeMaintenancePercent(record, it.toDouble()) }
+            if (symbol == null || ratio == null || today < record.startDate) {
+                previous?.let { nextLevels[record.id] = it }
+                continue
+            }
+            val level = MaintenanceAlertRules.pledgeLevel(ratio, thresholds, previous)
+            nextLevels[record.id] = level
+            if (MaintenanceAlertRules.shouldNotifyPledge(previous, level)) {
+                val line = if (level == PledgeAlertLevel.TOP_UP) thresholds.topUpPercent else thresholds.watchPercent
+                alerts += MaintenanceAlert.Pledge(record.id, record.name, symbol, level, ratio, line)
+            }
+        }
+        if (nextLevels != previousLevels) preferences.setLastPledgeLevels(nextLevels)
+        return alerts
     }
 }

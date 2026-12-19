@@ -1,5 +1,8 @@
 package com.example.stock.core.domain.alert
 
+import com.example.stock.core.domain.debt.PledgeAlertLevel
+import com.example.stock.core.domain.debt.PledgeAlertThresholds
+
 /** 期貨估算維持率現在在哪一段（2026-12-19，維持率通知用） */
 enum class HedgeAlertZone {
     /** 低於維持率下限 */
@@ -46,4 +49,23 @@ object MaintenanceAlertRules {
     /** 進到 LOW 或 HIGH、而且上一次不在同一段時才通知 */
     fun shouldNotifyHedge(previous: HedgeAlertZone?, current: HedgeAlertZone): Boolean =
         current != HedgeAlertZone.NORMAL && current != previous
+
+    /**
+     * 質押維持率在哪一段（照資產頁設的兩條提醒線：注意、要先補錢）。
+     * 變差馬上算；變好時要比上一段的線多 [HYSTERESIS_PCT] 個百分點才算（例如補錢線 160%，回到 170% 才算回到「注意」）。
+     */
+    fun pledgeLevel(ratioPct: Double, thresholds: PledgeAlertThresholds, previous: PledgeAlertLevel?): PledgeAlertLevel {
+        val raw = thresholds.levelOf(ratioPct)
+        if (previous == null || raw.ordinal >= previous.ordinal) return raw
+        val line = when (previous) {
+            PledgeAlertLevel.TOP_UP -> thresholds.topUpPercent
+            PledgeAlertLevel.WATCH -> thresholds.watchPercent
+            PledgeAlertLevel.OK -> return raw
+        }
+        return if (ratioPct >= line + HYSTERESIS_PCT) raw else previous
+    }
+
+    /** 變差（正常 → 注意 → 要先補錢）才通知；第一次檢查已經不是正常也通知一次 */
+    fun shouldNotifyPledge(previous: PledgeAlertLevel?, current: PledgeAlertLevel): Boolean =
+        current != PledgeAlertLevel.OK && (previous == null || current.ordinal > previous.ordinal)
 }

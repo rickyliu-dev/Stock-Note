@@ -1,10 +1,18 @@
 package com.example.stock.core.domain.alert
 
+import com.example.stock.core.domain.debt.DebtRecord
+import com.example.stock.core.domain.debt.DebtRepository
+import com.example.stock.core.domain.debt.DebtType
+import com.example.stock.core.domain.debt.PledgeAlertLevel
+import com.example.stock.core.domain.debt.PledgeAlertPreferences
+import com.example.stock.core.domain.debt.PledgeAlertThresholds
 import com.example.stock.core.domain.hedge.model.HedgeOverview
 import com.example.stock.core.domain.hedge.model.HedgeRules
 import com.example.stock.core.domain.hedge.model.Maintenance
 import com.example.stock.core.domain.hedge.model.MaintenanceEstimate
 import com.example.stock.core.domain.hedge.model.MaintenanceStatus
+import com.example.stock.core.domain.hedge.repository.HedgeClock
+import com.example.stock.core.domain.hedge.repository.SpotHoldingsSource
 import com.example.stock.core.domain.hedge.usecase.ObserveHedgeOverviewUseCase
 import io.mockk.every
 import io.mockk.mockk
@@ -13,6 +21,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.Instant
+import kotlinx.datetime.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -22,6 +32,7 @@ class CheckMaintenanceAlertsUseCaseTest {
     private class FakePreferences(settings: MaintenanceAlertSettings) : MaintenanceAlertPreferences {
         private val state = MutableStateFlow(settings)
         var zone: HedgeAlertZone? = null
+        var pledgeLevels: Map<Long, PledgeAlertLevel> = emptyMap()
         override val settingsFlow: Flow<MaintenanceAlertSettings> = state
         override suspend fun setHedgeEnabled(enabled: Boolean) {
             state.value = state.value.copy(hedgeEnabled = enabled)
@@ -31,7 +42,28 @@ class CheckMaintenanceAlertsUseCaseTest {
         override suspend fun setLastHedgeZone(zone: HedgeAlertZone?) {
             this.zone = zone
         }
+        override suspend fun setPledgeEnabled(enabled: Boolean) {
+            state.value = state.value.copy(pledgeEnabled = enabled)
+            pledgeLevels = emptyMap()
+        }
+        override suspend fun lastPledgeLevels(): Map<Long, PledgeAlertLevel> = pledgeLevels
+        override suspend fun setLastPledgeLevels(levels: Map<Long, PledgeAlertLevel>) {
+            pledgeLevels = levels
+        }
     }
+
+    private val today = LocalDate(2026, 12, 19)
+
+    private fun pledge(id: Long, shares: Long, principal: Long, symbol: String = "0050") = DebtRecord(
+        id = id,
+        type = DebtType.PLEDGE,
+        name = "質押$id",
+        principal = principal,
+        annualRateBp = 398L,
+        startDate = LocalDate(2026, 1, 1),
+        pledgedSymbol = symbol,
+        pledgedShares = shares
+    )
 
     private class FakeNotifier : MaintenanceAlertNotifier {
         val sent = mutableListOf<MaintenanceAlert>()
@@ -56,14 +88,29 @@ class CheckMaintenanceAlertsUseCaseTest {
         return overview
     }
 
-    private fun useCase(prefs: MaintenanceAlertPreferences, notifier: FakeNotifier, ratio: String?) =
-        CheckMaintenanceAlertsUseCase(
-            preferences = prefs,
-            observeHedgeOverview = mockk<ObserveHedgeOverviewUseCase>().also {
-                every { it.invoke() } returns flowOf(overview(ratio))
-            },
-            notifier = notifier
-        )
+    private fun useCase(
+        prefs: MaintenanceAlertPreferences,
+        notifier: FakeNotifier,
+        ratio: String?,
+        debts: List<DebtRecord> = emptyList(),
+        quotes: Map<String, BigDecimal> = emptyMap()
+    ) = CheckMaintenanceAlertsUseCase(
+        preferences = prefs,
+        observeHedgeOverview = mockk<ObserveHedgeOverviewUseCase>().also {
+            every { it.invoke() } returns flowOf(overview(ratio))
+        },
+        notifier = notifier,
+        debtRepository = mockk<DebtRepository>().also { every { it.observeAll() } returns flowOf(debts) },
+        spotHoldingsSource = mockk<SpotHoldingsSource>().also { every { it.observeQuotePrices() } returns flowOf(quotes) },
+        pledgeAlertPreferences = object : PledgeAlertPreferences {
+            override val thresholdsFlow = flowOf(PledgeAlertThresholds.DEFAULT)
+            override suspend fun setThresholds(thresholds: PledgeAlertThresholds) = Unit
+        },
+        clock = object : HedgeClock {
+            override fun today(): LocalDate = today
+            override fun now(): Instant = Instant.parse("2026-12-19T02:00:00Z")
+        }
+    )
 
     @Test
     fun disabled_doesNothing() = runTest {
@@ -104,5 +151,31 @@ class CheckMaintenanceAlertsUseCaseTest {
         useCase(prefs, notifier, null).invoke()
         assertTrue(notifier.sent.isEmpty())
         assertEquals(HedgeAlertZone.LOW, prefs.zone)
+    }
+
+    @Test
+    fun pledge_notifiesWhenGettingWorse_only() = runTest {
+        val prefs = FakePreferences(MaintenanceAlertSettings(pledgeEnabled = true))
+        val notifier = FakeNotifier()
+        // 1000 股 × 現價 ÷ 借款 100,000：價 250 → 250%、190 → 190%、150 → 150%、165 → 165%
+        val debts = listOf(pledge(id = 7, shares = 1000, principal = 100_000))
+        for (price in listOf("250", "190", "185", "150", "165")) {
+            useCase(prefs, notifier, null, debts, mapOf("0050" to BigDecimal(price))).invoke()
+        }
+        val levels = notifier.sent.map { (it as MaintenanceAlert.Pledge).level }
+        assertEquals(listOf(PledgeAlertLevel.WATCH, PledgeAlertLevel.TOP_UP), levels)
+        assertEquals(160, (notifier.sent.last() as MaintenanceAlert.Pledge).linePct)
+        // 165% 還沒回到 170%，仍算「要先補錢」
+        assertEquals(mapOf(7L to PledgeAlertLevel.TOP_UP), prefs.pledgeLevels)
+    }
+
+    @Test
+    fun pledge_withoutQuote_keepsState_andDeletedPledgeDropped() = runTest {
+        val prefs = FakePreferences(MaintenanceAlertSettings(pledgeEnabled = true))
+        prefs.pledgeLevels = mapOf(7L to PledgeAlertLevel.WATCH, 9L to PledgeAlertLevel.OK)
+        val notifier = FakeNotifier()
+        useCase(prefs, notifier, null, listOf(pledge(id = 7, shares = 1000, principal = 100_000))).invoke()
+        assertTrue(notifier.sent.isEmpty())
+        assertEquals(mapOf(7L to PledgeAlertLevel.WATCH), prefs.pledgeLevels)
     }
 }
