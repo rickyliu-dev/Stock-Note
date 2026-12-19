@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 只有 personal 版的東西（2026-12-19）：維持率通知要的通知權限、桌面小工具 -->
+<!-- 只有 personal 版的東西（2026-12-19）：維持率通知、每月資產月報要的通知權限、桌面小工具 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 

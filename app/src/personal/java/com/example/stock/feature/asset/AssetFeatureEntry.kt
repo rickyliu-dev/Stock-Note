@@ -5,8 +5,13 @@ import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
+import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
+import androidx.navigation.navArgument
+import androidx.navigation.navDeepLink
+import com.example.stock.core.domain.totalasset.report.MonthlyReportLinks
+import com.example.stock.feature.asset.report.MonthlyReportScreen
 import com.example.stock.navigation.FeatureEntry
 import javax.inject.Inject
 
@@ -26,7 +31,25 @@ class AssetFeatureEntry @Inject constructor() : FeatureEntry {
     override fun NavGraphBuilder.register(navController: NavHostController) {
         // 路由一律用 AssetRoutes 的常數（同 HedgeFeatureEntry 的說明）
         navigation(startDestination = AssetRoutes.OVERVIEW, route = AssetRoutes.GRAPH) {
-            composable(route = AssetRoutes.OVERVIEW) { AssetScreen() }
+            composable(route = AssetRoutes.OVERVIEW) {
+                AssetScreen(onOpenMonthlyReport = { navController.navigate(AssetRoutes.monthlyReport()) })
+            }
+            // 2026-12-19：每月資產月報；通知點進來用深層連結帶那個月
+            composable(
+                route = AssetRoutes.MONTHLY_REPORT,
+                arguments = listOf(
+                    navArgument(AssetRoutes.ARG_MONTH) {
+                        type = NavType.StringType
+                        nullable = true
+                        defaultValue = null
+                    }
+                ),
+                deepLinks = listOf(
+                    navDeepLink { uriPattern = MonthlyReportLinks.URI_PATTERN }
+                )
+            ) {
+                MonthlyReportScreen(onBack = { navController.popBackStack() })
+            }
         }
     }
 }

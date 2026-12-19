@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -31,10 +32,10 @@ private enum class AssetTab(val label: String) { TOTAL("整體資產"), DEBT("�
  * 資產頁（2026-12-18，只有 Pro）：兩個分頁。
  * - 整體資產：期貨權益＋現金＋選的帳戶股票現值，負債與淨值，區間漲跌圖
  * - 負債：質押和貸款紀錄；右下角新增，右上角齒輪改質押維持率的提醒線
- * 是底部分頁（或「更多」）的第一頁，不顯示返回箭頭。
+ * 是底部分頁（或「更多」）的第一頁，不顯示返回箭頭。右上角月曆圖示進每月資產月報（2026-12-19）。
  */
 @Composable
-fun AssetScreen() {
+fun AssetScreen(onOpenMonthlyReport: () -> Unit = {}) {
     var tab by rememberSaveable { mutableStateOf(AssetTab.TOTAL) }
     var addingDebt by remember { mutableStateOf(false) }
     var editingThresholds by remember { mutableStateOf(false) }
@@ -43,6 +44,10 @@ fun AssetScreen() {
         title = "資產",
         onBack = null,
         actions = {
+            // 2026-12-19：每月資產月報
+            IconButton(onClick = onOpenMonthlyReport) {
+                Icon(Icons.Default.CalendarMonth, contentDescription = "每月資產月報")
+            }
             if (tab == AssetTab.DEBT) {
                 IconButton(onClick = { editingThresholds = true }) {
                     Icon(Icons.Default.Settings, contentDescription = "質押維持率提醒")
