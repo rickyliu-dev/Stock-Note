@@ -5,7 +5,7 @@
 | 資料庫 | 手機上的檔名 | 存在於 | 目前版本 |
 |---|---|---|---|
 | `StockDatabase`（核心） | `stock_database` | basic、personal | 29 |
-| `HedgeDatabase`（避險，`src/personal`） | `hedge_database` | 只有 personal | 19 |
+| `HedgeDatabase`（避險，`src/personal`） | `hedge_database` | 只有 personal | 29 |
 | `MarketCacheDatabase`（市場資料快取） | `market_cache` | basic、personal | 2 |
 
 下面的規範三個資料庫都適用。
@@ -76,6 +76,7 @@
 | 25 | 整體資產含避險（手寫 `HedgeMigration24To25`，2026-12-18）：新增 total_asset_snapshot（date ISO 主鍵、futuresEquity、cash、stockValue、hasFuturesEquity，每天一筆、同一天覆蓋；期貨權益不回補，升級後是空表）與 total_asset_config（固定一列 id = 1：selectedAccountIds 逗號分隔，null = 還沒選過、預設全部新台幣帳戶）。不動舊資料。`25.json` 第一次編譯時產生，和 `23.json`、`24.json` 一起 commit |
 | 27 | 出金門檻預設組（手寫 `HedgeMigration26To27`，2026-12-18）：新增 hedge_withdraw_preset（id 自動產生、name、maintenanceFloorPct、maintenanceBasePct、withdrawTriggerPct），hedge_rules 加 selectedWithdrawPresetId（可為 null，不建外鍵）。升級時先補 hedge_rules 那一列（沒有的話），把現在的維持率下限、基準、出金門檻存成第一組「平常」並選中，計算不變 |
 | 28 | 估算維持率不重複算收租（手寫 `HedgeMigration27To28`，2026-12-18）：margin_record 加 openSpreadIdsAtRecord（TEXT，可為 null）：輸入維持率時還開著的收租價差 id，逗號分隔，沒有就是空字串。舊紀錄是 null，估算改用日期推斷。不動舊資料。`27.json`、`28.json` 第一次編譯時產生，要一起 commit |
+| 29 | 避險決策紀錄（手寫 `HedgeMigration28To29`，2026-12-19）：新增 hedge_decision_log（id 自動產生、date ISO、createdAtEpochMs、kind RATIO／WITHDRAW、fromPresetId／fromName 可為 null、fromSummary、toPresetId、toName、toSummary、reason、maintenancePctTimes100／hedgeRatioBp 可為 null）。切換空單比例或出金門檻預設組時寫一筆，預設組的名稱和數字抄一份存，不建外鍵。不動舊資料。`29.json` 第一次編譯時產生，和 `23.json` ~ `28.json` 一起 commit |
 
 - 表與表之間不建外鍵（用代碼對應）：刪除契約設定前由 `DeleteFuturesContractSpecUseCase` 檢查有沒有部位在用。
 - `futures_contract_spec` 的四筆預設契約不是在遷移時寫入，而是 `FuturesContractSpecRepositoryImpl` 開始觀察前「表是空的才寫入」，
