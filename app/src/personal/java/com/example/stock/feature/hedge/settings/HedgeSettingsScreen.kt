@@ -68,6 +68,8 @@ fun HedgeSettingsScreen(
                     HorizontalDivider()
                     SettingsItem("契約設定", "契約乘數與每口原始保證金") { onNavigate(HedgeRoutes.CONTRACTS) }
                     HorizontalDivider()
+                    SettingsItem("維持率通知", "估算維持率跌破下限或達到出金門檻時推通知") { onNavigate(HedgeRoutes.ALERTS) }
+                    HorizontalDivider()
                     SettingsItem("選擇權設定", "取利倍數、分配比例、捐款目標") {
                         if (optionUiState.overview != null) optionDialogs.showConfig = true
                     }
@@ -76,7 +78,7 @@ fun HedgeSettingsScreen(
 
             HedgeSectionCard(title = "報價說明") {
                 HedgeHint("避險頁的「更新報價」一次更新所有帳戶的持股、0050 與期貨價格；首頁的更新只包含目前帳戶，其他帳戶與 0050 的報價可能是舊的。")
-                HedgeHint("不會自動更新現貨報價，維持「每週開一次、手動更新」。")
+                HedgeHint("平常不會自動更新現貨報價；打開「維持率通知」時，日盤每 30 分鐘會在背景更新一次。")
                 HedgeHint("期貨價格：交易時段（日盤、夜盤）每分鐘自動更新即時價，收盤後用當天結算價；打開避險頁或首頁更新時也會一起更新，原始保證金每小時最多更新一次。資料來源：臺灣期貨交易所")
             }
         }

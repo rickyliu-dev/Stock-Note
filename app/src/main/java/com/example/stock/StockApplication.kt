@@ -2,6 +2,7 @@ package com.example.stock
 
 import android.app.Application
 import android.util.Log
+import com.example.stock.core.domain.AppStartupHook
 import com.example.stock.core.util.AssetBackfillScheduler
 import com.example.stock.core.util.RestoreRecovery
 import androidx.hilt.work.HiltWorkerFactory
@@ -22,6 +23,7 @@ class StockApplication : Application(), Configuration.Provider {
     interface WorkerFactoryEntryPoint {
         fun workerFactory(): HiltWorkerFactory
         fun assetBackfillScheduler(): AssetBackfillScheduler
+        fun appStartupHooks(): Set<@JvmSuppressWildcards AppStartupHook>
     }
 
     override fun onCreate() {
@@ -38,6 +40,13 @@ class StockApplication : Application(), Configuration.Provider {
                 .assetBackfillScheduler().scheduleDaily()
         } catch (e: Exception) {
             Log.e("StockApplication", "排程資產走勢補缺日失敗", e)
+        }
+        // 2026-12-19：flavor 自己的啟動工作（personal：維持率通知的背景檢查）
+        try {
+            EntryPointAccessors.fromApplication(this, WorkerFactoryEntryPoint::class.java)
+                .appStartupHooks().forEach { it.onAppStart() }
+        } catch (e: Exception) {
+            Log.e("StockApplication", "啟動工作失敗", e)
         }
     }
 

@@ -7,6 +7,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
+import com.example.stock.feature.hedge.alert.MaintenanceAlertScreen
 import com.example.stock.feature.hedge.cash.HedgeCashAccountsScreen
 import com.example.stock.feature.hedge.common.HedgeRoutes
 import com.example.stock.feature.hedge.futures.FuturesPositionsScreen
@@ -53,6 +54,7 @@ class HedgeFeatureEntry @Inject constructor() : FeatureEntry {
             composable(route = HedgeRoutes.SIMULATION) { HedgeSimulationScreen(onBack = onBack) }
             composable(route = HedgeRoutes.CASH_ACCOUNTS) { HedgeCashAccountsScreen(onBack = onBack) }
             composable(route = HedgeRoutes.TRANSFERS) { FuturesCashTransfersScreen(onBack = onBack) }
+            composable(route = HedgeRoutes.ALERTS) { MaintenanceAlertScreen(onBack = onBack) }
         }
     }
 }
