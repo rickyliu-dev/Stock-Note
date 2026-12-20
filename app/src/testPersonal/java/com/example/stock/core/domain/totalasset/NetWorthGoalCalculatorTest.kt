@@ -10,13 +10,12 @@ import org.junit.Test
 
 class NetWorthGoalCalculatorTest {
 
-    private fun point(date: String, net: Long, debt: Long = 0L, estimated: Boolean = false) = TotalAssetSnapshot(
+    private fun point(date: String, net: Long, debt: Long = 0L) = TotalAssetSnapshot(
         date = LocalDate.parse(date),
         futuresEquity = 0L,
         cash = net + debt,
         stockValue = 0L,
-        debt = debt,
-        estimated = estimated
+        debt = debt
     )
 
     @Test
@@ -46,8 +45,8 @@ class NetWorthGoalCalculatorTest {
         val result = NetWorthGoalCalculator.progress(
             10_000_000L,
             listOf(
-                point("2025-12-19", 1_000_000L, estimated = true),
-                point("2026-06-19", 1_500_000L, estimated = true),
+                point("2025-12-19", 1_000_000L),
+                point("2026-06-19", 1_500_000L),
                 point("2026-12-19", 2_200_000L)
             )
         )!!
@@ -55,7 +54,6 @@ class NetWorthGoalCalculatorTest {
         assertEquals(LocalDate(2025, 12, 19), pace.fromDate)
         assertEquals(100_068L, pace.monthlyGain)
         assertEquals(LocalDate(2033, 6, 19), pace.projectedDate)
-        assertTrue(pace.includesEstimated)
     }
 
     @Test
@@ -66,7 +64,6 @@ class NetWorthGoalCalculatorTest {
         )!!
         val pace = assertNotNullPace(result)
         assertEquals(LocalDate(2026, 6, 22), pace.fromDate)
-        assertFalse(pace.includesEstimated)
     }
 
     @Test

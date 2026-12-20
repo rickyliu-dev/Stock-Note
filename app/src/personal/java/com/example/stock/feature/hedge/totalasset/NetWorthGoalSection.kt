@@ -88,8 +88,7 @@ private fun ProgressContent(progress: NetWorthGoalProgress) {
     )
     HedgeHint(
         "怎麼算的：用 ${pace.fromDate} 到 ${progress.currentDate}（約 ${String.format(Locale.US, "%.0f", pace.months)} 個月）" +
-            "淨值的變化，算平均每月增加多少，直線往後推。不算投資複利、加薪或之後還完負債，只是粗估。" +
-            (if (pace.includesEstimated) "前面有往前推估的點（虛線那段），數字會比較粗。" else "")
+            "淨值的變化，算平均每月增加多少，直線往後推。不算投資複利、加薪或之後還完負債，只是粗估。"
     )
 }
 

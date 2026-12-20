@@ -34,14 +34,12 @@ data class NetWorthGoalProgress(
  * @param fromDate 推算用的最早一筆的日期
  * @param monthlyGain 平均每月增加（元），可以是負的
  * @param projectedDate 照這個速度大概哪天到；已經到了、或速度 ≤ 0 時 null
- * @param includesEstimated 用到的點有往前推估的（不是真的存下來的）
  */
 data class NetWorthPace(
     val fromDate: LocalDate,
     val months: Double,
     val monthlyGain: Long,
-    val projectedDate: LocalDate?,
-    val includesEstimated: Boolean
+    val projectedDate: LocalDate?
 )
 
 object NetWorthGoalCalculator {
@@ -58,7 +56,7 @@ object NetWorthGoalCalculator {
     private const val MAX_MONTHS = 1200.0
 
     /**
-     * @param snapshots 整體資產的紀錄（負債已經補好，可以含推估的點），順序不拘
+     * @param snapshots 整體資產的紀錄（負債已經補好），順序不拘
      * @return 沒有目標、目標 ≤ 0 或沒有任何紀錄時 null
      */
     fun progress(goal: Long?, snapshots: List<TotalAssetSnapshot>): NetWorthGoalProgress? {
@@ -96,8 +94,7 @@ object NetWorthGoalCalculator {
             fromDate = first.date,
             months = months,
             monthlyGain = monthlyGain,
-            projectedDate = projected,
-            includesEstimated = window.any { it.estimated }
+            projectedDate = projected
         )
     }
 }
