@@ -2,6 +2,8 @@ package com.example.stock.feature.hedge.debt
 
 import com.example.stock.core.domain.debt.DebtRecord
 import com.example.stock.core.domain.debt.DebtType
+import com.example.stock.core.domain.debt.DebtValidator
+import com.example.stock.core.domain.debt.RateChange
 import com.example.stock.feature.hedge.common.HedgeFormat
 import com.example.stock.feature.hedge.common.HedgeInputParser
 import kotlinx.datetime.LocalDate
@@ -17,7 +19,9 @@ data class DebtForm(
     val paymentText: String = "",
     val symbolText: String = "",
     val sharesText: String = "",
-    val note: String = ""
+    val note: String = "",
+    /** 貸款的利率調整（已經檢查過的），照生效日排（2026-12-20） */
+    val rateChanges: List<RateChange> = emptyList()
 ) {
     /** 只讀這個種類用得到的欄位；切換種類時另一種的欄位留著也不影響 */
     fun parse(id: Long = 0L): DebtRecord {
@@ -33,7 +37,8 @@ data class DebtForm(
             monthlyPayment = if (isPledge) null else optional(paymentText, "月付金"),
             pledgedSymbol = if (isPledge) symbolText.trim().takeIf { it.isNotEmpty() } else null,
             pledgedShares = if (isPledge) optional(sharesText, "質押股數") else null,
-            note = note
+            note = note,
+            rateChanges = if (isPledge) emptyList() else rateChanges
         )
     }
 
@@ -53,7 +58,29 @@ data class DebtForm(
             paymentText = record.monthlyPayment?.toString().orEmpty(),
             symbolText = record.pledgedSymbol.orEmpty(),
             sharesText = record.pledgedShares?.toString().orEmpty(),
-            note = record.note
+            note = record.note,
+            rateChanges = record.rateChanges
         )
     }
 }
+
+/** 新增一次利率調整時的文字欄位（2026-12-20）。格式不對或不合理時 [parse] 丟 HedgeInputException */
+data class RateChangeForm(
+    val effectiveDate: LocalDate,
+    val rateText: String = "",
+    val paymentText: String = ""
+) {
+    fun parse(startDate: LocalDate): RateChange {
+        val change = RateChange(
+            effectiveDate = effectiveDate,
+            annualRateBp = HedgeInputParser.percentToBp(rateText, "新的年利率"),
+            monthlyPayment = if (paymentText.isBlank()) null else HedgeInputParser.wholeNumber(paymentText, "調整後的月付金")
+        )
+        DebtValidator.checkRateChange(change, startDate)
+        return change
+    }
+}
+
+/** 加入一筆利率調整：同一天已經有的換成新的，照生效日排 */
+fun List<RateChange>.withRateChange(change: RateChange): List<RateChange> =
+    (filterNot { it.effectiveDate == change.effectiveDate } + change).sortedBy { it.effectiveDate }

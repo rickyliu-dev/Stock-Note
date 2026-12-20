@@ -62,4 +62,30 @@ class DebtValidatorTest {
     fun `利率 0 可以（向親友借）`() {
         assertEquals(0L, DebtValidator.normalize(base.copy(type = DebtType.LOAN, annualRateBp = 0L)).annualRateBp)
     }
+
+    @Test
+    fun `貸款利率調整照生效日排，生效日要在撥款日之後、不能同一天兩筆`() {
+        val loan = base.copy(type = DebtType.LOAN, pledgedSymbol = null, pledgedShares = null)
+        val later = RateChange(LocalDate(2027, 6, 1), 150L)
+        val earlier = RateChange(LocalDate(2027, 1, 1), 120L, monthlyPayment = 3_000L)
+        assertEquals(listOf(earlier, later), DebtValidator.normalize(loan.copy(rateChanges = listOf(later, earlier))).rateChanges)
+        assertThrows(HedgeInputException::class.java) {
+            DebtValidator.normalize(loan.copy(rateChanges = listOf(RateChange(LocalDate(2026, 11, 1), 120L))))
+        }
+        assertThrows(HedgeInputException::class.java) {
+            DebtValidator.normalize(loan.copy(rateChanges = listOf(later, later.copy(annualRateBp = 200L))))
+        }
+        assertThrows(HedgeInputException::class.java) {
+            DebtValidator.normalize(loan.copy(rateChanges = listOf(later.copy(annualRateBp = 10_001L))))
+        }
+        assertThrows(HedgeInputException::class.java) {
+            DebtValidator.normalize(loan.copy(rateChanges = listOf(later.copy(monthlyPayment = 0L))))
+        }
+    }
+
+    @Test
+    fun `質押不留利率調整`() {
+        val result = DebtValidator.normalize(base.copy(rateChanges = listOf(RateChange(LocalDate(2027, 1, 1), 300L))))
+        assertEquals(emptyList<RateChange>(), result.rateChanges)
+    }
 }

@@ -9,6 +9,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import com.example.stock.core.ui.component.SelectChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -17,16 +18,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.stock.core.domain.debt.DebtCalculator
 import com.example.stock.core.domain.debt.DebtType
 import com.example.stock.core.domain.debt.DebtValidator
+import com.example.stock.core.domain.debt.RateChange
 import com.example.stock.feature.hedge.common.HedgeDateField
 import com.example.stock.feature.hedge.common.HedgeFormat
 import com.example.stock.feature.hedge.common.HedgeHint
 import com.example.stock.feature.hedge.common.HedgeNumberField
+import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.plus
 
 /**
  * 新增／修改一筆質押或貸款（2026-12-18）。
@@ -96,9 +101,9 @@ fun DebtDialog(
                 HedgeNumberField(
                     value = form.rateText,
                     onValueChange = { update(form.copy(rateText = it)) },
-                    label = "年利率（%）",
+                    label = if (!isPledge && form.rateChanges.isNotEmpty()) "撥款時年利率（%）" else "年利率（%）",
                     decimal = true,
-                    supportingText = "例如 2.4；不算利息填 0"
+                    supportingText = if (isPledge) "例如 2.4；不算利息填 0；利率變了直接改" else "例如 2.4；不算利息填 0；之後利率變了在下面新增調整"
                 )
                 HedgeDateField(
                     label = if (isPledge) "借款日" else "撥款日",
@@ -132,6 +137,12 @@ fun DebtDialog(
                         onValueChange = { update(form.copy(paymentText = it)) },
                         label = "月付金（元，選填）",
                         supportingText = "留空就用期數算；和銀行通知單不同時填銀行的數字"
+                    )
+                    RateChangesSection(
+                        changes = form.rateChanges,
+                        startDate = form.startDate,
+                        today = today,
+                        onChange = { update(form.copy(rateChanges = it)) }
                     )
                 }
                 OutlinedTextField(
@@ -172,19 +183,108 @@ private fun DebtPreview(form: DebtForm, today: LocalDate) {
                 style = MaterialTheme.typography.bodyMedium
             )
             DebtType.LOAN -> {
-                val payment = DebtCalculator.monthlyPayment(record)
+                val status = DebtCalculator.loanStatus(record, today)
+                val payment = status.payment
                 Text(
-                    if (payment == null) "沒有期數也沒有月付金：剩餘一直算本金" else "月付金 ${HedgeFormat.money(payment)}",
+                    when {
+                        payment == null -> "沒有期數也沒有月付金：剩餘一直算本金"
+                        record.rateChanges.isEmpty() -> "月付金 ${HedgeFormat.money(payment)}"
+                        else -> "現在年利率 ${HedgeFormat.bp(status.annualRateBp)}、月付金 ${HedgeFormat.money(payment)}"
+                    },
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Text(
                     "今天剩餘本金 ${HedgeFormat.money(DebtCalculator.remainingBalance(record, today))}" +
-                        "（已繳 ${DebtCalculator.paymentsMade(record, today)} 期）",
+                        "（已繳 ${status.paymentsMade} 期）",
                     style = MaterialTheme.typography.bodyMedium
                 )
                 DebtCalculator.payoffDate(record)?.let {
                     Text("預計 $it 繳完", style = MaterialTheme.typography.bodyMedium)
                 }
+            }
+        }
+    }
+}
+
+/**
+ * 貸款的利率調整清單（2026-12-20）：每筆可以刪，按「新增利率調整」填生效日、新利率、月付金（選填）。
+ * 只改對話框裡的表單，按「儲存」才存。
+ */
+@Composable
+private fun RateChangesSection(
+    changes: List<RateChange>,
+    startDate: LocalDate,
+    today: LocalDate,
+    onChange: (List<RateChange>) -> Unit
+) {
+    var draft by remember { mutableStateOf<RateChangeForm?>(null) }
+    var draftError by remember { mutableStateOf<String?>(null) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("利率調整", style = MaterialTheme.typography.titleSmall)
+        if (changes.isEmpty()) {
+            HedgeHint("還沒有調整，整段都用上面的年利率。")
+        }
+        changes.forEach { change ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "${change.effectiveDate} 起 ${HedgeFormat.bp(change.annualRateBp)}，月付金" +
+                        (change.monthlyPayment?.let { " ${HedgeFormat.money(it)}" } ?: "自動算"),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(onClick = { onChange(changes - change) }) { Text("刪除") }
+            }
+        }
+        val current = draft
+        if (current == null) {
+            OutlinedButton(
+                onClick = {
+                    draft = RateChangeForm(effectiveDate = maxOf(today, startDate.plus(DatePeriod(days = 1))))
+                    draftError = null
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("新增利率調整") }
+        } else {
+            fun updateDraft(next: RateChangeForm) {
+                draft = next
+                draftError = null
+            }
+            HedgeDateField(
+                label = "生效日",
+                date = current.effectiveDate,
+                onDateChange = { updateDraft(current.copy(effectiveDate = it)) }
+            )
+            HedgeNumberField(
+                value = current.rateText,
+                onValueChange = { updateDraft(current.copy(rateText = it)) },
+                label = "新的年利率（%）",
+                decimal = true
+            )
+            HedgeNumberField(
+                value = current.paymentText,
+                onValueChange = { updateDraft(current.copy(paymentText = it)) },
+                label = "調整後的月付金（元，選填）",
+                supportingText = "留空就用剩餘本金和剩下的期數重算；和銀行通知單不同時填銀行的數字"
+            )
+            HedgeHint("繳款日在生效日之後的那一期開始用新利率，不按天數拆算。")
+            draftError?.let { HedgeHint(it, isError = true) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(
+                    onClick = {
+                        try {
+                            onChange(changes.withRateChange(current.parse(startDate)))
+                            draft = null
+                        } catch (e: IllegalArgumentException) {
+                            // HedgeInputException 也是 IllegalArgumentException
+                            draftError = e.message
+                        }
+                    }
+                ) { Text("加入") }
+                TextButton(onClick = { draft = null }) { Text("取消") }
             }
         }
     }

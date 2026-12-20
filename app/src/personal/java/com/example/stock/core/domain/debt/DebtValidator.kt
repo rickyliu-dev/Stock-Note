@@ -1,6 +1,7 @@
 package com.example.stock.core.domain.debt
 
 import com.example.stock.core.domain.hedge.model.HedgeInputException
+import kotlinx.datetime.LocalDate
 
 /** 存檔前檢查並整理一筆負債（2026-12-18）。不合法時丟 HedgeInputException，訊息直接顯示在對話框 */
 object DebtValidator {
@@ -26,7 +27,8 @@ object DebtValidator {
                     monthlyPayment = null,
                     pledgedSymbol = symbol,
                     pledgedShares = shares,
-                    note = record.note.trim()
+                    note = record.note.trim(),
+                    rateChanges = emptyList()
                 )
             }
             DebtType.LOAN -> {
@@ -40,9 +42,31 @@ object DebtValidator {
                     name = name,
                     pledgedSymbol = null,
                     pledgedShares = null,
-                    note = record.note.trim()
+                    note = record.note.trim(),
+                    rateChanges = normalizeRateChanges(record)
                 )
             }
+        }
+    }
+
+    /** 利率調整照生效日排好；生效日要在撥款日之後、不能同一天兩筆（2026-12-20） */
+    private fun normalizeRateChanges(record: DebtRecord): List<RateChange> {
+        val sorted = record.rateChanges.sortedBy { it.effectiveDate }
+        sorted.forEach { checkRateChange(it, record.startDate) }
+        sorted.zipWithNext().firstOrNull { (a, b) -> a.effectiveDate == b.effectiveDate }?.let { (a, _) ->
+            throw HedgeInputException("${a.effectiveDate} 有兩筆利率調整，刪掉一筆")
+        }
+        return sorted
+    }
+
+    /** 檢查一筆利率調整；新增調整時對話框也先用這個檢查 */
+    fun checkRateChange(change: RateChange, startDate: LocalDate) {
+        if (change.effectiveDate <= startDate) {
+            throw HedgeInputException("利率調整的生效日要在撥款日（$startDate）之後")
+        }
+        if (change.annualRateBp !in 0L..MAX_RATE_BP) throw HedgeInputException("新的年利率要在 0% 到 100% 之間")
+        change.monthlyPayment?.let {
+            if (it <= 0L) throw HedgeInputException("調整後的月付金要大於 0，不知道可以留空")
         }
     }
 }

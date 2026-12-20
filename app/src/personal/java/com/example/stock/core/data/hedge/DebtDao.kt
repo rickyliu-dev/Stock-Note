@@ -3,22 +3,54 @@ package com.example.stock.core.data.hedge
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
 @Dao
-interface DebtDao {
+abstract class DebtDao {
 
     /** 質押在前、貸款在後，各自照開始日排 */
     @Query("SELECT * FROM debt_record ORDER BY type DESC, startDate ASC, id ASC")
-    fun observeAll(): Flow<List<DebtRecordEntity>>
+    abstract fun observeAll(): Flow<List<DebtRecordEntity>>
+
+    /** 全部貸款的利率調整，照生效日排（2026-12-20） */
+    @Query("SELECT * FROM loan_rate_change ORDER BY debtId ASC, effectiveDate ASC, id ASC")
+    abstract fun observeAllRateChanges(): Flow<List<LoanRateChangeEntity>>
 
     @Insert
-    suspend fun insert(entity: DebtRecordEntity): Long
+    protected abstract suspend fun insertRecord(entity: DebtRecordEntity): Long
 
     @Update
-    suspend fun update(entity: DebtRecordEntity)
+    protected abstract suspend fun updateRecord(entity: DebtRecordEntity)
+
+    @Insert
+    protected abstract suspend fun insertRateChanges(changes: List<LoanRateChangeEntity>)
 
     @Query("DELETE FROM debt_record WHERE id = :id")
-    suspend fun delete(id: Long)
+    protected abstract suspend fun deleteRecord(id: Long)
+
+    @Query("DELETE FROM loan_rate_change WHERE debtId = :debtId")
+    protected abstract suspend fun deleteRateChanges(debtId: Long)
+
+    /** 新增（id = 0）或修改一筆負債，利率調整整批換掉；回傳 id */
+    @Transaction
+    open suspend fun save(entity: DebtRecordEntity, rateChanges: List<LoanRateChangeEntity>): Long {
+        val id = if (entity.id == 0L) {
+            insertRecord(entity)
+        } else {
+            updateRecord(entity)
+            entity.id
+        }
+        deleteRateChanges(id)
+        insertRateChanges(rateChanges.map { it.copy(id = 0L, debtId = id) })
+        return id
+    }
+
+    /** 刪除一筆負債和它的利率調整 */
+    @Transaction
+    open suspend fun delete(id: Long) {
+        deleteRateChanges(id)
+        deleteRecord(id)
+    }
 }

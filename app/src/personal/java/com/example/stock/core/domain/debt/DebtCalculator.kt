@@ -13,6 +13,7 @@ import kotlinx.datetime.plus
  * - 質押：借款金額不變，每月利息 = 借款 × 年利率 ÷ 12。
  * - 貸款：撥款日之後每月同一天繳一期。每期利息 = 剩餘本金 × 年利率 ÷ 12（四捨五入到元），
  *   月付金扣掉利息的部分拿去還本金。有期數時繳完最後一期就是 0（吸收四捨五入的差）。
+ *   利率調整（2026-12-20）見 [RateChange]：從生效日之後的那一期改用新利率，月付金跟著重算或用填的。
  *   月付金沒填時用本息平均攤還算：本金 × r ÷ (1 − (1 + r)^−期數)，r = 年利率 ÷ 12。
  *   沒有期數、也沒填月付金時（例如向親友借、沒約定怎麼還），剩餘就是本金。
  */
@@ -35,7 +36,7 @@ object DebtCalculator {
         return payment.roundToLong()
     }
 
-    /** 貸款每月要繳多少：自己填的優先，其次用期數算；都沒有時 null。質押是 null（看 monthlyInterest） */
+    /** 貸款撥款時每月要繳多少：自己填的優先，其次用期數算；都沒有時 null。質押是 null（看 monthlyInterest） */
     fun monthlyPayment(record: DebtRecord): Long? = when (record.type) {
         DebtType.PLEDGE -> null
         DebtType.LOAN -> record.monthlyPayment
@@ -60,56 +61,115 @@ object DebtCalculator {
         return k
     }
 
+    /**
+     * 貸款到 date 那天的狀態（2026-12-20，含利率調整）：已繳幾期、剩多少、下一期用的利率和月付金。
+     * 提早還清時已繳期數停在還清那一期。質押請用 [remainingBalance]、[pledgeMonthlyInterest]。
+     */
+    fun loanStatus(record: DebtRecord, date: LocalDate): LoanStatus {
+        val walker = LoanWalker(record)
+        val due = paymentsMade(record, date)
+        while (walker.period < due && !walker.paidOff) walker.payNext()
+        if (!walker.paidOff && walker.hasNextPeriod) walker.applyChangesForNextPeriod()
+        return LoanStatus(
+            paymentsMade = walker.period,
+            balance = walker.balance,
+            annualRateBp = walker.rateBp,
+            payment = walker.payment,
+            paymentIsComputed = walker.paymentIsComputed,
+            lastRateChange = walker.lastChange
+        )
+    }
+
     /** date 那天還欠多少（元）；借款日之前是 0 */
     fun remainingBalance(record: DebtRecord, date: LocalDate): Long {
         if (date < record.startDate) return 0L
         if (record.type == DebtType.PLEDGE) return record.principal
-        val payment = monthlyPayment(record) ?: return record.principal
-        val made = paymentsMade(record, date)
-        val term = record.termMonths
-        if (term != null && made >= term) return 0L
-        return balanceAfter(record.principal, record.annualRateBp, payment, made)
-    }
-
-    private fun balanceAfter(principal: Long, annualRateBp: Long, payment: Long, periods: Int): Long {
-        val r = monthlyRate(annualRateBp)
-        var balance = principal
-        repeat(periods) {
-            val interest = (balance * r).roundToLong()
-            balance = balance + interest - payment
-            if (balance <= 0L) return 0L
-        }
-        return balance
+        return loanStatus(record, date).balance
     }
 
     /**
-     * 預計還清日（最後一期的繳款日）。
-     * 有期數：撥款日＋期數個月。沒期數但有月付金：一期一期算到 0；月付金不夠付利息時 null。質押是 null。
+     * 預計還清日（剩餘變成 0 的那一期繳款日，含利率調整）。
+     * 有期數時最晚是最後一期；月付金比期數算的多時會提早。
+     * 沒期數也沒月付金、或月付金不夠付利息（100 年內還不完）時 null。質押是 null。
      */
     fun payoffDate(record: DebtRecord): LocalDate? {
         if (record.type == DebtType.PLEDGE) return null
-        record.termMonths?.let { return dueDate(record, it) }
-        val payment = record.monthlyPayment ?: return null
-        val r = monthlyRate(record.annualRateBp)
-        var balance = record.principal
-        for (k in 1..MAX_PERIODS) {
-            val interest = (balance * r).roundToLong()
-            balance = balance + interest - payment
-            if (balance <= 0L) return dueDate(record, k)
+        val walker = LoanWalker(record)
+        while (walker.hasNextPeriod) {
+            walker.payNext()
+            if (walker.paidOff) return dueDate(record, walker.period)
         }
         return null
+    }
+
+    /**
+     * 一期一期往下算貸款。第 k 期用「生效日早於第 k 期繳款日」的最新利率；
+     * 每期利息 = 剩餘本金 × 年利率 ÷ 12（四捨五入到元），月付金扣掉利息拿去還本金；
+     * 有期數時繳完最後一期就是 0（吸收四捨五入的差）。
+     */
+    private class LoanWalker(private val record: DebtRecord) {
+        private val changes = record.rateChanges.sortedBy { it.effectiveDate }
+        private var nextChange = 0
+        private val lastPeriod = record.termMonths ?: MAX_PERIODS
+
+        /** 已經算過幾期 */
+        var period = 0
+            private set
+        var balance = record.principal
+            private set
+        var rateBp = record.annualRateBp
+            private set
+        var payment: Long? = monthlyPayment(record)
+            private set
+        var paymentIsComputed = record.monthlyPayment == null && record.termMonths != null
+            private set
+        var lastChange: RateChange? = null
+            private set
+
+        val paidOff: Boolean get() = period > 0 && balance <= 0L
+        val hasNextPeriod: Boolean get() = period < lastPeriod && !paidOff
+
+        /** 套用第 period + 1 期要用的利率調整（生效日早於那一期的繳款日） */
+        fun applyChangesForNextPeriod() {
+            val nextDue = dueDate(record, period + 1)
+            while (nextChange < changes.size && changes[nextChange].effectiveDate < nextDue) {
+                val change = changes[nextChange++]
+                rateBp = change.annualRateBp
+                lastChange = change
+                val remainingPeriods = record.termMonths?.let { it - period }
+                val fixed = change.monthlyPayment
+                if (fixed != null) {
+                    payment = fixed
+                    paymentIsComputed = false
+                } else if (remainingPeriods != null && remainingPeriods > 0) {
+                    payment = amortizedPayment(balance, rateBp, remainingPeriods)
+                    paymentIsComputed = true
+                }
+                // 沒期數也沒填月付金：沿用原本的月付金
+            }
+        }
+
+        /** 繳下一期；沒有月付金時剩餘不變 */
+        fun payNext() {
+            applyChangesForNextPeriod()
+            period++
+            val pay = payment ?: return
+            val interest = (balance * monthlyRate(rateBp)).roundToLong()
+            balance = balance + interest - pay
+            if (balance < 0L || period == record.termMonths) balance = 0L
+        }
     }
 
     /** 全部負債在 date 那天的合計 */
     fun totalDebt(records: List<DebtRecord>, date: LocalDate): Long =
         records.sumOf { remainingBalance(it, date) }
 
-    /** 這個月要付多少：還沒還清的貸款月付金＋質押利息；還沒開始的不算 */
+    /** 這個月要付多少：還沒還清的貸款月付金（照利率調整後的）＋質押利息；還沒開始的不算 */
     fun monthlyOutflow(records: List<DebtRecord>, date: LocalDate): Long =
         records.filter { remainingBalance(it, date) > 0L }.sumOf { record ->
             when (record.type) {
                 DebtType.PLEDGE -> pledgeMonthlyInterest(record)
-                DebtType.LOAN -> monthlyPayment(record) ?: 0L
+                DebtType.LOAN -> loanStatus(record, date).payment ?: 0L
             }
         }
 

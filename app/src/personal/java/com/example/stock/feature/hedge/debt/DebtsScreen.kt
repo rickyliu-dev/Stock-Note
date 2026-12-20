@@ -95,7 +95,8 @@ fun DebtsContent(
             }
         }
         HedgeHint(
-            "點一筆可以修改或刪除。提前還款或只知道現在剩多少時：把本金改成現在的剩餘、撥款日改成最近一次繳款日、期數改成剩下的期數。" +
+            "點一筆可以修改或刪除。利率變了：點那筆貸款，按「新增利率調整」，填生效日和新利率，月付金和預計繳完會跟著重算。" +
+                "提前還款或只知道現在剩多少時：把本金改成現在的剩餘、撥款日改成最近一次繳款日、期數改成剩下的期數、年利率填現在的（舊的利率調整要先刪掉）。" +
                 "改負債只會重算今天的整體資產，之前存的點不動。"
         )
         // 底部留白，最後一筆不被新增鈕擋住
@@ -215,7 +216,13 @@ private fun LoanItem(row: DebtRow, onClick: () -> Unit) {
         Text(record.name, style = MaterialTheme.typography.titleSmall)
         HedgeLabelValue("剩餘本金", HedgeFormat.money(row.remaining), emphasized = true)
         HedgeLabelValue("原始本金", HedgeFormat.money(record.principal))
-        HedgeLabelValue("年利率", HedgeFormat.bp(record.annualRateBp))
+        HedgeLabelValue("年利率", HedgeFormat.bp(row.currentRateBp))
+        row.lastRateChange?.let {
+            HedgeHint("${it.effectiveDate} 起調整（撥款時 ${HedgeFormat.bp(record.annualRateBp)}）")
+        }
+        row.upcomingRateChange?.let {
+            HedgeHint("${it.effectiveDate} 起會改成 ${HedgeFormat.bp(it.annualRateBp)}")
+        }
         val monthly = row.monthly
         HedgeLabelValue(
             "月付金",

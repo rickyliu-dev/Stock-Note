@@ -1,6 +1,7 @@
 package com.example.stock.feature.hedge.debt
 
 import com.example.stock.core.domain.debt.DebtType
+import com.example.stock.core.domain.debt.RateChange
 import com.example.stock.core.domain.hedge.model.HedgeInputException
 import kotlinx.datetime.LocalDate
 import org.junit.Assert.assertEquals
@@ -67,5 +68,36 @@ class DebtFormTest {
             note = "台新"
         ).parse(id = 3L)
         assertEquals(record, DebtForm.from(record).parse(id = 3L))
+    }
+
+    @Test
+    fun `利率調整：解析新利率和選填月付金，同一天的換成新的`() {
+        val start = LocalDate(2025, 4, 30)
+        val change = RateChangeForm(effectiveDate = LocalDate(2027, 1, 1), rateText = "0.9").parse(start)
+        assertEquals(90L, change.annualRateBp)
+        assertNull(change.monthlyPayment)
+        val withPayment = RateChangeForm(LocalDate(2027, 1, 1), rateText = "1", paymentText = "2,900").parse(start)
+        assertEquals(2_900L, withPayment.monthlyPayment)
+        // 生效日不能在撥款日當天或之前
+        assertThrows(HedgeInputException::class.java) { RateChangeForm(start, rateText = "1").parse(start) }
+
+        val earlier = RateChange(LocalDate(2026, 6, 1), 80L)
+        assertEquals(listOf(earlier, withPayment), listOf(change, earlier).withRateChange(withPayment))
+    }
+
+    @Test
+    fun `質押不帶利率調整，貸款會帶`() {
+        val changes = listOf(RateChange(LocalDate(2027, 1, 1), 90L))
+        val loan = DebtForm(
+            type = DebtType.LOAN,
+            name = "學貸",
+            principalText = "147117",
+            rateText = "0.78",
+            startDate = LocalDate(2025, 4, 30),
+            rateChanges = changes
+        )
+        assertEquals(changes, loan.parse().rateChanges)
+        assertEquals(changes, DebtForm.from(loan.parse()).rateChanges)
+        assertEquals(emptyList<Any>(), loan.copy(type = DebtType.PLEDGE).parse().rateChanges)
     }
 }
