@@ -25,6 +25,16 @@ android {
         localPropertiesFile.inputStream().use { localProperties.load(it) }
     }
 
+    // 本機讀 local.properties；GitHub Actions 沒有 local.properties，改讀 Gradle 屬性
+    // （workflow 用 ORG_GRADLE_PROJECT_<名稱> 環境變數從 GitHub Secrets 帶進來）
+    fun localOrGradleProperty(localKey: String, gradleKey: String): String? =
+        localProperties.getProperty(localKey) ?: providers.gradleProperty(gradleKey).orNull
+
+    // 只有 CI 會帶：自動打包時的 versionCode、personal 版的測試者 email、版本說明檔
+    val versionCodeOverride = providers.gradleProperty("versionCodeOverride").orNull?.toInt()
+    val firebaseTesters = providers.gradleProperty("firebaseTesters").orNull
+    val firebaseReleaseNotesFile = providers.gradleProperty("firebaseReleaseNotesFile").orNull
+
     // 2. 設定簽名配置
     signingConfigs {
         create("sharedDebug") {
@@ -36,9 +46,9 @@ android {
 
         create("release") {
             storeFile = rootProject.file("keystore/release_key.keystore")
-            storePassword = localProperties.getProperty("release.storePassword")
-            keyAlias = localProperties.getProperty("release.keyAlias")
-            keyPassword = localProperties.getProperty("release.keyPassword")
+            storePassword = localOrGradleProperty("release.storePassword", "releaseStorePassword")
+            keyAlias = localOrGradleProperty("release.keyAlias", "releaseKeyAlias")
+            keyPassword = localOrGradleProperty("release.keyPassword", "releaseKeyPassword")
         }
     }
 
@@ -48,6 +58,10 @@ android {
         targetSdk = 36
         versionCode = 23
         versionName = "0.4.13"
+        // 自動打包時用 CI 的執行次數蓋過 versionCode（上面的數字不動，本機打包照舊用上面的）
+        if (versionCodeOverride != null) {
+            versionCode = versionCodeOverride
+        }
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -79,7 +93,12 @@ android {
             // Firebase App Distribution 配置（測試群組設在 basic flavor，只有 basicRelease 會發給家人）
             firebaseAppDistribution {
                 artifactType = "APK"
-                releaseNotes = "第三版 Release 測試"
+                // CI 會把這次合進 master 的 commit 寫成檔案帶進來；本機打包照舊用固定文字
+                if (firebaseReleaseNotesFile != null) {
+                    releaseNotesFile = firebaseReleaseNotesFile
+                } else {
+                    releaseNotes = "第三版 Release 測試"
+                }
 
                 // 讓 Gradle 直接讀取這份憑證，跳過所有登入步驟
                 serviceCredentialsFile = rootProject.file("app/credentials.json").absolutePath
@@ -93,6 +112,12 @@ android {
         create("personal") {
             dimension = "edition"
             applicationIdSuffix = ".personal"
+            // personal 版只發給自己：email 從 GitHub Secret 帶進來，不寫進公開的 repo
+            if (firebaseTesters != null) {
+                firebaseAppDistribution {
+                    testers = firebaseTesters
+                }
+            }
         }
         create("basic") {
             dimension = "edition"
