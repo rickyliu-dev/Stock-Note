@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.stock.core.domain.debt.DebtType
+import com.example.stock.core.domain.debt.InterestMethod
 import com.example.stock.core.domain.debt.PledgeAlertLevel
 import com.example.stock.feature.hedge.common.HedgeConfirmDialog
 import com.example.stock.feature.hedge.common.HedgeFormat
@@ -221,6 +222,7 @@ private fun LoanItem(row: DebtRow, onClick: () -> Unit) {
         }
         HedgeLabelValue("原始本金", HedgeFormat.money(record.principal))
         HedgeLabelValue("年利率", ratePercent(row.currentRatePpm))
+        if (record.interestMethod == InterestMethod.ACTUAL_DAYS) HedgeLabelValue("利息算法", record.interestMethod.label)
         row.lastRateChange?.let {
             HedgeHint("${it.effectiveDate} 起調整（撥款時 ${ratePercent(record.annualRatePpm)}）")
         }

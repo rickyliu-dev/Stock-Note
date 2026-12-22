@@ -4,6 +4,7 @@ import com.example.stock.core.domain.debt.BalanceCorrection
 import com.example.stock.core.domain.debt.DebtRecord
 import com.example.stock.core.domain.debt.DebtRepository
 import com.example.stock.core.domain.debt.DebtType
+import com.example.stock.core.domain.debt.InterestMethod
 import com.example.stock.core.domain.debt.RateChange
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -53,7 +54,9 @@ private fun DebtRecordEntity.toDomain(rateChanges: List<RateChange>, corrections
     pledgedShares = pledgedShares,
     note = note,
     rateChanges = rateChanges.sortedBy { it.effectiveDate },
-    balanceCorrections = corrections.sortedBy { it.date }
+    balanceCorrections = corrections.sortedBy { it.date },
+    // 看不懂的算法當每月固定（不會發生，保險用）
+    interestMethod = InterestMethod.entries.firstOrNull { it.name == interestMethod } ?: InterestMethod.MONTHLY
 )
 
 private fun DebtRecord.toEntity() = DebtRecordEntity(
@@ -67,7 +70,8 @@ private fun DebtRecord.toEntity() = DebtRecordEntity(
     monthlyPayment = monthlyPayment,
     pledgedSymbol = pledgedSymbol,
     pledgedShares = pledgedShares,
-    note = note
+    note = note,
+    interestMethod = interestMethod.name
 )
 
 private fun LoanRateChangeEntity.toDomain() = RateChange(

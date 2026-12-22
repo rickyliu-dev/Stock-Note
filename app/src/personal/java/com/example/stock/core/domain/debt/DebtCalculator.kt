@@ -4,6 +4,7 @@ import kotlin.math.pow
 import kotlin.math.roundToLong
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.daysUntil
 import kotlinx.datetime.monthsUntil
 import kotlinx.datetime.plus
 
@@ -14,6 +15,7 @@ import kotlinx.datetime.plus
  * - 貸款：撥款日之後每月同一天繳一期。每期利息 = 剩餘本金 × 年利率 ÷ 12（四捨五入到元），
  *   月付金扣掉利息的部分拿去還本金。有期數時繳完最後一期就是 0（吸收四捨五入的差）。
  *   利率調整（2026-12-20）見 [RateChange]：從生效日之後的那一期改用新利率，月付金跟著重算或用填的。
+ *   利息算法（2026-12-22）見 [InterestMethod]：每月固定或照實際天數；期數算的月付金都用每月固定的公式。
  *   月付金沒填時用本息平均攤還算：本金 × r ÷ (1 − (1 + r)^−期數)，r = 年利率 ÷ 12。
  *   沒有期數、也沒填月付金時（例如向親友借、沒約定怎麼還），剩餘就是本金。
  */
@@ -181,13 +183,22 @@ object DebtCalculator {
             }
         }
 
+        /** 這一期（第 period 期）的利息：每月固定 = 年利率 ÷ 12；實際天數 = 年利率 ÷ 365 × 上一期到這一期的天數 */
+        private fun periodInterest(balance: Long): Long = when (record.interestMethod) {
+            InterestMethod.MONTHLY -> (balance * monthlyRate(ratePpm)).roundToLong()
+            InterestMethod.ACTUAL_DAYS -> {
+                val days = dueDate(record, period - 1).daysUntil(dueDate(record, period))
+                (balance * (ratePpm / 1_000_000.0) / 365.0 * days).roundToLong()
+            }
+        }
+
         /** 繳下一期；沒有月付金時剩餘不變 */
         fun payNext() {
             applyChangesForNextPeriod()
             period++
             val pay = payment
             if (pay != null) {
-                val interest = (balance * monthlyRate(ratePpm)).roundToLong()
+                val interest = periodInterest(balance)
                 balance = balance + interest - pay
                 if (balance < 0L || period == record.termMonths) balance = 0L
             }

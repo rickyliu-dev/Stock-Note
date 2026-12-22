@@ -2,6 +2,7 @@ package com.example.stock.feature.hedge.debt
 
 import com.example.stock.core.domain.debt.BalanceCorrection
 import com.example.stock.core.domain.debt.DebtType
+import com.example.stock.core.domain.debt.InterestMethod
 import com.example.stock.core.domain.debt.RateChange
 import com.example.stock.core.domain.hedge.model.HedgeInputException
 import kotlinx.datetime.LocalDate
@@ -127,5 +128,20 @@ class DebtFormTest {
         assertEquals(listOf(correction), loan.parse().balanceCorrections)
         assertEquals(listOf(correction), DebtForm.from(loan.parse()).balanceCorrections)
         assertEquals(emptyList<Any>(), loan.copy(type = DebtType.PLEDGE).parse().balanceCorrections)
+    }
+
+    @Test
+    fun `利息算法：貸款會帶，質押固定每月`() {
+        val loan = DebtForm(
+            type = DebtType.LOAN,
+            name = "信貸",
+            principalText = "300000",
+            rateText = "2.4",
+            startDate = day,
+            interestMethod = InterestMethod.ACTUAL_DAYS
+        )
+        assertEquals(InterestMethod.ACTUAL_DAYS, loan.parse().interestMethod)
+        assertEquals(InterestMethod.ACTUAL_DAYS, DebtForm.from(loan.parse()).interestMethod)
+        assertEquals(InterestMethod.MONTHLY, loan.copy(type = DebtType.PLEDGE).parse().interestMethod)
     }
 }

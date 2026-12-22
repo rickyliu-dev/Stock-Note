@@ -25,6 +25,7 @@ import com.example.stock.core.domain.debt.BalanceCorrection
 import com.example.stock.core.domain.debt.DebtCalculator
 import com.example.stock.core.domain.debt.DebtType
 import com.example.stock.core.domain.debt.DebtValidator
+import com.example.stock.core.domain.debt.InterestMethod
 import com.example.stock.core.domain.debt.RateChange
 import com.example.stock.feature.hedge.common.HedgeDateField
 import com.example.stock.feature.hedge.common.HedgeFormat
@@ -138,6 +139,22 @@ fun DebtDialog(
                         onValueChange = { update(form.copy(paymentText = it)) },
                         label = "月付金（元，選填）",
                         supportingText = "留空就用期數算；和銀行通知單不同時填銀行的數字"
+                    )
+                    Text("利息算法", style = MaterialTheme.typography.titleSmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        InterestMethod.entries.forEach { option ->
+                            SelectChip(
+                                selected = form.interestMethod == option,
+                                onClick = { update(form.copy(interestMethod = option)) },
+                                label = { Text(option.label) }
+                            )
+                        }
+                    }
+                    HedgeHint(
+                        when (form.interestMethod) {
+                            InterestMethod.MONTHLY -> "每期利息 = 剩餘本金 × 年利率 ÷ 12，每期一樣。"
+                            InterestMethod.ACTUAL_DAYS -> "每期利息 = 剩餘本金 × 年利率 ÷ 365 × 上次繳款日到這次的天數，大月利息多一點、二月少一點。"
+                        }
                     )
                     RateChangesSection(
                         changes = form.rateChanges,

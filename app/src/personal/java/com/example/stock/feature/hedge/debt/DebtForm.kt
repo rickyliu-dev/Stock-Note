@@ -4,6 +4,7 @@ import com.example.stock.core.domain.debt.BalanceCorrection
 import com.example.stock.core.domain.debt.DebtRecord
 import com.example.stock.core.domain.debt.DebtType
 import com.example.stock.core.domain.debt.DebtValidator
+import com.example.stock.core.domain.debt.InterestMethod
 import com.example.stock.core.domain.debt.RateChange
 import com.example.stock.feature.hedge.common.HedgeFormat
 import com.example.stock.feature.hedge.common.HedgeInputParser
@@ -24,7 +25,9 @@ data class DebtForm(
     /** 貸款的利率調整（已經檢查過的），照生效日排（2026-12-20） */
     val rateChanges: List<RateChange> = emptyList(),
     /** 貸款的剩餘本金校正（已經檢查過的），照日期排（2026-12-22） */
-    val balanceCorrections: List<BalanceCorrection> = emptyList()
+    val balanceCorrections: List<BalanceCorrection> = emptyList(),
+    /** 貸款利息算法（2026-12-22） */
+    val interestMethod: InterestMethod = InterestMethod.MONTHLY
 ) {
     /** 只讀這個種類用得到的欄位；切換種類時另一種的欄位留著也不影響 */
     fun parse(id: Long = 0L): DebtRecord {
@@ -42,7 +45,8 @@ data class DebtForm(
             pledgedShares = if (isPledge) optional(sharesText, "質押股數") else null,
             note = note,
             rateChanges = if (isPledge) emptyList() else rateChanges,
-            balanceCorrections = if (isPledge) emptyList() else balanceCorrections
+            balanceCorrections = if (isPledge) emptyList() else balanceCorrections,
+            interestMethod = if (isPledge) InterestMethod.MONTHLY else interestMethod
         )
     }
 
@@ -64,7 +68,8 @@ data class DebtForm(
             sharesText = record.pledgedShares?.toString().orEmpty(),
             note = record.note,
             rateChanges = record.rateChanges,
-            balanceCorrections = record.balanceCorrections
+            balanceCorrections = record.balanceCorrections,
+            interestMethod = record.interestMethod
         )
     }
 }

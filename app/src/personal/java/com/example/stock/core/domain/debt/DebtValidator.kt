@@ -29,7 +29,8 @@ object DebtValidator {
                     pledgedShares = shares,
                     note = record.note.trim(),
                     rateChanges = emptyList(),
-                    balanceCorrections = emptyList()
+                    balanceCorrections = emptyList(),
+                    interestMethod = InterestMethod.MONTHLY
                 )
             }
             DebtType.LOAN -> {

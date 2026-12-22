@@ -11,6 +11,15 @@ enum class DebtType(val label: String) {
     LOAN("貸款")
 }
 
+/** 貸款每期利息怎麼算（2026-12-22） */
+enum class InterestMethod(val label: String) {
+    /** 剩餘本金 × 年利率 ÷ 12，每期一樣（自己算的借款、多數試算表） */
+    MONTHLY("每月固定"),
+
+    /** 剩餘本金 × 年利率 ÷ 365 × 上次繳款日到這次的天數（很多銀行信貸這樣算） */
+    ACTUAL_DAYS("實際天數")
+}
+
 /**
  * 一筆負債（2026-12-18，朝「一個 App 記下所有資產和負債」的第一步）。
  *
@@ -26,6 +35,7 @@ enum class DebtType(val label: String) {
  * @param pledgedShares 質押的股數（選填，和代號一起填）
  * @param rateChanges 貸款的利率調整，照生效日由舊到新（2026-12-20）；質押沒有（直接改年利率）
  * @param balanceCorrections 貸款的剩餘本金校正（銀行顯示的數字），照日期由舊到新（2026-12-22）；質押沒有
+ * @param interestMethod 貸款每期利息的算法（2026-12-22）；質押固定 MONTHLY
  */
 data class DebtRecord(
     val id: Long = 0L,
@@ -40,7 +50,8 @@ data class DebtRecord(
     val pledgedShares: Long? = null,
     val note: String = "",
     val rateChanges: List<RateChange> = emptyList(),
-    val balanceCorrections: List<BalanceCorrection> = emptyList()
+    val balanceCorrections: List<BalanceCorrection> = emptyList(),
+    val interestMethod: InterestMethod = InterestMethod.MONTHLY
 )
 
 /**

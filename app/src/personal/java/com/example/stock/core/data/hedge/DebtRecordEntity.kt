@@ -24,5 +24,7 @@ data class DebtRecordEntity(
     val monthlyPayment: Long?,
     val pledgedSymbol: String?,
     val pledgedShares: Long?,
-    val note: String
+    val note: String,
+    /** 貸款利息算法，存 InterestMethod 的名字（MONTHLY／ACTUAL_DAYS），v34 加；質押是 MONTHLY */
+    val interestMethod: String
 )
