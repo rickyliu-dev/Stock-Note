@@ -1,11 +1,13 @@
 package com.example.stock.core.data.hedge
 
+import com.example.stock.core.domain.totalasset.TotalAssetManualEntry
 import com.example.stock.core.domain.totalasset.TotalAssetRepository
 import com.example.stock.core.domain.totalasset.TotalAssetSnapshot
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.datetime.LocalDate
 
 @Singleton
 class TotalAssetRepositoryImpl @Inject constructor(
@@ -17,6 +19,18 @@ class TotalAssetRepositoryImpl @Inject constructor(
 
     override suspend fun save(snapshot: TotalAssetSnapshot) {
         dao.upsertSnapshot(snapshot.toEntity())
+    }
+
+    override fun observeManualEntries(): Flow<List<TotalAssetManualEntry>> =
+        dao.observeManualEntries().map { list -> list.map { it.toDomain() } }
+
+    override suspend fun saveManualEntry(entry: TotalAssetManualEntry, previousDate: LocalDate?) {
+        dao.upsertManualEntry(entry.toEntity())
+        if (previousDate != null && previousDate != entry.date) dao.deleteManualEntry(previousDate.toString())
+    }
+
+    override suspend fun deleteManualEntry(date: LocalDate) {
+        dao.deleteManualEntry(date.toString())
     }
 
     override fun observeSelectedAccountIds(): Flow<Set<Long>?> =
@@ -47,5 +61,17 @@ private fun TotalAssetSnapshot.toEntity() = TotalAssetSnapshotEntity(
     cash = cash,
     stockValue = stockValue,
     hasFuturesEquity = hasFuturesEquity,
+    debt = debt
+)
+
+private fun TotalAssetManualEntity.toDomain() = TotalAssetManualEntry(
+    date = parseStoredDate(date),
+    total = total,
+    debt = debt
+)
+
+private fun TotalAssetManualEntry.toEntity() = TotalAssetManualEntity(
+    date = date.toString(),
+    total = total,
     debt = debt
 )

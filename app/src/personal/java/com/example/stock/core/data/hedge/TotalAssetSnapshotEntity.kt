@@ -38,3 +38,18 @@ data class TotalAssetConfigEntity(
         const val SINGLE_ROW_ID = 1L
     }
 }
+
+/**
+ * total_asset_manual 表（v31，2026-12-22）：自己補的過去整體資產紀錄，主鍵 date（一天一筆）。
+ * 和 total_asset_snapshot 分開放，App 每天自動存的時候不會蓋掉；同一天兩邊都有時畫面用這筆。
+ */
+@Entity(tableName = "total_asset_manual")
+data class TotalAssetManualEntity(
+    /** ISO 字串 yyyy-MM-dd */
+    @PrimaryKey
+    val date: String,
+    /** 資產合計（元，不扣負債） */
+    val total: Long,
+    /** 負債（質押＋貸款）合計（元） */
+    val debt: Long
+)

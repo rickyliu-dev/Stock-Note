@@ -16,7 +16,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.CircularProgressIndicator
 import com.example.stock.core.ui.component.SelectChip
 import androidx.compose.material3.MaterialTheme
@@ -44,6 +49,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.stock.core.domain.asset.AssetChartMode
 import com.example.stock.core.domain.model.AssetHistoryRange
+import com.example.stock.core.domain.totalasset.TotalAssetChartCalculator
 import com.example.stock.core.domain.totalasset.TotalAssetChartValue
 import com.example.stock.core.domain.totalasset.TotalAssetRange
 import com.example.stock.core.domain.totalasset.TotalAssetSnapshot
@@ -52,7 +58,6 @@ import com.example.stock.feature.hedge.common.HedgeHint
 import com.example.stock.feature.hedge.common.HedgeLabelValue
 import com.example.stock.feature.hedge.common.HedgeSectionCard
 import com.example.stock.feature.home.component.AssetLineChartPage
-import com.example.stock.feature.home.component.ChartPointLocator
 import java.util.Locale
 
 private val UpColor = Color(0xFFE53935)
@@ -73,6 +78,10 @@ fun TotalAssetContent(
     viewModel: TotalAssetViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    // 2026-12-22：手動紀錄的對話框；editingManual 是修改中的那筆，addingManual 是新增
+    var showingHistory by remember { mutableStateOf(false) }
+    var addingManual by remember { mutableStateOf(false) }
+    var editingManual by remember { mutableStateOf<TotalAssetSnapshot?>(null) }
 
     if (!uiState.isLoaded) {
         Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
@@ -102,7 +111,9 @@ fun TotalAssetContent(
             uiState = uiState,
             onRangeSelected = viewModel::selectRange,
             onValueSelected = viewModel::selectChartValue,
-            onFlowAdjustedChange = viewModel::setFlowAdjusted
+            onFlowAdjustedChange = viewModel::setFlowAdjusted,
+            onAddManual = { addingManual = true },
+            onShowHistory = { showingHistory = true }
         )
         MultiAccountTrendSection(
             uiState = uiState,
@@ -118,7 +129,35 @@ fun TotalAssetContent(
         HedgeHint(
             "每天打開首頁更新報價、或打開這頁時存一筆，同一天只留最後一筆；期貨權益不回補，從開始用這頁那天算起。" +
                 (if (uiState.flowAdjusted) "" else "沒扣掉入出金時，轉薪水等入金進選的帳戶也會算成上漲；") +
-                "改帳戶選擇只影響今天以後的點（扣掉入出金用的是現在勾選的帳戶）。"
+                "改帳戶選擇只影響今天以後的點（扣掉入出金用的是現在勾選的帳戶）。" +
+                "區間漲跌右上「＋」可以自己記一筆（補以前的也可以），時鐘看過去紀錄。"
+        )
+    }
+
+    if (showingHistory) {
+        TotalAssetHistoryDialog(
+            history = uiState.history,
+            recordedDates = uiState.recordedDates,
+            filter = uiState.historyFilter,
+            onFilterSelected = viewModel::selectHistoryFilter,
+            onEdit = { editingManual = it },
+            onDelete = viewModel::deleteManualEntry,
+            onAdd = { addingManual = true },
+            onDismiss = { showingHistory = false }
+        )
+    }
+    val today = uiState.today
+    if (today != null && (addingManual || editingManual != null)) {
+        ManualTotalAssetDialog(
+            today = today,
+            editing = editingManual,
+            manualDates = uiState.history.filter { it.manual }.map { it.date }.toSet(),
+            recordedDates = uiState.recordedDates,
+            onDismiss = {
+                addingManual = false
+                editingManual = null
+            },
+            onConfirm = viewModel::saveManualEntry
         )
     }
 }
@@ -151,9 +190,22 @@ private fun ChartSection(
     uiState: TotalAssetUiState,
     onRangeSelected: (TotalAssetRange) -> Unit,
     onValueSelected: (TotalAssetChartValue) -> Unit,
-    onFlowAdjustedChange: (Boolean) -> Unit
+    onFlowAdjustedChange: (Boolean) -> Unit,
+    onAddManual: () -> Unit,
+    onShowHistory: () -> Unit
 ) {
-    HedgeSectionCard(title = "區間漲跌") {
+    HedgeSectionCard(
+        title = "區間漲跌",
+        actions = {
+            // 2026-12-22：「＋」自己記一筆（可以補以前的），時鐘看過去紀錄
+            IconButton(onClick = onAddManual) {
+                Icon(Icons.Default.Add, contentDescription = "記一筆整體資產")
+            }
+            IconButton(onClick = onShowHistory) {
+                Icon(Icons.Default.History, contentDescription = "過去紀錄")
+            }
+        }
+    ) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TotalAssetChartValue.entries.forEach { value ->
                 SelectChip(
@@ -212,7 +264,7 @@ private fun ChartSection(
         ) {
             if (uiState.points.size < 2) {
                 Text(
-                    text = "每天會存一筆整體資產\n累積兩天以上就會畫出走勢",
+                    text = "每天會存一筆整體資產\n累積兩天以上就會畫出走勢\n也可以按右上「＋」補以前的紀錄",
                     style = MaterialTheme.typography.bodySmall,
                     textAlign = TextAlign.Center
                 )
@@ -225,7 +277,8 @@ private fun ChartSection(
                 "扣掉入出金：每兩天之間的漲跌先扣掉那段的入金、出金，剩下的才算賺賠，再一段段連乘成報酬 %（時間加權）。" +
                     "轉薪水進來不算上漲，本金變大也不會把 % 稀釋。入出金算：選的帳戶的入金、出金、調整的差額、" +
                     "沒開現金管理帳戶的買賣和股息、期貨出入金；帳戶之間互轉兩邊抵掉。" +
-                    "淨值模式另外把借款、還款也當入出金，% 用淨值當分母，看自己的錢的報酬。點一下或按住拖動看每天的數字。"
+                    "淨值模式另外把借款、還款也當入出金，% 用淨值當分母，看自己的錢的報酬。點一下或按住拖動看每天的數字。" +
+                    (if (uiState.points.any { it.manual }) "手動記的點前後那段不扣入出金：資產模式那段入金會算成上漲，淨值模式看淨值變化。" else "")
             } else {
                 "以區間第一天為 0%，看${uiState.chartValue.label}往上或往下多少，入金也會算成上漲。點一下或按住拖動看每天的數字。" +
                     "淨值 = 資產合計 − 質押和貸款；用質押借錢買股票時，資產會變多，淨值不會。"
@@ -246,13 +299,18 @@ private fun TotalAssetLineChart(
 ) {
     val usePercent = percents.size == points.size
     val values = if (usePercent) percents else points.map { value.of(it).toDouble() }
+    // 2026-12-22：橫軸照日期排（手動補的點一個月一筆，不能和一天一筆的自動紀錄一樣寬）
+    val xFractions = remember(points) { TotalAssetChartCalculator.xFractions(points) }
     var selected by remember(points, value) { mutableStateOf<Int?>(null) }
+    fun nearest(x: Float, width: Float): Int? =
+        TotalAssetChartCalculator.nearestIndex(xFractions, if (width > 0f) (x / width).toDouble() else 0.0)
 
     Column(modifier = Modifier.fillMaxSize()) {
         val label = selected?.let { index ->
             val point = points[index]
             val percentText = if (usePercent) "  ${signedPercent(percents[index])}" else ""
-            "${point.date}  ${HedgeFormat.money(value.of(point))}$percentText"
+            val manualText = if (point.manual) "（手動）" else ""
+            "${point.date}$manualText  ${HedgeFormat.money(value.of(point))}$percentText"
         } ?: " "
         Text(
             text = label,
@@ -267,18 +325,18 @@ private fun TotalAssetLineChart(
                 .padding(8.dp)
                 .pointerInput(points, value) {
                     detectTapGestures { offset ->
-                        val index = ChartPointLocator.nearestIndex(offset.x, size.width.toFloat(), values.size)
+                        val index = nearest(offset.x, size.width.toFloat())
                         selected = if (index == selected) null else index
                     }
                 }
                 .pointerInput(points, value) {
                     detectDragGesturesAfterLongPress(
                         onDragStart = { offset ->
-                            selected = ChartPointLocator.nearestIndex(offset.x, size.width.toFloat(), values.size)
+                            selected = nearest(offset.x, size.width.toFloat())
                         },
                         onDrag = { change, _ ->
                             change.consume()
-                            selected = ChartPointLocator.nearestIndex(change.position.x, size.width.toFloat(), values.size)
+                            selected = nearest(change.position.x, size.width.toFloat())
                         }
                     )
                 }
@@ -287,7 +345,6 @@ private fun TotalAssetLineChart(
             val maxVal = if (usePercent) maxOf(values.max(), 0.0) else values.max()
             val minVal = if (usePercent) minOf(values.min(), 0.0) else values.min()
             val range = (maxVal - minVal).takeIf { it > 0 }
-            val stepX = size.width / (values.size - 1)
             fun y(value: Double): Float {
                 val ratio = if (range != null) ((value - minVal) / range).toFloat() else 0.5f
                 return size.height - ratio * size.height
@@ -304,7 +361,7 @@ private fun TotalAssetLineChart(
                 )
             }
 
-            val offsets = values.mapIndexed { index, value -> Offset(index * stepX, y(value)) }
+            val offsets = values.mapIndexed { index, value -> Offset((xFractions[index] * size.width).toFloat(), y(value)) }
             val path = Path().apply {
                 offsets.forEachIndexed { i, p -> if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y) }
             }

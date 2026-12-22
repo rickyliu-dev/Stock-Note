@@ -5,7 +5,9 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import com.example.stock.core.domain.totalasset.TotalAssetDisplayPreferences
+import com.example.stock.core.domain.totalasset.TotalAssetHistoryFilter
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
@@ -37,7 +39,16 @@ class TotalAssetDisplayPreferencesImpl @Inject constructor(
         }
     }
 
+    override val historyFilterFlow: Flow<TotalAssetHistoryFilter> = dataStore.data.map { prefs ->
+        TotalAssetHistoryFilter.entries.firstOrNull { it.name == prefs[HISTORY_FILTER] } ?: TotalAssetHistoryFilter.ALL
+    }
+
+    override suspend fun setHistoryFilter(filter: TotalAssetHistoryFilter) {
+        dataStore.edit { it[HISTORY_FILTER] = filter.name }
+    }
+
     private companion object {
+        val HISTORY_FILTER = stringPreferencesKey("total_asset_history_filter")
         val NET_WORTH_GOAL = longPreferencesKey("total_asset_net_worth_goal")
         val FLOW_ADJUSTED = booleanPreferencesKey("total_asset_flow_adjusted")
         val SHOW_MULTI_TREND = booleanPreferencesKey("total_asset_show_multi_account_trend")

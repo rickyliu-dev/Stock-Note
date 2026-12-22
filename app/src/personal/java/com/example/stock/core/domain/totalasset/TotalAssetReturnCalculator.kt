@@ -38,6 +38,9 @@ data class TotalAssetFlowAdjusted(
  * 這段的報酬 = 賺賠 ÷（前一天的值 ＋ 入出金的一半），一半是假設錢在這段中間進來。
  * 最後把每一段的 (1 + 報酬) 連乘再減 1。這樣轉薪水進來不會變成上漲，報酬也不會被本金變大稀釋。
  *
+ * 手動補的點（2026-12-22）：前後兩段都不扣入出金，資產模式看帳面變化、淨值模式看淨值變化
+ * （借錢不改淨值，所以淨值模式那段也不用扣借款、還款）。
+ *
  * 淨值模式：借錢、還款造成的負債變化也當成入出金（用質押借錢放進帳戶，資產變多、負債也變多，不算賺；
  * 從外面拿錢還貸款，負債變少，也不算賺）。所以淨值模式扣掉入出金後賺賠的錢和資產模式一樣，
  * 只是報酬 % 用淨值當分母，看的是自己的錢的報酬。
@@ -80,11 +83,17 @@ object TotalAssetReturnCalculator {
         var flowSum = 0L
         val percents = mutableListOf(0.0)
         points.zipWithNext { previous, current ->
-            val periodFlows = flows
-                .filter { it.date > previous.date && it.date <= current.date }
-                .sumOf { it.amount }
-            // 淨值模式：負債多了（借錢）等於拿出去，負債少了（還款）等於放進來
-            val effectiveFlows = periodFlows - debtIncrease(previous, current, value)
+            // 2026-12-22：碰到手動補的點的那段不扣入出金：手動點是自己填的總數，
+            // 那段時間 App 裡的入出金（例如剛開始用時「調整」把現金從 0 改成實際餘額）不一定對得上
+            val touchesManual = previous.manual || current.manual
+            val periodFlows = if (touchesManual) {
+                0L
+            } else {
+                flows.filter { it.date > previous.date && it.date <= current.date }.sumOf { it.amount }
+            }
+            // 淨值模式：負債多了（借錢）等於拿出去，負債少了（還款）等於放進來。
+            // 這要搭配借來的錢記成入金才抵得掉；手動那段沒有入出金，借錢本來就不改淨值，所以也不扣
+            val effectiveFlows = if (touchesManual) 0L else periodFlows - debtIncrease(previous, current, value)
             val gain = value.of(current) - value.of(previous) - effectiveFlows
             val base = value.of(previous) + effectiveFlows / 2.0
             if (base > 0.0) {

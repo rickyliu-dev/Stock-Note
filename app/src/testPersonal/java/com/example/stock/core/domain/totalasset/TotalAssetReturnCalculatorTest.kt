@@ -127,4 +127,30 @@ class TotalAssetReturnCalculatorTest {
         assertEquals(listOf(10_000L, 5_000L, -3_000L), selected.map { it.amount })
         assertEquals(listOf(1L, null, null), selected.map { it.accountId })
     }
+
+    @Test
+    fun `碰到手動點的那段不扣入出金，其他段照扣`() {
+        val manual = TotalAssetManualEntry(day(1), total = 100_000L, debt = 0L).toSnapshot()
+        val points = listOf(manual, point(5, 200_000), point(6, 250_000))
+        // 12/3 那筆（例如剛開始用時的調整）落在手動點到第一個自動點之間，不扣；12/6 的入金照扣
+        val result = TotalAssetReturnCalculator.adjust(points, listOf(flow(3, 100_000), flow(6, 50_000)))
+
+        assertEquals(100_000L, result.change!!.gain)
+        assertEquals(50_000L, result.change!!.flows)
+        assertEquals(100.0, result.percents[1], 1e-9)
+        assertEquals(100.0, result.percents[2], 1e-9)
+    }
+
+    @Test
+    fun `淨值模式碰到手動點時看淨值變化，借錢不算賺`() {
+        val first = TotalAssetManualEntry(day(1), total = 300_000L, debt = 100_000L).toSnapshot()
+        val second = TotalAssetManualEntry(day(10), total = 420_000L, debt = 200_000L).toSnapshot()
+        // 質押借 10 萬放進帳戶，另外賺 2 萬：淨值 20 萬 → 22 萬
+        val result = TotalAssetReturnCalculator.adjust(listOf(first, second), listOf(flow(5, 999)), TotalAssetChartValue.NET)
+
+        assertEquals(20_000L, result.change!!.gain)
+        assertEquals(0L, result.change!!.flows)
+        assertEquals(100_000L, result.change!!.debtChange)
+        assertEquals(10.0, result.change!!.percent!!, 1e-9)
+    }
 }

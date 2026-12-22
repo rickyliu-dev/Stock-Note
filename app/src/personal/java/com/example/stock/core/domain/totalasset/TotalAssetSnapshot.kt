@@ -12,6 +12,8 @@ import kotlinx.datetime.LocalDate
  * @param hasFuturesEquity 當天有沒有權益數可用；沒有時 futuresEquity 是 0，畫面要提示
  * @param debt 當天質押＋貸款的剩餘合計（元，2026-12-18 v26 起存）；null 代表存的時候還沒有負債功能，
  *   畫面用現在的負債紀錄推回那天的數字（TotalAssetCalculator.fillMissingDebt）
+ * @param manual 自己補的過去紀錄（2026-12-22，[TotalAssetManualEntry]）：只有資產合計和負債，
+ *   資產合計整筆放在 stockValue，期貨和現金是 0，所以不要拿來看組成
  */
 data class TotalAssetSnapshot(
     val date: LocalDate,
@@ -19,7 +21,8 @@ data class TotalAssetSnapshot(
     val cash: Long,
     val stockValue: Long,
     val hasFuturesEquity: Boolean = true,
-    val debt: Long? = null
+    val debt: Long? = null,
+    val manual: Boolean = false
 ) {
     /** 資產合計（不扣負債） */
     val total: Long get() = futuresEquity + cash + stockValue

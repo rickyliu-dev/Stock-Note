@@ -21,6 +21,9 @@ import com.example.stock.core.domain.totalasset.TotalAssetChartValue
 import com.example.stock.core.domain.totalasset.TotalAssetRange
 import com.example.stock.core.domain.totalasset.TotalAssetDisplayPreferences
 import com.example.stock.core.domain.totalasset.TotalAssetFlowSource
+import com.example.stock.core.domain.totalasset.TotalAssetHistory
+import com.example.stock.core.domain.totalasset.TotalAssetHistoryFilter
+import com.example.stock.core.domain.totalasset.TotalAssetManualEntry
 import com.example.stock.core.domain.totalasset.TotalAssetRepository
 import com.example.stock.core.domain.totalasset.TotalAssetReturnCalculator
 import com.example.stock.feature.hedge.common.HedgeInputParser
@@ -41,6 +44,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDate
 
 /**
  * 整體資產頁（2026-12-18）：期貨權益數＋現金＋選的帳戶股票現值，看區間漲跌 %（可扣掉入出金）；
@@ -92,24 +96,35 @@ class TotalAssetViewModel @Inject constructor(
         if (ids == null) flowOf(emptyList<AssetSnapshot>()) else observeMultiAccountTrend(ids)
     }
 
-    private val baseState: Flow<TotalAssetUiState> = combine(
+    /** App 自動存的紀錄，和合併手動紀錄後的全部紀錄（2026-12-22，同一天用手動那筆） */
+    private val records = combine(
         repository.observeSnapshots(),
+        repository.observeManualEntries()
+    ) { recorded, manual -> recorded to TotalAssetHistory.merge(recorded, manual) }
+
+    private val baseState: Flow<TotalAssetUiState> = combine(
+        records,
         repository.observeSelectedAccountIds(),
         spotHoldingsSource.observeAccounts(),
         debtRepository.observeAll(),
         options
-    ) { snapshots, selected, accounts, debts, chartOptions ->
-        // v26 以前存的點沒有負債：用現在的負債紀錄推回那天
-        val filled = TotalAssetCalculator.fillMissingDebt(snapshots, debts)
-        val points = TotalAssetChartCalculator.inRange(filled, chartOptions.range, clock.today())
+    ) { (recorded, merged), selected, accounts, debts, chartOptions ->
+        // v26 以前存的點沒有負債：用現在的負債紀錄推回那天（手動點自己有負債，不動）
+        val filled = TotalAssetCalculator.fillMissingDebt(merged, debts)
+        val today = clock.today()
+        val points = TotalAssetChartCalculator.inRange(filled, chartOptions.range, today)
         val effective = TotalAssetCalculator.effectiveAccountIds(accounts, selected)
         TotalAssetUiState(
             isLoaded = true,
+            today = today,
             range = chartOptions.range,
             points = points,
             percents = TotalAssetChartCalculator.percentSeries(points, chartOptions.value),
             periodChange = TotalAssetChartCalculator.periodChange(points, chartOptions.value),
-            latest = filled.maxByOrNull { it.date },
+            // 「今天」區塊看組成，只用 App 自動存的（手動紀錄沒有期貨、現金、股票的組成）
+            latest = TotalAssetCalculator.fillMissingDebt(recorded, debts).maxByOrNull { it.date },
+            history = filled.sortedByDescending { it.date },
+            recordedDates = recorded.map { it.date }.toSet(),
             accounts = TotalAssetCalculator.selectableAccounts(accounts).map {
                 TotalAssetAccountRow(
                     accountId = it.id,
@@ -128,11 +143,12 @@ class TotalAssetViewModel @Inject constructor(
      * 淨值目標（2026-12-19）：用全部的點（負債補好），不受圖的區間影響
      */
     private val goalState = combine(
-        repository.observeSnapshots(),
+        records,
         debtRepository.observeAll(),
         displayPreferences.netWorthGoalFlow
-    ) { snapshots, debts, goalValue ->
-        goalValue to NetWorthGoalCalculator.progress(goalValue, TotalAssetCalculator.fillMissingDebt(snapshots, debts))
+    ) { (_, merged), debts, goalValue ->
+        // 2026-12-22：手動補的點也算，補了以前的月份就不用等滿 60 天
+        goalValue to NetWorthGoalCalculator.progress(goalValue, TotalAssetCalculator.fillMissingDebt(merged, debts))
     }
 
     val uiState: StateFlow<TotalAssetUiState> = combine(
@@ -157,6 +173,8 @@ class TotalAssetViewModel @Inject constructor(
         )
     }.combine(goalState) { state, (goalValue, progress) ->
         state.copy(netWorthGoal = goalValue, goalProgress = progress)
+    }.combine(displayPreferences.historyFilterFlow) { state, filter ->
+        state.copy(historyFilter = filter)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), TotalAssetUiState())
 
     init {
@@ -193,6 +211,38 @@ class TotalAssetViewModel @Inject constructor(
             }
             displayPreferences.setNetWorthGoal(goal)
         }
+    }
+
+    /** 歷史清單的篩選（存起來，下次打開一樣） */
+    fun selectHistoryFilter(filter: TotalAssetHistoryFilter) {
+        viewModelScope.launch { displayPreferences.setHistoryFilter(filter) }
+    }
+
+    /**
+     * 存一筆手動紀錄（2026-12-22）：資產合計必填，負債空白當 0。
+     * @param previousDate 編輯時原本的日期（改日期時把原本那天拿掉）；新增時 null
+     */
+    fun saveManualEntry(
+        date: LocalDate,
+        totalText: String,
+        debtText: String,
+        previousDate: LocalDate?,
+        onResult: (String?) -> Unit
+    ) {
+        launchHedgeInput(onResult) {
+            val entry = TotalAssetManualEntry(
+                date = date,
+                total = HedgeInputParser.wholeNumber(totalText, "資產合計"),
+                debt = HedgeInputParser.wholeNumber(debtText, "負債", emptyAs = 0L)
+            )
+            TotalAssetHistory.validate(entry, clock.today())
+            repository.saveManualEntry(entry, previousDate)
+        }
+    }
+
+    /** 刪掉那天的手動紀錄；那天有 App 自動存的紀錄時，圖改用它 */
+    fun deleteManualEntry(date: LocalDate) {
+        viewModelScope.launch { repository.deleteManualEntry(date) }
     }
 
     fun selectMultiTrendRange(range: AssetHistoryRange) {

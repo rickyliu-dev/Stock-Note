@@ -78,6 +78,7 @@
 | 28 | 估算維持率不重複算收租（手寫 `HedgeMigration27To28`，2026-12-18）：margin_record 加 openSpreadIdsAtRecord（TEXT，可為 null）：輸入維持率時還開著的收租價差 id，逗號分隔，沒有就是空字串。舊紀錄是 null，估算改用日期推斷。不動舊資料。`27.json`、`28.json` 第一次編譯時產生，要一起 commit |
 | 29 | 貸款利率調整（手寫 `HedgeMigration28To29`，2026-12-20）：新增 loan_rate_change（id 自動產生、debtId 對應 debt_record.id 不建外鍵、effectiveDate ISO 字串、annualRateBp、monthlyPayment 可為 null）。刪貸款時 DebtDao 一起刪。舊貸款沒有調整紀錄，debt_record 的年利率當撥款時的利率，計算不變。`29.json` 第一次編譯時產生，要一起 commit |
 | 30 | 避險決策紀錄（手寫 `HedgeMigration29To30`，2026-12-19）：新增 hedge_decision_log（id 自動產生、date ISO、createdAtEpochMs、kind RATIO／WITHDRAW、fromPresetId／fromName 可為 null、fromSummary、toPresetId、toName、toSummary、reason、maintenancePctTimes100／hedgeRatioBp 可為 null）。切換空單比例或出金門檻預設組時寫一筆，預設組的名稱和數字抄一份存，不建外鍵。不動舊資料。`30.json` 第一次編譯時產生，和 `23.json` ~ `29.json` 一起 commit |
+| 31 | 手動補整體資產紀錄（手寫 `HedgeMigration30To31`，2026-12-22）：新增 total_asset_manual（主鍵 date ISO、total、debt，都不可為 null）。和 total_asset_snapshot 分開放，App 每天自動存不會蓋掉；同一天兩邊都有時整體資產圖用手動那筆。不動舊資料。`31.json` 第一次編譯時產生，和 `23.json` ~ `30.json` 一起 commit |
 
 - 表與表之間不建外鍵（用代碼對應）：刪除契約設定前由 `DeleteFuturesContractSpecUseCase` 檢查有沒有部位在用。
 - `futures_contract_spec` 的四筆預設契約不是在遷移時寫入，而是 `FuturesContractSpecRepositoryImpl` 開始觀察前「表是空的才寫入」，

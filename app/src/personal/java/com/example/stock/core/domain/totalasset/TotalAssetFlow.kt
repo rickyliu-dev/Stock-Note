@@ -55,4 +55,9 @@ interface TotalAssetDisplayPreferences {
 
     /** null 代表清掉目標 */
     suspend fun setNetWorthGoal(goal: Long?)
+
+    /** 歷史清單（區間漲跌右上時鐘）上次選的篩選（2026-12-22）；預設全部 */
+    val historyFilterFlow: Flow<TotalAssetHistoryFilter>
+
+    suspend fun setHistoryFilter(filter: TotalAssetHistoryFilter)
 }

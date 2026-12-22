@@ -79,4 +79,20 @@ object TotalAssetChartCalculator {
             percent = if (startTotal > 0L) (endTotal.toDouble() / startTotal - 1.0) * 100.0 else null
         )
     }
+
+    /**
+     * 每個點在橫軸上的位置（0 ~ 1），照日期間隔排（2026-12-22）：手動補的點常常一個月一筆，
+     * 自動紀錄一天一筆，平均排的話一個月和一天會一樣寬。只有一個點或同一天時都放 0。
+     */
+    fun xFractions(points: List<TotalAssetSnapshot>): List<Double> {
+        if (points.isEmpty()) return emptyList()
+        val first = points.first().date.toEpochDays()
+        val span = (points.last().date.toEpochDays() - first).toDouble()
+        if (span <= 0.0) return points.map { 0.0 }
+        return points.map { (it.date.toEpochDays() - first) / span }
+    }
+
+    /** 離 [fraction]（0 ~ 1）最近的點；沒有點時 null */
+    fun nearestIndex(fractions: List<Double>, fraction: Double): Int? =
+        fractions.indices.minByOrNull { kotlin.math.abs(fractions[it] - fraction) }
 }

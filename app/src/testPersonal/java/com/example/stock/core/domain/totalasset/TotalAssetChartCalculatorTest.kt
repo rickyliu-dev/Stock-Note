@@ -89,5 +89,24 @@ class TotalAssetChartCalculatorTest {
         assertTrue(TotalAssetChartCalculator.percentSeries(negative, TotalAssetChartValue.NET).isEmpty())
         assertNull(TotalAssetChartCalculator.periodChange(negative, TotalAssetChartValue.NET)!!.percent)
     }
-}
 
+    @Test
+    fun `橫軸照日期間隔排，一個月比一天寬`() {
+        val spaced = listOf(
+            point(LocalDate(2026, 11, 1), 1L),
+            point(LocalDate(2026, 12, 1), 1L),
+            point(LocalDate(2026, 12, 31), 1L)
+        )
+        assertEquals(listOf(0.0, 0.5, 1.0), TotalAssetChartCalculator.xFractions(spaced))
+        assertEquals(listOf(0.0), TotalAssetChartCalculator.xFractions(spaced.take(1)))
+    }
+
+    @Test
+    fun `點最近的那個點`() {
+        val fractions = listOf(0.0, 0.9, 1.0)
+        assertEquals(0, TotalAssetChartCalculator.nearestIndex(fractions, 0.4))
+        assertEquals(1, TotalAssetChartCalculator.nearestIndex(fractions, 0.8))
+        assertEquals(2, TotalAssetChartCalculator.nearestIndex(fractions, 1.2))
+        assertNull(TotalAssetChartCalculator.nearestIndex(emptyList(), 0.5))
+    }
+}

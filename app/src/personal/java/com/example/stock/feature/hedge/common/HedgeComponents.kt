@@ -90,12 +90,14 @@ fun HedgeScaffold(
  * 週檢視頁等處的一個區塊：標題＋內容。
  *
  * @param info 有給時標題右邊多一個 i 圖示，點了跳出公式說明（2026-12-15）
+ * @param actions 標題列右邊的圖示按鈕（2026-12-22，例如整體資產區間漲跌的「＋」和時鐘）
  */
 @Composable
 fun HedgeSectionCard(
     title: String,
     modifier: Modifier = Modifier,
     info: FormulaExplanation? = null,
+    actions: @Composable RowScope.() -> Unit = {},
     content: @Composable ColumnScope.() -> Unit
 ) {
     var showingInfo by remember { mutableStateOf(false) }
@@ -123,6 +125,7 @@ fun HedgeSectionCard(
                         )
                     }
                 }
+                actions()
             }
             content()
         }
