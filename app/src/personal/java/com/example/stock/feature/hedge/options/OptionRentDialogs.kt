@@ -157,8 +157,8 @@ fun OptionRentDialogs(
             cashAccounts = uiState.cashAccounts,
             defaultAccountId = defaultAccountId,
             onDismiss = { state.transferKind = null },
-            onConfirm = { date, amountText, accountId, note, onResult ->
-                viewModel.recordBuyBack(date, amountText, accountId, note) { error ->
+            onConfirm = { date, amountText, accountId, note, withFutures, onResult ->
+                viewModel.recordBuyBack(date, amountText, accountId, note, withFutures) { error ->
                     onResult(error)
                     if (error == null) state.transferKind = null
                 }

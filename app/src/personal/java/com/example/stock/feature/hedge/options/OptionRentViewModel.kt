@@ -179,10 +179,26 @@ class OptionRentViewModel @Inject constructor(
         }
     }
 
-    /** 記錄收租買回（2026-12-17）：記一筆期貨出金進選的現金帳戶；股票他自己到交易紀錄記 */
-    fun recordBuyBack(date: LocalDate, amountText: String, cashAccountId: Long?, note: String, onResult: (String?) -> Unit) {
+    /**
+     * 記錄收租買回（2026-12-17）：勾「同時記期貨出金」時記一筆期貨出金進選的現金帳戶；
+     * 不勾（2026-12-22）只扣買回欠額。股票他自己到交易紀錄記
+     */
+    fun recordBuyBack(
+        date: LocalDate,
+        amountText: String,
+        cashAccountId: Long?,
+        note: String,
+        withFuturesWithdrawal: Boolean,
+        onResult: (String?) -> Unit
+    ) {
         launchHedgeInput(onResult) {
-            recordBuyBackUseCase(date, HedgeInputParser.wholeNumber(amountText, "金額"), cashAccountId, note)
+            recordBuyBackUseCase(
+                date,
+                HedgeInputParser.wholeNumber(amountText, "金額"),
+                cashAccountId,
+                note,
+                withFuturesWithdrawal
+            )
         }
     }
 

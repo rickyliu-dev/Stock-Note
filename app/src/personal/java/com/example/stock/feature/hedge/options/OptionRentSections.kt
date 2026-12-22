@@ -410,7 +410,7 @@ private fun TransferList(
                             isError = true
                         )
                         transfer.coreTransactionId != null -> HedgeHint("舊紀錄，已一起記成現貨買進")
-                        transfer.futuresTransferId == null -> HedgeHint("舊紀錄，沒有連到現貨買進或期貨出金")
+                        transfer.futuresTransferId == null -> HedgeHint("只扣買回欠額，沒有連動期貨出金")
                     }
                 }
                 if (transfer.futuresTransferId != null) HedgeHint("已一起記成期貨出金")

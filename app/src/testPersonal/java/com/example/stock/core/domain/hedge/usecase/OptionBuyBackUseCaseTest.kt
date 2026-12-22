@@ -127,6 +127,65 @@ class OptionBuyBackUseCaseTest {
     }
 
     @Test
+    fun `不勾同時記期貨出金 只記買回 不記出金也不進現金帳戶 也不用選帳戶`() = runTest {
+        val id = record(day, 5_449L, null, "沒搬錢", withFuturesWithdrawal = false)
+
+        val transfer = transfers.getById(id)!!
+        assertEquals(OptionIncomeTransferKind.BUY_BACK, transfer.kind)
+        assertEquals(5_449L, transfer.amount)
+        assertEquals("沒搬錢", transfer.note)
+        assertNull(transfer.futuresTransferId)
+        assertNull(transfer.coreTransactionId)
+        assertTrue(futures.transfers.value.isEmpty())
+        assertTrue(cashWriter.entries.value.isEmpty())
+        assertTrue(spotBuyWriter.entries.value.isEmpty())
+    }
+
+    @Test
+    fun `不勾時金額不對 什麼都不記`() = runTest {
+        assertEquals("金額要大於 0", errorOf { record(day, 0L, null, "", withFuturesWithdrawal = false) })
+        assertTrue(transfers.items.value.isEmpty())
+    }
+
+    @Test
+    fun `刪不連動的買回 不動期貨和現金帳戶`() = runTest {
+        recordFutures(day, FuturesCashTransferDirection.WITHDRAW, 3_000L, 1L)
+        val before = futures.transfers.value
+        val cashBefore = cashWriter.entries.value
+
+        val id = record(day, 1_000L, 2L, "", withFuturesWithdrawal = false)
+        delete(id)
+
+        assertTrue(transfers.items.value.isEmpty())
+        assertEquals(before, futures.transfers.value)
+        assertEquals(cashBefore, cashWriter.entries.value)
+    }
+
+    @Test
+    fun `改別的期貨出金 不連動的買回不會跟著改`() = runTest {
+        recordFutures(day, FuturesCashTransferDirection.WITHDRAW, 3_000L, 1L)
+        record(day, 1_000L, null, "", withFuturesWithdrawal = false)
+        val withdrawal = futures.transfers.value.single()
+        updateFutures(withdrawal.id, LocalDate(2026, 12, 18), 4_000L, 1L, withdrawal.note, isShortProfit = false)
+
+        val buyBack = transfers.items.value.single()
+        assertEquals(day, buyBack.date)
+        assertEquals(1_000L, buyBack.amount)
+    }
+
+    @Test
+    fun `預設帳戶 跳過不連動的買回`() = runTest {
+        val getDefault = GetDefaultBuyBackAccountUseCase(
+            transfers,
+            futures,
+            GetDefaultTransferAccountUseCase(env.spot, env.cashAccountConfigs, futures)
+        )
+        record(day, 1_000L, 2L, "")
+        record(LocalDate(2026, 12, 18), 1_000L, null, "", withFuturesWithdrawal = false)
+        assertEquals(2L, getDefault())
+    }
+
+    @Test
     fun `舊的買回紀錄 刪除時連同核心那筆現貨買進一起刪`() = runTest {
         spotBuyWriter.entries.value = setOf(100L)
         val id = transfers.add(
