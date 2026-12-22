@@ -21,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.example.stock.core.domain.debt.BalanceCorrection
 import com.example.stock.core.domain.debt.DebtCalculator
 import com.example.stock.core.domain.debt.DebtType
 import com.example.stock.core.domain.debt.DebtValidator
@@ -143,6 +144,12 @@ fun DebtDialog(
                         startDate = form.startDate,
                         today = today,
                         onChange = { update(form.copy(rateChanges = it)) }
+                    )
+                    CorrectionsSection(
+                        corrections = form.balanceCorrections,
+                        startDate = form.startDate,
+                        today = today,
+                        onChange = { update(form.copy(balanceCorrections = it)) }
                     )
                 }
                 OutlinedTextField(
@@ -277,6 +284,82 @@ private fun RateChangesSection(
                     onClick = {
                         try {
                             onChange(changes.withRateChange(current.parse(startDate)))
+                            draft = null
+                        } catch (e: IllegalArgumentException) {
+                            // HedgeInputException 也是 IllegalArgumentException
+                            draftError = e.message
+                        }
+                    }
+                ) { Text("加入") }
+                TextButton(onClick = { draft = null }) { Text("取消") }
+            }
+        }
+    }
+}
+
+/**
+ * 貸款的剩餘本金校正清單（2026-12-22）：銀行顯示的剩餘本金，每一期都可以填一筆。
+ * 那天以前到期的期數算已繳，從校正的數字接著往下算。只改對話框裡的表單，按「儲存」才存。
+ */
+@Composable
+private fun CorrectionsSection(
+    corrections: List<BalanceCorrection>,
+    startDate: LocalDate,
+    today: LocalDate,
+    onChange: (List<BalanceCorrection>) -> Unit
+) {
+    var draft by remember { mutableStateOf<CorrectionForm?>(null) }
+    var draftError by remember { mutableStateOf<String?>(null) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("剩餘本金校正", style = MaterialTheme.typography.titleSmall)
+        if (corrections.isEmpty()) {
+            HedgeHint("還沒有校正，剩餘本金照攤還自己算。和銀行的數字不一樣時可以校正。")
+        }
+        corrections.forEach { correction ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "${correction.date} 剩 ${HedgeFormat.money(correction.balance)}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(onClick = { onChange(corrections - correction) }) { Text("刪除") }
+            }
+        }
+        val current = draft
+        if (current == null) {
+            OutlinedButton(
+                onClick = {
+                    draft = CorrectionForm(date = maxOf(today, startDate))
+                    draftError = null
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("新增剩餘本金校正") }
+        } else {
+            fun updateDraft(next: CorrectionForm) {
+                draft = next
+                draftError = null
+            }
+            HedgeDateField(
+                label = "日期",
+                date = current.date,
+                onDateChange = { updateDraft(current.copy(date = it)) }
+            )
+            HedgeNumberField(
+                value = current.balanceText,
+                onValueChange = { updateDraft(current.copy(balanceText = it)) },
+                label = "銀行顯示的剩餘本金（元）"
+            )
+            HedgeHint("這天以前（含當天）到期的期數算已繳，之後從這個數字接著算。")
+            draftError?.let { HedgeHint(it, isError = true) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(
+                    onClick = {
+                        try {
+                            onChange(corrections.withCorrection(current.parse(startDate)))
                             draft = null
                         } catch (e: IllegalArgumentException) {
                             // HedgeInputException 也是 IllegalArgumentException

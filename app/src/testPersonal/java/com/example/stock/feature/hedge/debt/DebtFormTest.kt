@@ -1,5 +1,6 @@
 package com.example.stock.feature.hedge.debt
 
+import com.example.stock.core.domain.debt.BalanceCorrection
 import com.example.stock.core.domain.debt.DebtType
 import com.example.stock.core.domain.debt.RateChange
 import com.example.stock.core.domain.hedge.model.HedgeInputException
@@ -102,5 +103,29 @@ class DebtFormTest {
         assertEquals(changes, loan.parse().rateChanges)
         assertEquals(changes, DebtForm.from(loan.parse()).rateChanges)
         assertEquals(emptyList<Any>(), loan.copy(type = DebtType.PLEDGE).parse().rateChanges)
+    }
+
+    @Test
+    fun `剩餘本金校正：解析金額，同一天的換成新的，貸款會帶、質押不帶`() {
+        val start = LocalDate(2025, 4, 30)
+        val correction = CorrectionForm(LocalDate(2026, 12, 22), balanceText = "147,117").parse(start)
+        assertEquals(BalanceCorrection(LocalDate(2026, 12, 22), 147_117L), correction)
+        assertThrows(HedgeInputException::class.java) { CorrectionForm(LocalDate(2025, 4, 29), "1").parse(start) }
+        assertThrows(HedgeInputException::class.java) { CorrectionForm(LocalDate(2026, 12, 22), "").parse(start) }
+
+        val replaced = listOf(correction).withCorrection(correction.copy(balance = 147_000L))
+        assertEquals(listOf(correction.copy(balance = 147_000L)), replaced)
+
+        val loan = DebtForm(
+            type = DebtType.LOAN,
+            name = "學貸",
+            principalText = "201172",
+            rateText = "1.78",
+            startDate = start,
+            balanceCorrections = listOf(correction)
+        )
+        assertEquals(listOf(correction), loan.parse().balanceCorrections)
+        assertEquals(listOf(correction), DebtForm.from(loan.parse()).balanceCorrections)
+        assertEquals(emptyList<Any>(), loan.copy(type = DebtType.PLEDGE).parse().balanceCorrections)
     }
 }

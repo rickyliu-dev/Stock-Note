@@ -28,7 +28,8 @@ object DebtValidator {
                     pledgedSymbol = symbol,
                     pledgedShares = shares,
                     note = record.note.trim(),
-                    rateChanges = emptyList()
+                    rateChanges = emptyList(),
+                    balanceCorrections = emptyList()
                 )
             }
             DebtType.LOAN -> {
@@ -43,7 +44,8 @@ object DebtValidator {
                     pledgedSymbol = null,
                     pledgedShares = null,
                     note = record.note.trim(),
-                    rateChanges = normalizeRateChanges(record)
+                    rateChanges = normalizeRateChanges(record),
+                    balanceCorrections = normalizeCorrections(record)
                 )
             }
         }
@@ -68,5 +70,21 @@ object DebtValidator {
         change.monthlyPayment?.let {
             if (it <= 0L) throw HedgeInputException("調整後的月付金要大於 0，不知道可以留空")
         }
+    }
+
+    /** 剩餘本金校正照日期排；不能同一天兩筆（2026-12-22） */
+    private fun normalizeCorrections(record: DebtRecord): List<BalanceCorrection> {
+        val sorted = record.balanceCorrections.sortedBy { it.date }
+        sorted.forEach { checkCorrection(it, record.startDate) }
+        sorted.zipWithNext().firstOrNull { (a, b) -> a.date == b.date }?.let { (a, _) ->
+            throw HedgeInputException("${a.date} 有兩筆剩餘本金校正，刪掉一筆")
+        }
+        return sorted
+    }
+
+    /** 檢查一筆剩餘本金校正；新增校正時對話框也先用這個檢查 */
+    fun checkCorrection(correction: BalanceCorrection, startDate: LocalDate) {
+        if (correction.date < startDate) throw HedgeInputException("校正的日期不能早於撥款日（$startDate）")
+        if (correction.balance < 0L) throw HedgeInputException("剩餘本金不能是負的，繳完填 0")
     }
 }

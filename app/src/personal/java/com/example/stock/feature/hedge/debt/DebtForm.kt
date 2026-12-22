@@ -1,5 +1,6 @@
 package com.example.stock.feature.hedge.debt
 
+import com.example.stock.core.domain.debt.BalanceCorrection
 import com.example.stock.core.domain.debt.DebtRecord
 import com.example.stock.core.domain.debt.DebtType
 import com.example.stock.core.domain.debt.DebtValidator
@@ -21,7 +22,9 @@ data class DebtForm(
     val sharesText: String = "",
     val note: String = "",
     /** 貸款的利率調整（已經檢查過的），照生效日排（2026-12-20） */
-    val rateChanges: List<RateChange> = emptyList()
+    val rateChanges: List<RateChange> = emptyList(),
+    /** 貸款的剩餘本金校正（已經檢查過的），照日期排（2026-12-22） */
+    val balanceCorrections: List<BalanceCorrection> = emptyList()
 ) {
     /** 只讀這個種類用得到的欄位；切換種類時另一種的欄位留著也不影響 */
     fun parse(id: Long = 0L): DebtRecord {
@@ -38,7 +41,8 @@ data class DebtForm(
             pledgedSymbol = if (isPledge) symbolText.trim().takeIf { it.isNotEmpty() } else null,
             pledgedShares = if (isPledge) optional(sharesText, "質押股數") else null,
             note = note,
-            rateChanges = if (isPledge) emptyList() else rateChanges
+            rateChanges = if (isPledge) emptyList() else rateChanges,
+            balanceCorrections = if (isPledge) emptyList() else balanceCorrections
         )
     }
 
@@ -59,7 +63,8 @@ data class DebtForm(
             symbolText = record.pledgedSymbol.orEmpty(),
             sharesText = record.pledgedShares?.toString().orEmpty(),
             note = record.note,
-            rateChanges = record.rateChanges
+            rateChanges = record.rateChanges,
+            balanceCorrections = record.balanceCorrections
         )
     }
 }
@@ -84,3 +89,23 @@ data class RateChangeForm(
 /** 加入一筆利率調整：同一天已經有的換成新的，照生效日排 */
 fun List<RateChange>.withRateChange(change: RateChange): List<RateChange> =
     (filterNot { it.effectiveDate == change.effectiveDate } + change).sortedBy { it.effectiveDate }
+
+
+/** 新增一次剩餘本金校正時的文字欄位（2026-12-22）。格式不對或不合理時 [parse] 丟 HedgeInputException */
+data class CorrectionForm(
+    val date: LocalDate,
+    val balanceText: String = ""
+) {
+    fun parse(startDate: LocalDate): BalanceCorrection {
+        val correction = BalanceCorrection(
+            date = date,
+            balance = HedgeInputParser.wholeNumber(balanceText, "剩餘本金")
+        )
+        DebtValidator.checkCorrection(correction, startDate)
+        return correction
+    }
+}
+
+/** 加入一筆剩餘本金校正：同一天已經有的換成新的，照日期排 */
+fun List<BalanceCorrection>.withCorrection(correction: BalanceCorrection): List<BalanceCorrection> =
+    (filterNot { it.date == correction.date } + correction).sortedBy { it.date }

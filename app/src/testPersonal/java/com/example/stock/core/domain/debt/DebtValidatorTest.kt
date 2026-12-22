@@ -88,4 +88,30 @@ class DebtValidatorTest {
         val result = DebtValidator.normalize(base.copy(rateChanges = listOf(RateChange(LocalDate(2027, 1, 1), 300L))))
         assertEquals(emptyList<RateChange>(), result.rateChanges)
     }
+
+    @Test
+    fun `剩餘本金校正照日期排，不能早於撥款日、不能是負的、不能同一天兩筆`() {
+        val loan = base.copy(type = DebtType.LOAN, pledgedSymbol = null, pledgedShares = null)
+        val later = BalanceCorrection(LocalDate(2027, 1, 30), 140_000L)
+        val earlier = BalanceCorrection(LocalDate(2026, 12, 22), 147_117L)
+        assertEquals(
+            listOf(earlier, later),
+            DebtValidator.normalize(loan.copy(balanceCorrections = listOf(later, earlier))).balanceCorrections
+        )
+        // 撥款日當天可以
+        DebtValidator.normalize(loan.copy(balanceCorrections = listOf(BalanceCorrection(LocalDate(2026, 11, 1), 500_000L))))
+        assertThrows(HedgeInputException::class.java) {
+            DebtValidator.normalize(loan.copy(balanceCorrections = listOf(BalanceCorrection(LocalDate(2026, 10, 31), 1L))))
+        }
+        assertThrows(HedgeInputException::class.java) {
+            DebtValidator.normalize(loan.copy(balanceCorrections = listOf(later.copy(balance = -1L))))
+        }
+        assertThrows(HedgeInputException::class.java) {
+            DebtValidator.normalize(loan.copy(balanceCorrections = listOf(later, later.copy(balance = 1L))))
+        }
+        assertEquals(
+            emptyList<BalanceCorrection>(),
+            DebtValidator.normalize(base.copy(balanceCorrections = listOf(later))).balanceCorrections
+        )
+    }
 }

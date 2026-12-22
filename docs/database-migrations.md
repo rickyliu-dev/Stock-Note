@@ -80,6 +80,7 @@
 | 30 | 避險決策紀錄（手寫 `HedgeMigration29To30`，2026-12-19）：新增 hedge_decision_log（id 自動產生、date ISO、createdAtEpochMs、kind RATIO／WITHDRAW、fromPresetId／fromName 可為 null、fromSummary、toPresetId、toName、toSummary、reason、maintenancePctTimes100／hedgeRatioBp 可為 null）。切換空單比例或出金門檻預設組時寫一筆，預設組的名稱和數字抄一份存，不建外鍵。不動舊資料。`30.json` 第一次編譯時產生，和 `23.json` ~ `29.json` 一起 commit |
 | 31 | 手動補整體資產紀錄（手寫 `HedgeMigration30To31`，2026-12-22）：新增 total_asset_manual（主鍵 date ISO、total、debt，都不可為 null）。和 total_asset_snapshot 分開放，App 每天自動存不會蓋掉；同一天兩邊都有時整體資產圖用手動那筆。不動舊資料。`31.json` 第一次編譯時產生，和 `23.json` ~ `30.json` 一起 commit |
 | 32 | 負債年利率可以填到三位小數（手寫 `HedgeMigration31To32`，2026-12-22）：debt_record、loan_rate_change 的 annualRateBp（bp）改成 annualRatePpm（ppm = 舊值 × 100）。舊版 SQLite 不能改欄位名，兩張表重建後搬資料，id 不變。`32.json` 第一次編譯時產生，要一起 commit |
+| 33 | 貸款剩餘本金校正（手寫 `HedgeMigration32To33`，2026-12-22）：新增 loan_balance_correction（id 自動產生、debtId 對應 debt_record.id 不建外鍵、date ISO 字串、balance 銀行顯示的剩餘本金）。刪貸款時 DebtDao 一起刪。舊貸款沒有校正，計算不變。`33.json` 第一次編譯時產生，要一起 commit |
 
 - 表與表之間不建外鍵（用代碼對應）：刪除契約設定前由 `DeleteFuturesContractSpecUseCase` 檢查有沒有部位在用。
 - `futures_contract_spec` 的四筆預設契約不是在遷移時寫入，而是 `FuturesContractSpecRepositoryImpl` 開始觀察前「表是空的才寫入」，

@@ -25,6 +25,7 @@ enum class DebtType(val label: String) {
  * @param pledgedSymbol 質押的股票代號（選填，有填才能算維持率）
  * @param pledgedShares 質押的股數（選填，和代號一起填）
  * @param rateChanges 貸款的利率調整，照生效日由舊到新（2026-12-20）；質押沒有（直接改年利率）
+ * @param balanceCorrections 貸款的剩餘本金校正（銀行顯示的數字），照日期由舊到新（2026-12-22）；質押沒有
  */
 data class DebtRecord(
     val id: Long = 0L,
@@ -38,7 +39,8 @@ data class DebtRecord(
     val pledgedSymbol: String? = null,
     val pledgedShares: Long? = null,
     val note: String = "",
-    val rateChanges: List<RateChange> = emptyList()
+    val rateChanges: List<RateChange> = emptyList(),
+    val balanceCorrections: List<BalanceCorrection> = emptyList()
 )
 
 /**
@@ -55,4 +57,16 @@ data class RateChange(
     val effectiveDate: LocalDate,
     val annualRatePpm: Long,
     val monthlyPayment: Long? = null
+)
+
+/**
+ * 貸款的一次剩餘本金校正（2026-12-22）：銀行在 [date] 那天顯示還欠 [balance] 元。
+ *
+ * App 算的攤還和銀行的不會一模一樣（銀行按天數算利息、四捨五入不同），
+ * 所以可以每一期都填銀行的數字：那天以前到期的期數算已繳，從校正的數字接著往下算。
+ * 月付金是用期數算的時候，會用校正後的剩餘和剩下的期數重算；自己填的月付金不變。
+ */
+data class BalanceCorrection(
+    val date: LocalDate,
+    val balance: Long
 )

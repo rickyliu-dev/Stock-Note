@@ -51,10 +51,11 @@ import com.example.stock.core.data.swing.SwingWithdrawalMarkEntity
         DebtRecordEntity::class,
         HedgeWithdrawPresetEntity::class,
         LoanRateChangeEntity::class,
+        LoanBalanceCorrectionEntity::class,
         HedgeDecisionLogEntity::class,
         TotalAssetManualEntity::class
     ],
-    version = 32,
+    version = 33,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -93,6 +94,7 @@ import com.example.stock.core.data.swing.SwingWithdrawalMarkEntity
         // 29 → 30（避險決策紀錄）：新增 hedge_decision_log；手寫 HedgeMigration29To30，在 HedgeDatabaseModule 加入
         // 30 → 31（手動補整體資產紀錄）：新增 total_asset_manual；手寫 HedgeMigration30To31，在 HedgeDatabaseModule 加入
         // 31 → 32（負債年利率三位小數）：debt_record、loan_rate_change 的 annualRateBp 改成 annualRatePpm（×100）；手寫 HedgeMigration31To32，在 HedgeDatabaseModule 加入
+        // 32 → 33（貸款剩餘本金校正）：新增 loan_balance_correction；手寫 HedgeMigration32To33，在 HedgeDatabaseModule 加入
     ]
 )
 abstract class HedgeDatabase : RoomDatabase() {

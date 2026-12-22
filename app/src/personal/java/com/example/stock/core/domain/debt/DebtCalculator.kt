@@ -62,11 +62,12 @@ object DebtCalculator {
     }
 
     /**
-     * 貸款到 date 那天的狀態（2026-12-20，含利率調整）：已繳幾期、剩多少、下一期用的利率和月付金。
+     * 貸款到 date 那天的狀態（2026-12-20，含利率調整；12-22 含剩餘本金校正，date 以後的校正不算）：
+     * 已繳幾期、剩多少、下一期用的利率和月付金。
      * 提早還清時已繳期數停在還清那一期。質押請用 [remainingBalance]、[pledgeMonthlyInterest]。
      */
     fun loanStatus(record: DebtRecord, date: LocalDate): LoanStatus {
-        val walker = LoanWalker(record)
+        val walker = LoanWalker(record, asOf = date)
         val due = paymentsMade(record, date)
         while (walker.period < due && !walker.paidOff) walker.payNext()
         if (!walker.paidOff && walker.hasNextPeriod) walker.applyChangesForNextPeriod()
@@ -76,7 +77,8 @@ object DebtCalculator {
             annualRatePpm = walker.ratePpm,
             payment = walker.payment,
             paymentIsComputed = walker.paymentIsComputed,
-            lastRateChange = walker.lastChange
+            lastRateChange = walker.lastChange,
+            lastCorrection = walker.lastCorrection
         )
     }
 
@@ -88,7 +90,7 @@ object DebtCalculator {
     }
 
     /**
-     * 預計還清日（剩餘變成 0 的那一期繳款日，含利率調整）。
+     * 預計還清日（剩餘變成 0 的那一期繳款日，含利率調整和全部的剩餘本金校正）。
      * 有期數時最晚是最後一期；月付金比期數算的多時會提早。
      * 沒期數也沒月付金、或月付金不夠付利息（100 年內還不完）時 null。質押是 null。
      */
@@ -106,11 +108,21 @@ object DebtCalculator {
      * 一期一期往下算貸款。第 k 期用「生效日早於第 k 期繳款日」的最新利率；
      * 每期利息 = 剩餘本金 × 年利率 ÷ 12（四捨五入到元），月付金扣掉利息拿去還本金；
      * 有期數時繳完最後一期就是 0（吸收四捨五入的差）。
+     * 剩餘本金校正：那天以前到期的期數算完之後，剩餘直接換成銀行的數字（2026-12-22）。
+     *
+     * @param asOf 只套用這天（含）以前的校正；null = 全部（算預計還清日用）
      */
-    private class LoanWalker(private val record: DebtRecord) {
+    private class LoanWalker(private val record: DebtRecord, asOf: LocalDate? = null) {
         private val changes = record.rateChanges.sortedBy { it.effectiveDate }
         private var nextChange = 0
         private val lastPeriod = record.termMonths ?: MAX_PERIODS
+
+        /** (校正那天已經到期幾期, 校正)，照日期排 */
+        private val corrections = record.balanceCorrections
+            .filter { asOf == null || it.date <= asOf }
+            .sortedBy { it.date }
+            .map { paymentsMade(record, it.date) to it }
+        private var nextCorrection = 0
 
         /** 已經算過幾期 */
         var period = 0
@@ -125,9 +137,29 @@ object DebtCalculator {
             private set
         var lastChange: RateChange? = null
             private set
+        var lastCorrection: BalanceCorrection? = null
+            private set
 
-        val paidOff: Boolean get() = period > 0 && balance <= 0L
+        /** 還有校正沒套用時不算還清（App 算到 0 但銀行說還有剩） */
+        val paidOff: Boolean get() = period > 0 && balance <= 0L && nextCorrection >= corrections.size
         val hasNextPeriod: Boolean get() = period < lastPeriod && !paidOff
+
+        init {
+            applyCorrections()
+        }
+
+        /** 套用已經算到那一期的校正；月付金是用期數算的話，用校正後的剩餘重算 */
+        private fun applyCorrections() {
+            while (nextCorrection < corrections.size && corrections[nextCorrection].first <= period) {
+                val correction = corrections[nextCorrection++].second
+                balance = correction.balance
+                lastCorrection = correction
+                val remainingPeriods = record.termMonths?.let { it - period }
+                if (paymentIsComputed && remainingPeriods != null && remainingPeriods > 0) {
+                    payment = amortizedPayment(balance, ratePpm, remainingPeriods)
+                }
+            }
+        }
 
         /** 套用第 period + 1 期要用的利率調整（生效日早於那一期的繳款日） */
         fun applyChangesForNextPeriod() {
@@ -153,10 +185,13 @@ object DebtCalculator {
         fun payNext() {
             applyChangesForNextPeriod()
             period++
-            val pay = payment ?: return
-            val interest = (balance * monthlyRate(ratePpm)).roundToLong()
-            balance = balance + interest - pay
-            if (balance < 0L || period == record.termMonths) balance = 0L
+            val pay = payment
+            if (pay != null) {
+                val interest = (balance * monthlyRate(ratePpm)).roundToLong()
+                balance = balance + interest - pay
+                if (balance < 0L || period == record.termMonths) balance = 0L
+            }
+            applyCorrections()
         }
     }
 

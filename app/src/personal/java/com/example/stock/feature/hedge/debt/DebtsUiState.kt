@@ -1,5 +1,6 @@
 package com.example.stock.feature.hedge.debt
 
+import com.example.stock.core.domain.debt.BalanceCorrection
 import com.example.stock.core.domain.debt.DebtCalculator
 import com.example.stock.core.domain.debt.DebtRecord
 import com.example.stock.core.domain.debt.DebtType
@@ -20,6 +21,7 @@ import kotlinx.datetime.LocalDate
  * @param currentRatePpm 現在的年利率（貸款照利率調整；質押就是填的利率）
  * @param lastRateChange 貸款已經套用的最近一次利率調整；沒調整過時 null
  * @param upcomingRateChange 貸款還沒套用的下一次利率調整（先記好的）；沒有時 null
+ * @param lastCorrection 貸款已經套用的最近一次剩餘本金校正；沒有時 null
  * @param price 質押股票現價（沒填股票或沒有報價時 null）
  * @param maintenancePercent 質押維持率（%）
  * @param alertLevel 維持率在哪一段（照設定的兩條提醒線）；沒有維持率時 null
@@ -34,6 +36,7 @@ data class DebtRow(
     val currentRatePpm: Long,
     val lastRateChange: RateChange?,
     val upcomingRateChange: RateChange?,
+    val lastCorrection: BalanceCorrection?,
     val price: BigDecimal?,
     val maintenancePercent: Double?,
     val alertLevel: PledgeAlertLevel?,
@@ -65,6 +68,7 @@ data class DebtRow(
                 upcomingRateChange = record.rateChanges.firstOrNull { change ->
                     lastChange == null || change.effectiveDate > lastChange.effectiveDate
                 },
+                lastCorrection = loan?.lastCorrection,
                 price = price,
                 maintenancePercent = maintenance,
                 alertLevel = maintenance?.let { thresholds.levelOf(it) },

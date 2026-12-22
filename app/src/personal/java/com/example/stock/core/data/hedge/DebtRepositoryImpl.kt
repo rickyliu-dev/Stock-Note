@@ -1,5 +1,6 @@
 package com.example.stock.core.data.hedge
 
+import com.example.stock.core.domain.debt.BalanceCorrection
 import com.example.stock.core.domain.debt.DebtRecord
 import com.example.stock.core.domain.debt.DebtRepository
 import com.example.stock.core.domain.debt.DebtType
@@ -15,22 +16,30 @@ class DebtRepositoryImpl @Inject constructor(
 ) : DebtRepository {
 
     override fun observeAll(): Flow<List<DebtRecord>> =
-        combine(dao.observeAll(), dao.observeAllRateChanges()) { records, changes ->
+        combine(dao.observeAll(), dao.observeAllRateChanges(), dao.observeAllCorrections()) { records, changes, corrections ->
             val changesByDebt = changes.groupBy { it.debtId }
+            val correctionsByDebt = corrections.groupBy { it.debtId }
             records.map { entity ->
-                entity.toDomain(changesByDebt[entity.id].orEmpty().map { it.toDomain() })
+                entity.toDomain(
+                    rateChanges = changesByDebt[entity.id].orEmpty().map { it.toDomain() },
+                    corrections = correctionsByDebt[entity.id].orEmpty().map { it.toDomain() }
+                )
             }
         }
 
     override suspend fun save(record: DebtRecord): Long =
-        dao.save(record.toEntity(), record.rateChanges.map { it.toEntity(record.id) })
+        dao.save(
+            record.toEntity(),
+            record.rateChanges.map { it.toEntity(record.id) },
+            record.balanceCorrections.map { it.toEntity(record.id) }
+        )
 
     override suspend fun delete(id: Long) {
         dao.delete(id)
     }
 }
 
-private fun DebtRecordEntity.toDomain(rateChanges: List<RateChange>) = DebtRecord(
+private fun DebtRecordEntity.toDomain(rateChanges: List<RateChange>, corrections: List<BalanceCorrection>) = DebtRecord(
     id = id,
     // 看不懂的種類當貸款（不會發生，保險用）
     type = DebtType.entries.firstOrNull { it.name == type } ?: DebtType.LOAN,
@@ -43,7 +52,8 @@ private fun DebtRecordEntity.toDomain(rateChanges: List<RateChange>) = DebtRecor
     pledgedSymbol = pledgedSymbol,
     pledgedShares = pledgedShares,
     note = note,
-    rateChanges = rateChanges.sortedBy { it.effectiveDate }
+    rateChanges = rateChanges.sortedBy { it.effectiveDate },
+    balanceCorrections = corrections.sortedBy { it.date }
 )
 
 private fun DebtRecord.toEntity() = DebtRecordEntity(
@@ -72,4 +82,16 @@ private fun RateChange.toEntity(debtId: Long) = LoanRateChangeEntity(
     effectiveDate = effectiveDate.toString(),
     annualRatePpm = annualRatePpm,
     monthlyPayment = monthlyPayment
+)
+
+private fun LoanBalanceCorrectionEntity.toDomain() = BalanceCorrection(
+    date = parseStoredDate(date),
+    balance = balance
+)
+
+/** debtId 存檔時由 DebtDao.save 換成真正的 id */
+private fun BalanceCorrection.toEntity(debtId: Long) = LoanBalanceCorrectionEntity(
+    debtId = debtId,
+    date = date.toString(),
+    balance = balance
 )

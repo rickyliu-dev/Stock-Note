@@ -96,6 +96,7 @@ fun DebtsContent(
         }
         HedgeHint(
             "點一筆可以修改或刪除。利率變了：點那筆貸款，按「新增利率調整」，填生效日和新利率，月付金和預計繳完會跟著重算。" +
+                "剩餘本金和銀行不一樣：點那筆貸款，按「新增剩餘本金校正」，填銀行顯示的數字和日期，每一期都可以校正。" +
                 "提前還款或只知道現在剩多少時：把本金改成現在的剩餘、撥款日改成最近一次繳款日、期數改成剩下的期數、年利率填現在的（舊的利率調整要先刪掉）。" +
                 "改負債只會重算今天的整體資產，之前存的點不動。"
         )
@@ -215,6 +216,9 @@ private fun LoanItem(row: DebtRow, onClick: () -> Unit) {
     ) {
         Text(record.name, style = MaterialTheme.typography.titleSmall)
         HedgeLabelValue("剩餘本金", HedgeFormat.money(row.remaining), emphasized = true)
+        row.lastCorrection?.let {
+            HedgeHint("從 ${it.date} 校正的 ${HedgeFormat.money(it.balance)} 往下算")
+        }
         HedgeLabelValue("原始本金", HedgeFormat.money(record.principal))
         HedgeLabelValue("年利率", ratePercent(row.currentRatePpm))
         row.lastRateChange?.let {
