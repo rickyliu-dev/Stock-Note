@@ -36,7 +36,7 @@ private fun DebtRecordEntity.toDomain(rateChanges: List<RateChange>) = DebtRecor
     type = DebtType.entries.firstOrNull { it.name == type } ?: DebtType.LOAN,
     name = name,
     principal = principal,
-    annualRateBp = annualRateBp,
+    annualRatePpm = annualRatePpm,
     startDate = parseStoredDate(startDate),
     termMonths = termMonths,
     monthlyPayment = monthlyPayment,
@@ -51,7 +51,7 @@ private fun DebtRecord.toEntity() = DebtRecordEntity(
     type = type.name,
     name = name,
     principal = principal,
-    annualRateBp = annualRateBp,
+    annualRatePpm = annualRatePpm,
     startDate = startDate.toString(),
     termMonths = termMonths,
     monthlyPayment = monthlyPayment,
@@ -62,7 +62,7 @@ private fun DebtRecord.toEntity() = DebtRecordEntity(
 
 private fun LoanRateChangeEntity.toDomain() = RateChange(
     effectiveDate = parseStoredDate(effectiveDate),
-    annualRateBp = annualRateBp,
+    annualRatePpm = annualRatePpm,
     monthlyPayment = monthlyPayment
 )
 
@@ -70,6 +70,6 @@ private fun LoanRateChangeEntity.toDomain() = RateChange(
 private fun RateChange.toEntity(debtId: Long) = LoanRateChangeEntity(
     debtId = debtId,
     effectiveDate = effectiveDate.toString(),
-    annualRateBp = annualRateBp,
+    annualRatePpm = annualRatePpm,
     monthlyPayment = monthlyPayment
 )

@@ -92,7 +92,7 @@ class TotalAssetCalculatorTest {
             type = DebtType.LOAN,
             name = "信貸",
             principal = 300_000L,
-            annualRateBp = 240L,
+            annualRatePpm = 24_000L,
             startDate = LocalDate(2026, 1, 15),
             termMonths = 84
         )
@@ -100,7 +100,7 @@ class TotalAssetCalculatorTest {
             type = DebtType.PLEDGE,
             name = "質押",
             principal = 500_000L,
-            annualRateBp = 398L,
+            annualRatePpm = 39_800L,
             startDate = LocalDate(2026, 12, 18)
         )
         val old = TotalAssetSnapshot(LocalDate(2026, 2, 15), futuresEquity = 0L, cash = 0L, stockValue = 1_000_000L)

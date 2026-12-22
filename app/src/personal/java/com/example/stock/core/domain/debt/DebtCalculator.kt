@@ -22,12 +22,12 @@ object DebtCalculator {
     /** 沒有期數時最多算 100 年，避免月付金小於利息時一直算下去 */
     const val MAX_PERIODS = 1200
 
-    private fun monthlyRate(annualRateBp: Long): Double = annualRateBp / 10_000.0 / 12.0
+    private fun monthlyRate(annualRatePpm: Long): Double = annualRatePpm / 1_000_000.0 / 12.0
 
     /** 本息平均攤還的月付金（元，四捨五入）；利率 0 時是本金 ÷ 期數 */
-    fun amortizedPayment(principal: Long, annualRateBp: Long, termMonths: Int): Long {
+    fun amortizedPayment(principal: Long, annualRatePpm: Long, termMonths: Int): Long {
         require(termMonths > 0) { "termMonths must be > 0" }
-        val r = monthlyRate(annualRateBp)
+        val r = monthlyRate(annualRatePpm)
         val payment = if (r == 0.0) {
             principal.toDouble() / termMonths
         } else {
@@ -40,12 +40,12 @@ object DebtCalculator {
     fun monthlyPayment(record: DebtRecord): Long? = when (record.type) {
         DebtType.PLEDGE -> null
         DebtType.LOAN -> record.monthlyPayment
-            ?: record.termMonths?.let { amortizedPayment(record.principal, record.annualRateBp, it) }
+            ?: record.termMonths?.let { amortizedPayment(record.principal, record.annualRatePpm, it) }
     }
 
     /** 質押每月利息（元，四捨五入） */
     fun pledgeMonthlyInterest(record: DebtRecord): Long =
-        (record.principal * monthlyRate(record.annualRateBp)).roundToLong()
+        (record.principal * monthlyRate(record.annualRatePpm)).roundToLong()
 
     /** 第 k 期的繳款日（k 從 1 開始） */
     fun dueDate(record: DebtRecord, k: Int): LocalDate = record.startDate.plus(DatePeriod(months = k))
@@ -73,7 +73,7 @@ object DebtCalculator {
         return LoanStatus(
             paymentsMade = walker.period,
             balance = walker.balance,
-            annualRateBp = walker.rateBp,
+            annualRatePpm = walker.ratePpm,
             payment = walker.payment,
             paymentIsComputed = walker.paymentIsComputed,
             lastRateChange = walker.lastChange
@@ -117,7 +117,7 @@ object DebtCalculator {
             private set
         var balance = record.principal
             private set
-        var rateBp = record.annualRateBp
+        var ratePpm = record.annualRatePpm
             private set
         var payment: Long? = monthlyPayment(record)
             private set
@@ -134,7 +134,7 @@ object DebtCalculator {
             val nextDue = dueDate(record, period + 1)
             while (nextChange < changes.size && changes[nextChange].effectiveDate < nextDue) {
                 val change = changes[nextChange++]
-                rateBp = change.annualRateBp
+                ratePpm = change.annualRatePpm
                 lastChange = change
                 val remainingPeriods = record.termMonths?.let { it - period }
                 val fixed = change.monthlyPayment
@@ -142,7 +142,7 @@ object DebtCalculator {
                     payment = fixed
                     paymentIsComputed = false
                 } else if (remainingPeriods != null && remainingPeriods > 0) {
-                    payment = amortizedPayment(balance, rateBp, remainingPeriods)
+                    payment = amortizedPayment(balance, ratePpm, remainingPeriods)
                     paymentIsComputed = true
                 }
                 // 沒期數也沒填月付金：沿用原本的月付金
@@ -154,7 +154,7 @@ object DebtCalculator {
             applyChangesForNextPeriod()
             period++
             val pay = payment ?: return
-            val interest = (balance * monthlyRate(rateBp)).roundToLong()
+            val interest = (balance * monthlyRate(ratePpm)).roundToLong()
             balance = balance + interest - pay
             if (balance < 0L || period == record.termMonths) balance = 0L
         }

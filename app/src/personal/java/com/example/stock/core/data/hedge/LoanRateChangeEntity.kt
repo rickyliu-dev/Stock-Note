@@ -13,8 +13,8 @@ data class LoanRateChangeEntity(
     val id: Long = 0L,
     val debtId: Long,
     val effectiveDate: String,
-    /** 新的年利率 bp */
-    val annualRateBp: Long,
+    /** 新的年利率 ppm（v32 以前是 bp 欄位 annualRateBp） */
+    val annualRatePpm: Long,
     /** 調整後銀行的月付金；null = 用剩餘本金和剩下的期數算 */
     val monthlyPayment: Long?
 )

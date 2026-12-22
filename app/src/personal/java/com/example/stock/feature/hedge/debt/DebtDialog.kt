@@ -103,7 +103,7 @@ fun DebtDialog(
                     onValueChange = { update(form.copy(rateText = it)) },
                     label = if (!isPledge && form.rateChanges.isNotEmpty()) "撥款時年利率（%）" else "年利率（%）",
                     decimal = true,
-                    supportingText = if (isPledge) "例如 2.4；不算利息填 0；利率變了直接改" else "例如 2.4；不算利息填 0；之後利率變了在下面新增調整"
+                    supportingText = if (isPledge) "例如 2.4 或 0.775（最多四位小數）；不算利息填 0；利率變了直接改" else "例如 2.4 或 0.775（最多四位小數）；不算利息填 0；之後利率變了在下面新增調整"
                 )
                 HedgeDateField(
                     label = if (isPledge) "借款日" else "撥款日",
@@ -189,7 +189,7 @@ private fun DebtPreview(form: DebtForm, today: LocalDate) {
                     when {
                         payment == null -> "沒有期數也沒有月付金：剩餘一直算本金"
                         record.rateChanges.isEmpty() -> "月付金 ${HedgeFormat.money(payment)}"
-                        else -> "現在年利率 ${HedgeFormat.bp(status.annualRateBp)}、月付金 ${HedgeFormat.money(payment)}"
+                        else -> "現在年利率 ${ratePercent(status.annualRatePpm)}、月付金 ${HedgeFormat.money(payment)}"
                     },
                     style = MaterialTheme.typography.bodyMedium
                 )
@@ -231,7 +231,7 @@ private fun RateChangesSection(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    "${change.effectiveDate} 起 ${HedgeFormat.bp(change.annualRateBp)}，月付金" +
+                    "${change.effectiveDate} 起 ${ratePercent(change.annualRatePpm)}，月付金" +
                         (change.monthlyPayment?.let { " ${HedgeFormat.money(it)}" } ?: "自動算"),
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.weight(1f)

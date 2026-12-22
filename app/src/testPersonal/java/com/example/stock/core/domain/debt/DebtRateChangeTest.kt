@@ -15,19 +15,19 @@ class DebtRateChangeTest {
         type = DebtType.LOAN,
         name = "信貸",
         principal = 300_000L,
-        annualRateBp = 240L,
+        annualRatePpm = 24_000L,
         startDate = LocalDate(2026, 1, 15),
         termMonths = 84
     )
 
-    private val raiseTo3 = RateChange(effectiveDate = LocalDate(2027, 1, 1), annualRateBp = 300L)
+    private val raiseTo3 = RateChange(effectiveDate = LocalDate(2027, 1, 1), annualRatePpm = 30_000L)
 
     @Test
     fun `沒有調整時和原本算法一樣`() {
         val status = DebtCalculator.loanStatus(loan, LocalDate(2027, 1, 15))
         assertEquals(12, status.paymentsMade)
         assertEquals(260_167L, status.balance)
-        assertEquals(240L, status.annualRateBp)
+        assertEquals(24_000L, status.annualRatePpm)
         assertEquals(3_883L, status.payment)
         assertTrue(status.paymentIsComputed)
         assertNull(status.lastRateChange)
@@ -43,7 +43,7 @@ class DebtRateChangeTest {
         val status = DebtCalculator.loanStatus(raised, LocalDate(2027, 1, 15))
         assertEquals(12, status.paymentsMade)
         assertEquals(260_228L, status.balance)
-        assertEquals(300L, status.annualRateBp)
+        assertEquals(30_000L, status.annualRatePpm)
         assertEquals(3_954L, status.payment)
         assertTrue(status.paymentIsComputed)
         assertEquals(raiseTo3, status.lastRateChange)
@@ -80,13 +80,13 @@ class DebtRateChangeTest {
         val twice = loan.copy(
             rateChanges = listOf(
                 // 故意倒著放：照生效日套用
-                RateChange(effectiveDate = LocalDate(2028, 1, 1), annualRateBp = 200L),
+                RateChange(effectiveDate = LocalDate(2028, 1, 1), annualRatePpm = 20_000L),
                 raiseTo3
             )
         )
         assertEquals(219_949L, DebtCalculator.remainingBalance(twice, LocalDate(2028, 1, 15)))
         val status = DebtCalculator.loanStatus(twice, LocalDate(2028, 1, 15))
-        assertEquals(200L, status.annualRateBp)
+        assertEquals(20_000L, status.annualRatePpm)
         assertEquals(3_855L, status.payment)
         assertEquals(LocalDate(2028, 1, 1), status.lastRateChange?.effectiveDate)
         assertEquals(LocalDate(2033, 1, 15), DebtCalculator.payoffDate(twice))
@@ -96,11 +96,11 @@ class DebtRateChangeTest {
     fun `還沒生效的調整：現在的利率不變，下一期的繳款日在生效日之後才改`() {
         val raised = loan.copy(rateChanges = listOf(raiseTo3))
         val before = DebtCalculator.loanStatus(raised, LocalDate(2026, 12, 1))
-        assertEquals(240L, before.annualRateBp)
+        assertEquals(24_000L, before.annualRatePpm)
         assertEquals(3_883L, before.payment)
         assertNull(before.lastRateChange)
         // 12-20 時下一期是 2027-01-15，已經在生效日之後
-        assertEquals(300L, DebtCalculator.loanStatus(raised, LocalDate(2026, 12, 20)).annualRateBp)
+        assertEquals(30_000L, DebtCalculator.loanStatus(raised, LocalDate(2026, 12, 20)).annualRatePpm)
     }
 
     @Test
@@ -109,10 +109,10 @@ class DebtRateChangeTest {
             type = DebtType.LOAN,
             name = "親友",
             principal = 100_000L,
-            annualRateBp = 200L,
+            annualRatePpm = 20_000L,
             startDate = LocalDate(2026, 1, 10),
             monthlyPayment = 2_000L,
-            rateChanges = listOf(RateChange(effectiveDate = LocalDate(2026, 6, 1), annualRateBp = 500L))
+            rateChanges = listOf(RateChange(effectiveDate = LocalDate(2026, 6, 1), annualRatePpm = 50_000L))
         )
         assertEquals(92_649L, DebtCalculator.remainingBalance(friend, LocalDate(2026, 5, 10)))
         assertEquals(91_035L, DebtCalculator.remainingBalance(friend, LocalDate(2026, 6, 10)))
@@ -136,7 +136,7 @@ class DebtRateChangeTest {
             type = DebtType.LOAN,
             name = "學貸",
             principal = 147_117L,
-            annualRateBp = 78L,
+            annualRatePpm = 7_800L,
             startDate = LocalDate(2025, 4, 30),
             termMonths = 84,
             monthlyPayment = 2_878L

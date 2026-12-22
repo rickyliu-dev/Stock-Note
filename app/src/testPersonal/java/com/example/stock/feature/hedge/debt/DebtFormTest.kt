@@ -14,22 +14,24 @@ class DebtFormTest {
     private val day = LocalDate(2026, 12, 18)
 
     @Test
-    fun `貸款：利率轉 bp，選填欄位留空是 null`() {
+    fun `貸款：利率轉 ppm（可以填到三位小數），選填欄位留空是 null`() {
         val form = DebtForm(
             type = DebtType.LOAN,
             name = "學貸",
             principalText = "400,000",
-            rateText = "1.775",
+            rateText = "1.77525",
             startDate = day,
             termText = "",
             paymentText = ""
         )
-        // 最多兩位小數
+        // 最多四位小數
         assertThrows(HedgeInputException::class.java) { form.parse() }
+        assertEquals(7_750L, form.copy(rateText = "0.775").parse().annualRatePpm)
+        assertEquals(7_755L, form.copy(rateText = "0.7755").parse().annualRatePpm)
         val record = form.copy(rateText = "1.78", termText = "96").parse(id = 7L)
         assertEquals(7L, record.id)
         assertEquals(400_000L, record.principal)
-        assertEquals(178L, record.annualRateBp)
+        assertEquals(17_800L, record.annualRatePpm)
         assertEquals(96, record.termMonths)
         assertNull(record.monthlyPayment)
     }
@@ -74,7 +76,8 @@ class DebtFormTest {
     fun `利率調整：解析新利率和選填月付金，同一天的換成新的`() {
         val start = LocalDate(2025, 4, 30)
         val change = RateChangeForm(effectiveDate = LocalDate(2027, 1, 1), rateText = "0.9").parse(start)
-        assertEquals(90L, change.annualRateBp)
+        assertEquals(9_000L, change.annualRatePpm)
+        assertEquals(8_250L, RateChangeForm(LocalDate(2027, 1, 1), rateText = "0.825").parse(start).annualRatePpm)
         assertNull(change.monthlyPayment)
         val withPayment = RateChangeForm(LocalDate(2027, 1, 1), rateText = "1", paymentText = "2,900").parse(start)
         assertEquals(2_900L, withPayment.monthlyPayment)

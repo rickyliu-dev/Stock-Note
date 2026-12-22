@@ -172,7 +172,7 @@ private fun PledgeItem(row: DebtRow, onClick: () -> Unit) {
     ) {
         Text(record.name, style = MaterialTheme.typography.titleSmall)
         HedgeLabelValue("借款", HedgeFormat.money(record.principal), emphasized = true)
-        HedgeLabelValue("年利率", HedgeFormat.bp(record.annualRateBp))
+        HedgeLabelValue("年利率", ratePercent(record.annualRatePpm))
         HedgeLabelValue("每月利息約", HedgeFormat.money(row.monthly ?: 0L))
         HedgeLabelValue("借款日", record.startDate.toString())
         val symbol = record.pledgedSymbol
@@ -216,12 +216,12 @@ private fun LoanItem(row: DebtRow, onClick: () -> Unit) {
         Text(record.name, style = MaterialTheme.typography.titleSmall)
         HedgeLabelValue("剩餘本金", HedgeFormat.money(row.remaining), emphasized = true)
         HedgeLabelValue("原始本金", HedgeFormat.money(record.principal))
-        HedgeLabelValue("年利率", HedgeFormat.bp(row.currentRateBp))
+        HedgeLabelValue("年利率", ratePercent(row.currentRatePpm))
         row.lastRateChange?.let {
-            HedgeHint("${it.effectiveDate} 起調整（撥款時 ${HedgeFormat.bp(record.annualRateBp)}）")
+            HedgeHint("${it.effectiveDate} 起調整（撥款時 ${ratePercent(record.annualRatePpm)}）")
         }
         row.upcomingRateChange?.let {
-            HedgeHint("${it.effectiveDate} 起會改成 ${HedgeFormat.bp(it.annualRateBp)}")
+            HedgeHint("${it.effectiveDate} 起會改成 ${ratePercent(it.annualRatePpm)}")
         }
         val monthly = row.monthly
         HedgeLabelValue(

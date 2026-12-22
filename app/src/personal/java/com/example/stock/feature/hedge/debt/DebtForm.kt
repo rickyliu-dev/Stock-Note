@@ -31,7 +31,7 @@ data class DebtForm(
             type = type,
             name = name,
             principal = HedgeInputParser.wholeNumber(principalText, if (isPledge) "借款金額" else "本金"),
-            annualRateBp = HedgeInputParser.percentToBp(rateText, "年利率"),
+            annualRatePpm = HedgeInputParser.percentToPpm(rateText, "年利率"),
             startDate = startDate,
             termMonths = if (isPledge) null else optional(termText, "期數")?.coerceAtMost(Int.MAX_VALUE.toLong())?.toInt(),
             monthlyPayment = if (isPledge) null else optional(paymentText, "月付金"),
@@ -52,7 +52,7 @@ data class DebtForm(
             type = record.type,
             name = record.name,
             principalText = record.principal.toString(),
-            rateText = HedgeFormat.bpNumber(record.annualRateBp),
+            rateText = HedgeFormat.ppmAsPercent(record.annualRatePpm),
             startDate = record.startDate,
             termText = record.termMonths?.toString().orEmpty(),
             paymentText = record.monthlyPayment?.toString().orEmpty(),
@@ -73,7 +73,7 @@ data class RateChangeForm(
     fun parse(startDate: LocalDate): RateChange {
         val change = RateChange(
             effectiveDate = effectiveDate,
-            annualRateBp = HedgeInputParser.percentToBp(rateText, "新的年利率"),
+            annualRatePpm = HedgeInputParser.percentToPpm(rateText, "新的年利率"),
             monthlyPayment = if (paymentText.isBlank()) null else HedgeInputParser.wholeNumber(paymentText, "調整後的月付金")
         )
         DebtValidator.checkRateChange(change, startDate)

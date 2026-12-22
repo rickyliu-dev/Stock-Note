@@ -13,7 +13,7 @@ class DebtValidatorTest {
         type = DebtType.PLEDGE,
         name = "  元大質押 ",
         principal = 500_000L,
-        annualRateBp = 398L,
+        annualRatePpm = 39_800L,
         startDate = LocalDate(2026, 11, 1),
         termMonths = 12,
         monthlyPayment = 100L,
@@ -42,7 +42,7 @@ class DebtValidatorTest {
     fun `名稱、金額、利率、期數要合理`() {
         assertThrows(HedgeInputException::class.java) { DebtValidator.normalize(base.copy(name = " ")) }
         assertThrows(HedgeInputException::class.java) { DebtValidator.normalize(base.copy(principal = 0L)) }
-        assertThrows(HedgeInputException::class.java) { DebtValidator.normalize(base.copy(annualRateBp = 10_001L)) }
+        assertThrows(HedgeInputException::class.java) { DebtValidator.normalize(base.copy(annualRatePpm = 1_000_100L)) }
         assertThrows(HedgeInputException::class.java) {
             DebtValidator.normalize(base.copy(type = DebtType.LOAN, termMonths = 0))
         }
@@ -60,7 +60,7 @@ class DebtValidatorTest {
 
     @Test
     fun `利率 0 可以（向親友借）`() {
-        assertEquals(0L, DebtValidator.normalize(base.copy(type = DebtType.LOAN, annualRateBp = 0L)).annualRateBp)
+        assertEquals(0L, DebtValidator.normalize(base.copy(type = DebtType.LOAN, annualRatePpm = 0L)).annualRatePpm)
     }
 
     @Test
@@ -73,10 +73,10 @@ class DebtValidatorTest {
             DebtValidator.normalize(loan.copy(rateChanges = listOf(RateChange(LocalDate(2026, 11, 1), 120L))))
         }
         assertThrows(HedgeInputException::class.java) {
-            DebtValidator.normalize(loan.copy(rateChanges = listOf(later, later.copy(annualRateBp = 200L))))
+            DebtValidator.normalize(loan.copy(rateChanges = listOf(later, later.copy(annualRatePpm = 20_000L))))
         }
         assertThrows(HedgeInputException::class.java) {
-            DebtValidator.normalize(loan.copy(rateChanges = listOf(later.copy(annualRateBp = 10_001L))))
+            DebtValidator.normalize(loan.copy(rateChanges = listOf(later.copy(annualRatePpm = 1_000_100L))))
         }
         assertThrows(HedgeInputException::class.java) {
             DebtValidator.normalize(loan.copy(rateChanges = listOf(later.copy(monthlyPayment = 0L))))

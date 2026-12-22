@@ -15,7 +15,8 @@ enum class DebtType(val label: String) {
  * 一筆負債（2026-12-18，朝「一個 App 記下所有資產和負債」的第一步）。
  *
  * @param principal 質押：目前借款金額（還一部分時直接改這個數字）；貸款：原始本金
- * @param annualRateBp 年利率，bp：2.4% → 240、3.98% → 398；0 代表不算利息（例如向親友借）。
+ * @param annualRatePpm 年利率，ppm（百萬分之一）：2.4% → 24,000、0.775% → 7,750；0 代表不算利息（例如向親友借）。
+ *   2026-12-22 起從 bp 改成 ppm，才能填到三位小數（最多四位）
  *   貸款有 [rateChanges] 時，這是撥款時的利率
 
  * @param startDate 質押：借款日；貸款：撥款日，之後每月同一天繳一期（31 號遇到小月算月底）
@@ -30,7 +31,7 @@ data class DebtRecord(
     val type: DebtType,
     val name: String,
     val principal: Long,
-    val annualRateBp: Long,
+    val annualRatePpm: Long,
     val startDate: LocalDate,
     val termMonths: Int? = null,
     val monthlyPayment: Long? = null,
@@ -48,10 +49,10 @@ data class DebtRecord(
  * 沒填時，有期數的貸款用「當時剩餘本金、新利率、剩下的期數」重算本息平均攤還，
  * 沒期數的貸款沿用原本的月付金。
  *
- * @param annualRateBp 新的年利率，bp
+ * @param annualRatePpm 新的年利率，ppm
  */
 data class RateChange(
     val effectiveDate: LocalDate,
-    val annualRateBp: Long,
+    val annualRatePpm: Long,
     val monthlyPayment: Long? = null
 )

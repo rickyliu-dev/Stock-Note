@@ -17,7 +17,7 @@ import kotlinx.datetime.LocalDate
  * @param monthlyIsComputed 貸款月付金是用期數算的（不是自己填的）
  * @param paymentsMade 貸款已繳幾期
  * @param payoffDate 貸款預計還清日
- * @param currentRateBp 現在的年利率（貸款照利率調整；質押就是填的利率）
+ * @param currentRatePpm 現在的年利率（貸款照利率調整；質押就是填的利率）
  * @param lastRateChange 貸款已經套用的最近一次利率調整；沒調整過時 null
  * @param upcomingRateChange 貸款還沒套用的下一次利率調整（先記好的）；沒有時 null
  * @param price 質押股票現價（沒填股票或沒有報價時 null）
@@ -31,7 +31,7 @@ data class DebtRow(
     val monthlyIsComputed: Boolean,
     val paymentsMade: Int,
     val payoffDate: LocalDate?,
-    val currentRateBp: Long,
+    val currentRatePpm: Long,
     val lastRateChange: RateChange?,
     val upcomingRateChange: RateChange?,
     val price: BigDecimal?,
@@ -60,7 +60,7 @@ data class DebtRow(
                 monthlyIsComputed = loan?.paymentIsComputed == true,
                 paymentsMade = loan?.paymentsMade ?: 0,
                 payoffDate = DebtCalculator.payoffDate(record),
-                currentRateBp = loan?.annualRateBp ?: record.annualRateBp,
+                currentRatePpm = loan?.annualRatePpm ?: record.annualRatePpm,
                 lastRateChange = lastChange,
                 upcomingRateChange = record.rateChanges.firstOrNull { change ->
                     lastChange == null || change.effectiveDate > lastChange.effectiveDate

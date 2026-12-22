@@ -6,7 +6,7 @@ import kotlinx.datetime.LocalDate
 /** 存檔前檢查並整理一筆負債（2026-12-18）。不合法時丟 HedgeInputException，訊息直接顯示在對話框 */
 object DebtValidator {
 
-    const val MAX_RATE_BP = 10_000L
+    const val MAX_RATE_PPM = 1_000_000L
 
     fun normalize(record: DebtRecord): DebtRecord {
         val name = record.name.trim()
@@ -14,7 +14,7 @@ object DebtValidator {
         if (record.principal <= 0L) {
             throw HedgeInputException(if (record.type == DebtType.PLEDGE) "借款金額要大於 0" else "本金要大於 0")
         }
-        if (record.annualRateBp !in 0L..MAX_RATE_BP) throw HedgeInputException("年利率要在 0% 到 100% 之間")
+        if (record.annualRatePpm !in 0L..MAX_RATE_PPM) throw HedgeInputException("年利率要在 0% 到 100% 之間")
         return when (record.type) {
             DebtType.PLEDGE -> {
                 val symbol = record.pledgedSymbol?.trim()?.uppercase()?.takeIf { it.isNotEmpty() }
@@ -64,7 +64,7 @@ object DebtValidator {
         if (change.effectiveDate <= startDate) {
             throw HedgeInputException("利率調整的生效日要在撥款日（$startDate）之後")
         }
-        if (change.annualRateBp !in 0L..MAX_RATE_BP) throw HedgeInputException("新的年利率要在 0% 到 100% 之間")
+        if (change.annualRatePpm !in 0L..MAX_RATE_PPM) throw HedgeInputException("新的年利率要在 0% 到 100% 之間")
         change.monthlyPayment?.let {
             if (it <= 0L) throw HedgeInputException("調整後的月付金要大於 0，不知道可以留空")
         }

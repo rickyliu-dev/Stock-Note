@@ -59,7 +59,7 @@ class CheckMaintenanceAlertsUseCaseTest {
         type = DebtType.PLEDGE,
         name = "質押$id",
         principal = principal,
-        annualRateBp = 398L,
+        annualRatePpm = 39_800L,
         startDate = LocalDate(2026, 1, 1),
         pledgedSymbol = symbol,
         pledgedShares = shares

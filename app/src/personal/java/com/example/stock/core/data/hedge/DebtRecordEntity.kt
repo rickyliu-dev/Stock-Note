@@ -4,7 +4,7 @@ import androidx.room.Entity
 import androidx.room.PrimaryKey
 
 /**
- * debt_record 表（v26，2026-12-18）：質押和貸款，一筆一列。
+ * debt_record 表（v26，2026-12-18；v32 年利率改成 ppm）：質押和貸款，一筆一列。
  * type 存 DebtType 的名字（PLEDGE／LOAN）；日期存 ISO 字串 yyyy-MM-dd。
  * 質押的 termMonths、monthlyPayment 是 null；貸款的 pledgedSymbol、pledgedShares 是 null。
  */
@@ -16,8 +16,8 @@ data class DebtRecordEntity(
     val name: String,
     /** 質押：目前借款；貸款：原始本金（元） */
     val principal: Long,
-    /** 年利率 bp（2.4% → 240） */
-    val annualRateBp: Long,
+    /** 年利率 ppm（2.4% → 24000、0.775% → 7750）；v32 以前是 bp 欄位 annualRateBp */
+    val annualRatePpm: Long,
     val startDate: String,
     val termMonths: Int?,
     /** 自己填的月付金；null = 用期數算 */

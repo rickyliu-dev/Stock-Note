@@ -5,7 +5,7 @@ package com.example.stock.core.domain.debt
  *
  * @param paymentsMade 已繳幾期（提早還清時停在還清那一期）
  * @param balance 剩餘本金（元）
- * @param annualRateBp 下一期用的年利率，bp
+ * @param annualRatePpm 下一期用的年利率，ppm
  * @param payment 下一期的月付金；沒期數也沒月付金時 null
  * @param paymentIsComputed 月付金是用期數算的（不是自己填的）
  * @param lastRateChange 已經套用的最近一次利率調整；沒調整過時 null
@@ -13,7 +13,7 @@ package com.example.stock.core.domain.debt
 data class LoanStatus(
     val paymentsMade: Int,
     val balance: Long,
-    val annualRateBp: Long,
+    val annualRatePpm: Long,
     val payment: Long?,
     val paymentIsComputed: Boolean,
     val lastRateChange: RateChange?

@@ -12,7 +12,7 @@ class DebtCalculatorTest {
         type = DebtType.LOAN,
         name = "信貸",
         principal = 300_000L,
-        annualRateBp = 240L,
+        annualRatePpm = 24_000L,
         startDate = LocalDate(2026, 1, 15),
         termMonths = 84
     )
@@ -21,7 +21,7 @@ class DebtCalculatorTest {
         type = DebtType.PLEDGE,
         name = "元大質押",
         principal = 500_000L,
-        annualRateBp = 398L,
+        annualRatePpm = 39_800L,
         startDate = LocalDate(2026, 11, 1),
         pledgedSymbol = "0050",
         pledgedShares = 5_000L
@@ -30,7 +30,7 @@ class DebtCalculatorTest {
     @Test
     fun `本息平均攤還的月付金`() {
         // 300,000 × 0.002 ÷ (1 − 1.002^−84) = 3,883.39
-        assertEquals(3_883L, DebtCalculator.amortizedPayment(300_000L, 240L, 84))
+        assertEquals(3_883L, DebtCalculator.amortizedPayment(300_000L, 24_000L, 84))
         assertEquals(3_883L, DebtCalculator.monthlyPayment(loan))
     }
 
@@ -89,7 +89,7 @@ class DebtCalculatorTest {
             type = DebtType.LOAN,
             name = "向朋友借",
             principal = 8_000L,
-            annualRateBp = 0L,
+            annualRatePpm = 0L,
             startDate = LocalDate(2026, 6, 1),
             monthlyPayment = 1_000L
         )
@@ -109,7 +109,7 @@ class DebtCalculatorTest {
 
     @Test
     fun `月付金不夠付利息時算不出還清日`() {
-        val short = loan.copy(principal = 100_000L, annualRateBp = 1_200L, termMonths = null, monthlyPayment = 500L)
+        val short = loan.copy(principal = 100_000L, annualRatePpm = 120_000L, termMonths = null, monthlyPayment = 500L)
         assertNull(DebtCalculator.payoffDate(short))
     }
 
