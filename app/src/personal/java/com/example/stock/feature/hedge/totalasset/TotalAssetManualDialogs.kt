@@ -15,12 +15,15 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.example.stock.core.domain.hedge.calc.HedgeMonthPaging
 import com.example.stock.core.domain.totalasset.TotalAssetHistory
 import com.example.stock.core.domain.totalasset.TotalAssetHistoryFilter
 import com.example.stock.core.domain.totalasset.TotalAssetSnapshot
@@ -30,6 +33,7 @@ import com.example.stock.feature.hedge.common.HedgeDateField
 import com.example.stock.feature.hedge.common.HedgeFormat
 import com.example.stock.feature.hedge.common.HedgeHint
 import com.example.stock.feature.hedge.common.HedgeLabelValue
+import com.example.stock.feature.hedge.common.HedgeMonthPager
 import com.example.stock.feature.hedge.common.HedgeNumberField
 import kotlinx.datetime.LocalDate
 
@@ -114,6 +118,7 @@ fun ManualTotalAssetDialog(
 /**
  * 過去紀錄清單（2026-12-22，區間漲跌右上時鐘）：由新到舊，可以篩全部／自動／手動（記住上次選的）。
  * 手動紀錄可以修改、刪除（刪除前確認）；自動紀錄只能看。
+ * 2026-12-23：一頁一個月，左右箭頭換到有紀錄的年月（和可用資金頁的表格共用 HedgeMonthPager）。
  *
  * @param history 全部紀錄（同一天有手動時只有手動那筆），由新到舊
  * @param recordedDates App 自動存過的日子（刪手動紀錄時提示會改用自動那筆）
@@ -130,7 +135,11 @@ fun TotalAssetHistoryDialog(
     onDismiss: () -> Unit
 ) {
     var deleting by remember { mutableStateOf<TotalAssetSnapshot?>(null) }
+    // null = 最新的月份；換篩選後那個月沒有紀錄時，改看比它早的最近一個月
+    var selectedMonth by rememberSaveable { mutableStateOf<String?>(null) }
     val rows = TotalAssetHistory.filter(history, filter)
+    val months = rows.map { HedgeMonthPaging.monthOf(it.date) }.distinct()
+    val current = HedgeMonthPaging.currentMonth(months, selectedMonth)
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -146,7 +155,7 @@ fun TotalAssetHistoryDialog(
                         )
                     }
                 }
-                if (rows.isEmpty()) {
+                if (current == null) {
                     HedgeHint(
                         when (filter) {
                             TotalAssetHistoryFilter.MANUAL -> "還沒有手動紀錄，按「記一筆」補過去的資產。"
@@ -154,16 +163,25 @@ fun TotalAssetHistoryDialog(
                         }
                     )
                 } else {
-                    // 對話框裡不放 LazyColumn（AlertDialog 會量內容高度，LazyColumn 不支援），一天一筆的量直接排
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 420.dp)
-                            .verticalScroll(rememberScrollState())
-                    ) {
-                        rows.forEach { row ->
-                            HistoryRow(row = row, onEdit = { onEdit(row) }, onDelete = { deleting = row })
-                            HorizontalDivider()
+                    HedgeMonthPager(
+                        current = current,
+                        byYear = false,
+                        page = HedgeMonthPaging.page(months, current, byYear = false),
+                        onSelect = { month -> selectedMonth = month.takeIf { it != months.first() } }
+                    )
+                    // 換月份時捲回最上面
+                    key(current) {
+                        // 對話框裡不放 LazyColumn（AlertDialog 會量內容高度，LazyColumn 不支援），一頁最多一個月，直接排
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 370.dp)
+                                .verticalScroll(rememberScrollState())
+                        ) {
+                            rows.filter { HedgeMonthPaging.monthOf(it.date) == current }.forEach { row ->
+                                HistoryRow(row = row, onEdit = { onEdit(row) }, onDelete = { deleting = row })
+                                HorizontalDivider()
+                            }
                         }
                     }
                 }
