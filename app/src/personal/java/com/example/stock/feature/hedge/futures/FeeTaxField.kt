@@ -1,11 +1,14 @@
 package com.example.stock.feature.hedge.futures
 
+import kotlinx.serialization.Serializable
+
 /**
  * 對話框裡一個「自動帶入、可以手動改」的金額欄位（卡 31）。
  *
  * @param text 目前顯示的文字
  * @param edited 使用者改過這一欄；改過之後就不再被自動帶入的值覆蓋
  */
+@Serializable
 data class FeeTaxField(
     val text: String = "",
     val edited: Boolean = false

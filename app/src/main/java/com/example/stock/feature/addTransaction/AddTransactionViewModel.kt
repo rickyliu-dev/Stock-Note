@@ -43,12 +43,13 @@ class AddTransactionViewModel @Inject constructor(
     marketAvailability: MarketAvailability,
     private val calculateTransactionUseCase: CalculateTransactionUseCase,
     private val dateProvider: DateProvider,
-    savedStateHandle: SavedStateHandle
+    private val savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
     companion object {
         private const val NAV_ARG_NONE = "none"
         private const val NAV_ARG_NULL = "null"
+        private const val KEY_DRAFT = "add_transaction_draft"
     }
 
     private val initialSymbol: String? = savedStateHandle.get<String>(AllScreens.ARG_SYMBOL)
@@ -67,15 +68,26 @@ class AddTransactionViewModel @Inject constructor(
 
     private var isInitialLoading = true
 
-    var uiState by mutableStateOf(AddTransactionUiState())
-        private set
+    private var _uiState by mutableStateOf(AddTransactionUiState())
+
+    /** 每次改都留一份在 savedStateHandle：App 在背景被系統收掉，回來時填到一半的還在（2026-12-23） */
+    var uiState: AddTransactionUiState
+        get() = _uiState
+        private set(value) {
+            _uiState = value
+            if (!value.isLoading) savedStateHandle[KEY_DRAFT] = value.toDraft()
+        }
 
     private var settingFeeRate = MarketConstants.Taiwan.DEFAULT_FEE_RATE.toDouble()
     private var settingDiscount = MarketConstants.Taiwan.DISCOUNT.toDouble()
     private var settingMinFee = MarketConstants.Taiwan.DEFAULT_MIN_FEE.toDouble()
 
     init {
-        if (transactionId != -1L) {
+        val draft = AddTransactionUiState.fromDraft(savedStateHandle.get<String>(KEY_DRAFT))
+        if (draft != null) {
+            uiState = draft
+            isInitialLoading = false
+        } else if (transactionId != -1L) {
             loadTransactionData()
         } else {
             val today = dateProvider.today()
@@ -101,23 +113,31 @@ class AddTransactionViewModel @Inject constructor(
                 repository.getAccountFlowById(id)
             }
 
+            // 接回填到一半的內容時，第一次讀到費率不重算，手動改過的手續費才不會被蓋掉
+            var keepTypedFee = draft != null
             combine(
                 settingsRepository.twSettingsFlow,
                 accountFlow
             ) { settings, account ->
-                settingFeeRate = settings.feeRate.toDoubleOrNull() ?: MarketConstants.Taiwan.DEFAULT_FEE_RATE.toDouble()
-                settingDiscount = settings.discount.toDoubleOrNull() ?: MarketConstants.Taiwan.DISCOUNT.toDouble()
-                settingMinFee = settings.minFee.toDoubleOrNull() ?: MarketConstants.Taiwan.DEFAULT_MIN_FEE.toDouble()
-                
+                val feeRate = settings.feeRate.toDoubleOrNull() ?: MarketConstants.Taiwan.DEFAULT_FEE_RATE.toDouble()
+                val discount = settings.discount.toDoubleOrNull() ?: MarketConstants.Taiwan.DISCOUNT.toDouble()
+                val minFee = settings.minFee.toDoubleOrNull() ?: MarketConstants.Taiwan.DEFAULT_MIN_FEE.toDouble()
+                val feeChanged = feeRate != settingFeeRate || discount != settingDiscount || minFee != settingMinFee
+                settingFeeRate = feeRate
+                settingDiscount = discount
+                settingMinFee = minFee
+
                 uiState = uiState.copy(isCashManagementEnabled = account?.isCashManagementEnabled ?: false)
                 
-                if (!isInitialLoading && transactionId == -1L) {
+                // 費率真的變了才重算（2026-12-23）：只是別的設定或帳戶更新時，手動改過的手續費、總額不動
+                if (feeChanged && !keepTypedFee && !isInitialLoading && transactionId == -1L) {
                     onPriceOrSharesChanged()
                 }
+                keepTypedFee = false
             }.collect {}
         }
 
-        if (transactionId == -1L && initialSymbol == "CASH") {
+        if (draft == null && transactionId == -1L && initialSymbol == "CASH") {
             uiState = uiState.copy(type = TransactionType.DEPOSIT)
         }
     }

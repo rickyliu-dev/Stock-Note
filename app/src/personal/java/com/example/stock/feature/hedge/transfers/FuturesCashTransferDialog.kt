@@ -7,8 +7,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
+import com.example.stock.core.ui.component.LocalDateSaver
 import com.example.stock.core.ui.component.SelectChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -17,7 +17,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import com.example.stock.core.domain.hedge.calc.ShortProfitRewardCalculator
 import com.example.stock.core.domain.hedge.model.FuturesCashTransferDirection
 import com.example.stock.core.domain.hedge.model.HedgeCashAccountRow
+import com.example.stock.core.ui.component.dialog.InputDialog
 import com.example.stock.feature.hedge.common.HedgeDateField
 import com.example.stock.feature.hedge.common.HedgeFormat
 import com.example.stock.feature.hedge.common.HedgeHint
@@ -66,16 +67,17 @@ fun FuturesCashTransferDialog(
         onResult: (String?) -> Unit
     ) -> Unit
 ) {
-    var date by remember { mutableStateOf(initialDate) }
-    var direction by remember { mutableStateOf(initialDirection) }
-    var amountText by remember { mutableStateOf(initialAmount?.toString().orEmpty()) }
-    var accountId by remember { mutableStateOf(initialAccountId) }
-    var note by remember { mutableStateOf(initialNote) }
-    var isShortProfit by remember { mutableStateOf(initialShortProfit) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var date by rememberSaveable(stateSaver = LocalDateSaver) { mutableStateOf(initialDate) }
+    var direction by rememberSaveable { mutableStateOf(initialDirection) }
+    var amountText by rememberSaveable { mutableStateOf(initialAmount?.toString().orEmpty()) }
+    var accountId by rememberSaveable { mutableStateOf(initialAccountId) }
+    var note by rememberSaveable { mutableStateOf(initialNote) }
+    var isShortProfit by rememberSaveable { mutableStateOf(initialShortProfit) }
+    var error by rememberSaveable { mutableStateOf<String?>(null) }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
+    InputDialog(
+        onDismiss = onDismiss,
+        input = listOf(date, direction, amountText, accountId, note, isShortProfit),
         title = { Text(title) },
         text = {
             Column(

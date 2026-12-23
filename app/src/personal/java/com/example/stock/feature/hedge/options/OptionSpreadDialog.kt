@@ -6,8 +6,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
+import com.example.stock.core.ui.component.LocalDateSaver
 import com.example.stock.core.ui.component.SelectChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -16,7 +16,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,6 +28,7 @@ import com.example.stock.core.domain.hedge.calc.Times100Parser
 import com.example.stock.core.domain.hedge.model.OptionRentConfig
 import com.example.stock.core.domain.hedge.model.OptionSpread
 import com.example.stock.core.domain.hedge.model.OptionSpreadType
+import com.example.stock.core.ui.component.dialog.InputDialog
 import com.example.stock.feature.hedge.common.HedgeDateField
 import com.example.stock.feature.hedge.common.HedgeFormat
 import com.example.stock.feature.hedge.common.HedgeHint
@@ -61,24 +62,24 @@ fun OptionSpreadDialog(
     strikeInterval: Long = OptionRentConfig.DEFAULT.strikeIntervalPoints,
     onConfirm: (input: OptionSpreadInput, onResult: (String?) -> Unit) -> Unit
 ) {
-    var openDate by remember { mutableStateOf(initial?.openDate ?: today) }
-    var type by remember { mutableStateOf(initial?.type ?: OptionSpreadType.CALL) }
-    var sellText by remember { mutableStateOf(initial?.sellStrike?.toString().orEmpty()) }
-    var buyText by remember { mutableStateOf(initial?.buyStrike?.toString().orEmpty()) }
-    var setsText by remember { mutableStateOf(initial?.sets?.toString() ?: "1") }
-    var premiumText by remember { mutableStateOf(initial?.premiumTimes100?.let { HedgeFormat.priceInput(it) }.orEmpty()) }
-    var closed by remember { mutableStateOf(startClosed || initial?.closeDate != null) }
-    var closeDate by remember { mutableStateOf(initial?.closeDate ?: today) }
+    var openDate by rememberSaveable(stateSaver = LocalDateSaver) { mutableStateOf(initial?.openDate ?: today) }
+    var type by rememberSaveable { mutableStateOf(initial?.type ?: OptionSpreadType.CALL) }
+    var sellText by rememberSaveable { mutableStateOf(initial?.sellStrike?.toString().orEmpty()) }
+    var buyText by rememberSaveable { mutableStateOf(initial?.buyStrike?.toString().orEmpty()) }
+    var setsText by rememberSaveable { mutableStateOf(initial?.sets?.toString() ?: "1") }
+    var premiumText by rememberSaveable { mutableStateOf(initial?.premiumTimes100?.let { HedgeFormat.priceInput(it) }.orEmpty()) }
+    var closed by rememberSaveable { mutableStateOf(startClosed || initial?.closeDate != null) }
+    var closeDate by rememberSaveable(stateSaver = LocalDateSaver) { mutableStateOf(initial?.closeDate ?: today) }
     // 只存兩腳加總；舊紀錄或再修改時，淨損益整筆放在賣方欄、買方欄空白（空白當 0）
-    var sellPnlText by remember { mutableStateOf(initial?.realizedPnl?.toString().orEmpty()) }
-    var buyPnlText by remember { mutableStateOf("") }
-    var note by remember { mutableStateOf(initial?.note.orEmpty()) }
+    var sellPnlText by rememberSaveable { mutableStateOf(initial?.realizedPnl?.toString().orEmpty()) }
+    var buyPnlText by rememberSaveable { mutableStateOf("") }
+    var note by rememberSaveable { mutableStateOf(initial?.note.orEmpty()) }
     // 結算日：預設進場日後的下一個週三；自己改過（或舊資料已有）就不再跟著進場日變
-    var expiryDate by remember {
+    var expiryDate by rememberSaveable(stateSaver = LocalDateSaver) {
         mutableStateOf(initial?.expiryDate ?: OptionExpiryDefaults.nextWednesday(initial?.openDate ?: today))
     }
-    var expiryEdited by remember { mutableStateOf(initial?.expiryDate != null) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var expiryEdited by rememberSaveable { mutableStateOf(initial?.expiryDate != null) }
+    var error by rememberSaveable { mutableStateOf<String?>(null) }
 
     val title = when {
         initial == null -> "新增收租價差"
@@ -86,8 +87,27 @@ fun OptionSpreadDialog(
         else -> "修改收租價差"
     }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
+    val input = OptionSpreadInput(
+        id = initial?.id ?: 0L,
+        openDate = openDate,
+        type = type,
+        sellStrikeText = sellText,
+        buyStrikeText = buyText,
+        setsText = setsText,
+        premiumText = premiumText,
+        closed = closed,
+        closeDate = closeDate,
+        sellPnlText = sellPnlText,
+        buyPnlText = buyPnlText,
+        note = note,
+        takeProfitDate = initial?.takeProfitDate,
+        takeProfitAmount = initial?.takeProfitAmount,
+        expiryDate = expiryDate
+    )
+
+    InputDialog(
+        onDismiss = onDismiss,
+        input = input,
         title = { Text(title) },
         text = {
             Column(
@@ -172,26 +192,7 @@ fun OptionSpreadDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = {
-                val input = OptionSpreadInput(
-                    id = initial?.id ?: 0L,
-                    openDate = openDate,
-                    type = type,
-                    sellStrikeText = sellText,
-                    buyStrikeText = buyText,
-                    setsText = setsText,
-                    premiumText = premiumText,
-                    closed = closed,
-                    closeDate = closeDate,
-                    sellPnlText = sellPnlText,
-                    buyPnlText = buyPnlText,
-                    note = note,
-                    takeProfitDate = initial?.takeProfitDate,
-                    takeProfitAmount = initial?.takeProfitAmount,
-                    expiryDate = expiryDate
-                )
-                onConfirm(input) { error = it }
-            }) { Text("儲存") }
+            TextButton(onClick = { onConfirm(input) { error = it } }) { Text("儲存") }
         },
         dismissButton = {
             Row {

@@ -9,8 +9,10 @@ import com.example.stock.core.domain.debt.RateChange
 import com.example.stock.feature.hedge.common.HedgeFormat
 import com.example.stock.feature.hedge.common.HedgeInputParser
 import kotlinx.datetime.LocalDate
+import kotlinx.serialization.Serializable
 
 /** 對話框裡的文字欄位（2026-12-18）。存檔時用 [parse] 轉成 DebtRecord，格式不對丟 HedgeInputException */
+@Serializable
 data class DebtForm(
     val type: DebtType,
     val name: String = "",
@@ -95,6 +97,7 @@ data class DebtForm(
 }
 
 /** 新增一次利率調整時的文字欄位（2026-12-20）。格式不對或不合理時 [parse] 丟 HedgeInputException */
+@Serializable
 data class RateChangeForm(
     val effectiveDate: LocalDate,
     val rateText: String = "",
@@ -120,6 +123,7 @@ fun List<RateChange>.withRateChange(change: RateChange): List<RateChange> =
 
 
 /** 新增一次剩餘本金校正時的文字欄位（2026-12-22）。格式不對或不合理時 [parse] 丟 HedgeInputException */
+@Serializable
 data class CorrectionForm(
     val date: LocalDate,
     val balanceText: String = ""

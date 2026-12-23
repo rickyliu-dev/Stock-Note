@@ -18,9 +18,11 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,12 +32,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.stock.core.domain.hedge.model.HedgeRules
 import com.example.stock.core.ui.component.AutoSaveNote
 import com.example.stock.core.ui.component.dialog.DiscardChangesDialog
+import com.example.stock.core.ui.component.jsonSaver
 import com.example.stock.core.ui.theme.SettingHeader
 import com.example.stock.feature.hedge.common.HedgeConfirmDialog
 import com.example.stock.feature.hedge.common.HedgeFormat
 import com.example.stock.feature.hedge.common.HedgeHint
 import com.example.stock.feature.hedge.common.HedgeNumberField
 import com.example.stock.feature.hedge.common.HedgeScaffold
+import kotlinx.serialization.Serializable
 
 /**
  * 規則參數頁（避險功能架構 5.5、8.4）：編輯區間、目標、觸發幅度、維持率門檻，
@@ -51,13 +55,22 @@ fun HedgeRulesScreen(
     var showResetConfirm by remember { mutableStateOf(false) }
     val rules = uiState.rules
 
-    // 資料庫裡的規則變了（例如恢復預設）就重新帶入輸入欄位
-    var editingForm by remember(rules) { mutableStateOf(rules?.let { HedgeRulesForm.from(it) }) }
-    var error by remember(rules) { mutableStateOf<String?>(null) }
+    var editingForm by rememberSaveable(stateSaver = jsonSaver<HedgeRulesForm?>()) { mutableStateOf(null) }
+    var error by rememberSaveable { mutableStateOf<String?>(null) }
+    // 資料庫裡的規則變了（例如恢復預設）就重新帶入輸入欄位。記著帶入的是哪一份規則（2026-12-23）：
+    // App 在背景被系統收掉再回來時規則沒變，就留著還沒存的輸入
+    var loadedRules by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(rules) {
+        if (rules != null && rules.toString() != loadedRules) {
+            editingForm = HedgeRulesForm.from(rules)
+            loadedRules = rules.toString()
+            error = null
+        }
+    }
     var discardReason by remember { mutableStateOf<String?>(null) }
     // 2026-12-17：空單比例預設組的對話框；2026-12-18 出金門檻預設組共用
-    var presetDialog by remember { mutableStateOf<PresetDialog?>(null) }
-    var presetDialogError by remember { mutableStateOf<String?>(null) }
+    var presetDialog by rememberSaveable(stateSaver = jsonSaver<PresetDialog?>()) { mutableStateOf<PresetDialog?>(null) }
+    var presetDialogError by rememberSaveable { mutableStateOf<String?>(null) }
 
     // 雜項 15：離開時先驗證並儲存，成功才離開；不合法時問「放棄修改？」
     val saveAndExit: () -> Unit = {
@@ -389,11 +402,15 @@ fun HedgeRulesScreen(
 private enum class PresetKind { RATIO, WITHDRAW }
 
 /** 規則參數頁上的預設組對話框 */
+@Serializable
 private sealed interface PresetDialog {
     val kind: PresetKind
 
+    @Serializable
     data class Add(override val kind: PresetKind) : PresetDialog
+    @Serializable
     data class Rename(override val kind: PresetKind, val id: Long, val name: String) : PresetDialog
+    @Serializable
     data class Delete(override val kind: PresetKind, val id: Long, val name: String) : PresetDialog
 }
 

@@ -29,6 +29,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,6 +48,7 @@ import com.example.stock.core.domain.hedge.model.FuturesPosition
 import com.example.stock.core.domain.hedge.model.FuturesPositionValuation
 import com.example.stock.core.domain.hedge.model.FuturesPriceSource
 import com.example.stock.core.domain.hedge.model.FuturesSide
+import com.example.stock.core.ui.component.jsonSaver
 import com.example.stock.core.ui.theme.LossColor
 import com.example.stock.core.ui.theme.ProfitColor
 import com.example.stock.feature.hedge.common.HedgeConfirmDialog
@@ -83,10 +85,11 @@ fun FuturesPositionsScreen(
     }
     var selectedTab by remember { mutableIntStateOf(0) }
 
-    var formToEdit by remember { mutableStateOf<FuturesPositionForm?>(null) }
-    var positionToClose by remember { mutableStateOf<FuturesPosition?>(null) }
+    var formToEdit by rememberSaveable(stateSaver = jsonSaver<FuturesPositionForm?>()) { mutableStateOf<FuturesPositionForm?>(null) }
+    // 記 id 不記整筆：App 在背景被收掉再回來時，平倉對話框才開得回來
+    var positionIdToClose by rememberSaveable { mutableStateOf<Long?>(null) }
     var positionToDelete by remember { mutableStateOf<FuturesPosition?>(null) }
-    var contractMonthToPrice by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var contractMonthToPrice by rememberSaveable { mutableStateOf<Pair<String, String>?>(null) }
 
     HedgeScaffold(
         title = "期貨部位",
@@ -135,7 +138,7 @@ fun FuturesPositionsScreen(
                 selectedTab == 0 -> OpenPositionList(
                     uiState = uiState,
                     onEditPrice = { code, month -> contractMonthToPrice = code to month },
-                    onClose = { positionToClose = it },
+                    onClose = { positionIdToClose = it.id },
                     onEdit = { formToEdit = FuturesPositionForm.from(it) },
                     onDelete = { positionToDelete = it }
                 )
@@ -163,7 +166,7 @@ fun FuturesPositionsScreen(
         )
     }
 
-    positionToClose?.let { position ->
+    uiState.open.firstOrNull { it.position.id == positionIdToClose }?.position?.let { position ->
         ClosePositionDialog(
             position = position,
             prefill = ExpiredPositionDetector.closePrefill(
@@ -173,12 +176,12 @@ fun FuturesPositionsScreen(
                     it.contractCode == position.contractCode && it.contractMonth == position.contractMonth
                 }
             ),
-            onDismiss = { positionToClose = null },
+            onDismiss = { positionIdToClose = null },
             spec = uiState.specs.firstOrNull { it.code == position.contractCode },
             onConfirm = { lotsText, date, priceText, feeText, taxText, onResult ->
                 viewModel.closePosition(position.id, lotsText, date, priceText, feeText, taxText) { error ->
                     onResult(error)
-                    if (error == null) positionToClose = null
+                    if (error == null) positionIdToClose = null
                 }
             }
         )

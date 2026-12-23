@@ -32,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -78,10 +79,10 @@ fun TotalAssetContent(
     viewModel: TotalAssetViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    // 2026-12-22：手動紀錄的對話框；editingManual 是修改中的那筆，addingManual 是新增
-    var showingHistory by remember { mutableStateOf(false) }
-    var addingManual by remember { mutableStateOf(false) }
-    var editingManual by remember { mutableStateOf<TotalAssetSnapshot?>(null) }
+    // 2026-12-22：手動紀錄的對話框；editingManualDate 是修改中那筆的日期，addingManual 是新增
+    var showingHistory by rememberSaveable { mutableStateOf(false) }
+    var addingManual by rememberSaveable { mutableStateOf(false) }
+    var editingManualDate by rememberSaveable { mutableStateOf<String?>(null) }
 
     if (!uiState.isLoaded) {
         Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
@@ -140,13 +141,14 @@ fun TotalAssetContent(
             recordedDates = uiState.recordedDates,
             filter = uiState.historyFilter,
             onFilterSelected = viewModel::selectHistoryFilter,
-            onEdit = { editingManual = it },
+            onEdit = { editingManualDate = it.date.toString() },
             onDelete = viewModel::deleteManualEntry,
             onAdd = { addingManual = true },
             onDismiss = { showingHistory = false }
         )
     }
     val today = uiState.today
+    val editingManual = uiState.history.firstOrNull { it.manual && it.date.toString() == editingManualDate }
     if (today != null && (addingManual || editingManual != null)) {
         ManualTotalAssetDialog(
             today = today,
@@ -155,7 +157,7 @@ fun TotalAssetContent(
             recordedDates = uiState.recordedDates,
             onDismiss = {
                 addingManual = false
-                editingManual = null
+                editingManualDate = null
             },
             onConfirm = viewModel::saveManualEntry
         )

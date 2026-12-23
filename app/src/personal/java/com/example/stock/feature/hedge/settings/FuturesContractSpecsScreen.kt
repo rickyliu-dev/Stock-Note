@@ -24,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,6 +35,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.stock.core.domain.hedge.model.FuturesContractSpec
 import com.example.stock.core.ui.component.AutoSaveNote
 import com.example.stock.core.ui.component.dialog.DiscardChangesDialog
+import com.example.stock.core.ui.component.dialog.InputDialogProperties
 import com.example.stock.feature.hedge.common.HedgeConfirmDialog
 import com.example.stock.feature.hedge.common.HedgeFormat
 import com.example.stock.feature.hedge.common.HedgeHint
@@ -53,7 +55,7 @@ fun FuturesContractSpecsScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    var specToEdit by remember { mutableStateOf<FuturesContractSpec?>(null) }
+    var editingCode by rememberSaveable { mutableStateOf<String?>(null) }
     var specToDelete by remember { mutableStateOf<FuturesContractSpec?>(null) }
 
     HedgeScaffold(title = "契約設定", onBack = onBack, snackbarHostState = snackbarHostState) { padding ->
@@ -77,21 +79,21 @@ fun FuturesContractSpecsScreen(
             items(uiState.specs, key = { it.code }) { spec ->
                 ContractSpecCard(
                     spec = spec,
-                    onEdit = { specToEdit = spec },
+                    onEdit = { editingCode = spec.code },
                     onDelete = { specToDelete = spec }
                 )
             }
         }
     }
 
-    specToEdit?.let { spec ->
+    uiState.specs.firstOrNull { it.code == editingCode }?.let { spec ->
         ContractSpecDialog(
             spec = spec,
-            onDismiss = { specToEdit = null },
+            onDismiss = { editingCode = null },
             onConfirm = { multiplierText, marginText, quoteCodeText, marginAutoUpdate, feeText, taxRateText, onResult ->
                 viewModel.save(spec, multiplierText, marginText, quoteCodeText, marginAutoUpdate, feeText, taxRateText) { error ->
                     onResult(error)
-                    if (error == null) specToEdit = null
+                    if (error == null) editingCode = null
                 }
             }
         )
@@ -165,18 +167,18 @@ private fun ContractSpecDialog(
         onResult: (String?) -> Unit
     ) -> Unit
 ) {
-    var multiplierText by remember { mutableStateOf(spec.multiplier.toString()) }
-    var marginText by remember {
+    var multiplierText by rememberSaveable { mutableStateOf(spec.multiplier.toString()) }
+    var marginText by rememberSaveable {
         mutableStateOf(if (spec.originalMarginPerLot > 0L) spec.originalMarginPerLot.toString() else "")
     }
-    var quoteCodeText by remember { mutableStateOf(spec.quoteCode.orEmpty()) }
-    var marginAutoUpdate by remember { mutableStateOf(spec.marginAutoUpdate) }
-    var feeText by remember { mutableStateOf(if (spec.feePerLot > 0L) spec.feePerLot.toString() else "") }
-    var taxRateText by remember { mutableStateOf(HedgeFormat.ppmAsPercent(spec.taxRatePpm)) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var quoteCodeText by rememberSaveable { mutableStateOf(spec.quoteCode.orEmpty()) }
+    var marginAutoUpdate by rememberSaveable { mutableStateOf(spec.marginAutoUpdate) }
+    var feeText by rememberSaveable { mutableStateOf(if (spec.feePerLot > 0L) spec.feePerLot.toString() else "") }
+    var taxRateText by rememberSaveable { mutableStateOf(HedgeFormat.ppmAsPercent(spec.taxRatePpm)) }
+    var error by rememberSaveable { mutableStateOf<String?>(null) }
     var discardReason by remember { mutableStateOf<String?>(null) }
 
-    // 雜項 15：按返回、點外面或「完成」都先儲存；成功由呼叫端關閉對話框，不合法時問「放棄修改？」
+    // 雜項 15：按返回或「完成」都先儲存（2026-12-23 起點外面不會關）；成功由呼叫端關閉對話框，不合法時問「放棄修改？」
     val saveAndClose: () -> Unit = {
         onConfirm(multiplierText, marginText, quoteCodeText, marginAutoUpdate, feeText, taxRateText) { result ->
             if (result != null) {
@@ -199,6 +201,7 @@ private fun ContractSpecDialog(
 
     AlertDialog(
         onDismissRequest = saveAndClose,
+        properties = InputDialogProperties,
         title = { Text("${spec.code}　${spec.displayName}") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

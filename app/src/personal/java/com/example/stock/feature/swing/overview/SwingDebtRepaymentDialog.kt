@@ -7,19 +7,20 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.stock.core.domain.swing.model.SwingDebtStatus
+import com.example.stock.core.ui.component.LocalDateSaver
+import com.example.stock.core.ui.component.dialog.InputDialog
 import com.example.stock.feature.swing.common.SwingDateField
 import com.example.stock.feature.swing.common.SwingFormat
 import com.example.stock.feature.swing.common.SwingHint
@@ -38,15 +39,16 @@ fun SwingDebtRepaymentDialog(
     onLinkExisting: (transactionId: Long, onResult: (String?) -> Unit) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var useExisting by remember { mutableStateOf(false) }
-    var date by remember { mutableStateOf(initialDate) }
-    var amountText by remember { mutableStateOf(status.outstandingDebt.takeIf { it > 0L }?.toString().orEmpty()) }
-    var selectedId by remember { mutableStateOf(status.linkableWithdrawals.firstOrNull()?.transactionId) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var useExisting by rememberSaveable { mutableStateOf(false) }
+    var date by rememberSaveable(stateSaver = LocalDateSaver) { mutableStateOf(initialDate) }
+    var amountText by rememberSaveable { mutableStateOf(status.outstandingDebt.takeIf { it > 0L }?.toString().orEmpty()) }
+    var selectedId by rememberSaveable { mutableStateOf(status.linkableWithdrawals.firstOrNull()?.transactionId) }
+    var error by rememberSaveable { mutableStateOf<String?>(null) }
     val onResult: (String?) -> Unit = { result -> if (result == null) onDismiss() else error = result }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
+    InputDialog(
+        onDismiss = onDismiss,
+        input = listOf(useExisting, date, amountText, selectedId),
         title = { Text("償還欠帳") },
         text = {
             Column(

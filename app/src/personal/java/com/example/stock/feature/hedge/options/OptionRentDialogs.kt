@@ -14,6 +14,9 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -22,6 +25,7 @@ import com.example.stock.core.domain.hedge.model.OptionIncomeTransferKind
 import com.example.stock.core.domain.hedge.model.OptionRentConfig
 import com.example.stock.core.domain.hedge.model.OptionSpread
 import com.example.stock.core.domain.hedge.model.OptionSpreadRow
+import com.example.stock.core.ui.component.dialog.InputDialog
 import com.example.stock.feature.hedge.common.HedgeConfirmDialog
 import com.example.stock.feature.hedge.common.HedgeFormat
 import com.example.stock.feature.hedge.common.HedgeHint
@@ -30,12 +34,14 @@ import com.example.stock.feature.hedge.common.HedgeNumberField
 /**
  * 選擇權收租的對話框開關（卡 57）。原本放在選擇權收租頁裡，
  * 避險頁改版後選擇權變成避險頁的分頁，設定頁也要開「收租參數」，所以抽出來共用。
+ *
+ * 要填東西的對話框記 id 不記整筆（2026-12-23）：App 在背景被系統收掉再回來時，用 [Saver] 開回原本那個。
  */
 @Stable
 class OptionRentDialogState {
     var adding by mutableStateOf(false)
-    var editing by mutableStateOf<OptionSpread?>(null)
-    var closing by mutableStateOf<OptionSpread?>(null)
+    var editingId by mutableStateOf<Long?>(null)
+    var closingId by mutableStateOf<Long?>(null)
     var confirmDeleteSpread by mutableStateOf<OptionSpread?>(null)
     var showConfig by mutableStateOf(false)
 
@@ -43,14 +49,34 @@ class OptionRentDialogState {
     var enteringIndex by mutableStateOf(false)
     var transferKind by mutableStateOf<OptionIncomeTransferKind?>(null)
     var confirmDeleteTransfer by mutableStateOf<OptionIncomeTransfer?>(null)
-    var takingProfit by mutableStateOf<OptionSpreadRow?>(null)
+    var takingProfitId by mutableStateOf<Long?>(null)
 
     /** 可用資金詳細頁的「記錄取利」：有好幾組未平倉時先選哪一組 */
     var pickingTakeProfit by mutableStateOf(false)
+
+    companion object {
+        val Saver: Saver<OptionRentDialogState, Any> = listSaver(
+            save = {
+                listOf(it.adding, it.editingId, it.closingId, it.showConfig, it.enteringIndex, it.transferKind, it.takingProfitId)
+            },
+            restore = { saved ->
+                OptionRentDialogState().apply {
+                    adding = saved[0] as Boolean
+                    editingId = saved[1] as Long?
+                    closingId = saved[2] as Long?
+                    showConfig = saved[3] as Boolean
+                    enteringIndex = saved[4] as Boolean
+                    transferKind = saved[5] as OptionIncomeTransferKind?
+                    takingProfitId = saved[6] as Long?
+                }
+            }
+        )
+    }
 }
 
 @Composable
-fun rememberOptionRentDialogState(): OptionRentDialogState = remember { OptionRentDialogState() }
+fun rememberOptionRentDialogState(): OptionRentDialogState =
+    rememberSaveable(saver = OptionRentDialogState.Saver) { OptionRentDialogState() }
 
 /** 選擇權收租的所有對話框；放在畫面最外層，由 [state] 決定開哪一個 */
 @Composable
@@ -61,6 +87,7 @@ fun OptionRentDialogs(
 ) {
     val overview = uiState.overview
     val pointValue = overview?.config?.pointValue ?: OptionRentConfig.DEFAULT.pointValue
+    val rows = overview?.let { it.openRows + it.closedRows }.orEmpty()
 
     if (state.enteringIndex) {
         ManualIndexDialog(
@@ -95,12 +122,12 @@ fun OptionRentDialogs(
     }
 
     // 修改和平倉用同一個對話框；平倉時直接勾「已平倉」
-    val target = state.closing ?: state.editing
+    val target = (state.closingId ?: state.editingId)?.let { id -> rows.firstOrNull { it.spread.id == id }?.spread }
     if (target != null) {
-        val isClosing = state.closing != null
+        val isClosing = state.closingId != null
         val dismiss = {
-            state.closing = null
-            state.editing = null
+            state.closingId = null
+            state.editingId = null
         }
         OptionSpreadDialog(
             initial = target,
@@ -125,7 +152,7 @@ fun OptionRentDialogs(
             onConfirm = {
                 viewModel.deleteSpread(spread.id)
                 state.confirmDeleteSpread = null
-                state.editing = null
+                state.editingId = null
             },
             onDismiss = { state.confirmDeleteSpread = null }
         )
@@ -193,28 +220,28 @@ fun OptionRentDialogs(
             onDismiss = { state.pickingTakeProfit = false },
             onPick = { row ->
                 state.pickingTakeProfit = false
-                state.takingProfit = row
+                state.takingProfitId = row.spread.id
             }
         )
     }
 
-    val profitRow = state.takingProfit
+    val profitRow = rows.firstOrNull { it.spread.id == state.takingProfitId }
     if (profitRow != null && overview != null) {
         OptionTakeProfitDialog(
             row = profitRow,
             config = overview.config,
             today = viewModel.today(),
-            onDismiss = { state.takingProfit = null },
+            onDismiss = { state.takingProfitId = null },
             onClear = { onResult ->
                 viewModel.clearTakeProfit(profitRow.spread) { error ->
                     onResult(error)
-                    if (error == null) state.takingProfit = null
+                    if (error == null) state.takingProfitId = null
                 }
             },
             onConfirm = { date, amountText, onResult ->
                 viewModel.recordTakeProfit(profitRow.spread, date, amountText) { error ->
                     onResult(error)
-                    if (error == null) state.takingProfit = null
+                    if (error == null) state.takingProfitId = null
                 }
             }
         )
@@ -273,10 +300,11 @@ private fun ManualIndexDialog(
     onDismiss: () -> Unit,
     onConfirm: (text: String, onResult: (String?) -> Unit) -> Unit
 ) {
-    var text by remember { mutableStateOf(initial) }
-    var error by remember { mutableStateOf<String?>(null) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
+    var text by rememberSaveable { mutableStateOf(initial) }
+    var error by rememberSaveable { mutableStateOf<String?>(null) }
+    InputDialog(
+        onDismiss = onDismiss,
+        input = text,
         title = { Text("手動輸入加權指數") },
         text = {
             Column {

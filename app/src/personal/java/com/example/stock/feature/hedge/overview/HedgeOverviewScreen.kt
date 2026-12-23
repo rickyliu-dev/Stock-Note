@@ -57,6 +57,7 @@ import com.example.stock.core.domain.hedge.decision.HedgeDecisionText
 import com.example.stock.core.domain.hedge.model.HedgeRatioPreset
 import com.example.stock.core.domain.hedge.model.HedgeWithdrawPreset
 import com.example.stock.core.domain.hedge.model.MarginPrefill
+import com.example.stock.core.ui.component.jsonSaver
 import com.example.stock.feature.hedge.common.HedgeFormat
 import com.example.stock.feature.hedge.common.HedgeHint
 import com.example.stock.feature.hedge.common.HedgeRoutes
@@ -125,14 +126,14 @@ fun HedgeOverviewScreen(
     val scope = rememberCoroutineScope()
     var tab by rememberSaveable { mutableStateOf(HedgeTab.FUTURES) }
     var detail by rememberSaveable { mutableStateOf<HedgeDetail?>(null) }
-    var showMarginDialog by remember { mutableStateOf(false) }
-    var showRebalanceDialog by remember { mutableStateOf(false) }
+    var showMarginDialog by rememberSaveable { mutableStateOf(false) }
+    var showRebalanceDialog by rememberSaveable { mutableStateOf(false) }
     // 卡 56：從參考動作記錄出入金
-    var transferRequest by remember { mutableStateOf<TransferRequest?>(null) }
-    var transferPrefill by remember { mutableStateOf<MarginPrefill?>(null) }
+    var transferRequest by rememberSaveable(stateSaver = jsonSaver<TransferRequest?>()) { mutableStateOf<TransferRequest?>(null) }
+    var transferPrefill by rememberSaveable(stateSaver = jsonSaver<MarginPrefill?>()) { mutableStateOf<MarginPrefill?>(null) }
     val optionDialogs = rememberOptionRentDialogState()
     // 2026-12-19：切換預設組前問原因（避險決策紀錄）
-    var pendingSwitch by remember { mutableStateOf<PendingPresetSwitch?>(null) }
+    var pendingSwitch by rememberSaveable(stateSaver = jsonSaver<PendingPresetSwitch?>()) { mutableStateOf<PendingPresetSwitch?>(null) }
 
     // 在詳細頁時，系統返回鍵先回到摘要
     BackHandler(enabled = detail != null) { detail = null }

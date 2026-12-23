@@ -5,17 +5,18 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.example.stock.core.ui.component.LocalDateSaver
+import com.example.stock.core.ui.component.dialog.InputDialog
 import com.example.stock.feature.hedge.common.HedgeDateField
 import com.example.stock.feature.hedge.common.HedgeHint
 import com.example.stock.feature.hedge.common.HedgeNumberField
@@ -47,14 +48,15 @@ fun MarginRecordDialog(
         onResult: (String?) -> Unit
     ) -> Unit
 ) {
-    var date by remember { mutableStateOf(today) }
-    var equityText by remember { mutableStateOf(defaultEquity?.toString().orEmpty()) }
-    var marginText by remember { mutableStateOf(defaultOriginalMarginTotal?.toString().orEmpty()) }
-    var note by remember { mutableStateOf("") }
-    var error by remember { mutableStateOf<String?>(null) }
+    var date by rememberSaveable(stateSaver = LocalDateSaver) { mutableStateOf(today) }
+    var equityText by rememberSaveable { mutableStateOf(defaultEquity?.toString().orEmpty()) }
+    var marginText by rememberSaveable { mutableStateOf(defaultOriginalMarginTotal?.toString().orEmpty()) }
+    var note by rememberSaveable { mutableStateOf("") }
+    var error by rememberSaveable { mutableStateOf<String?>(null) }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
+    InputDialog(
+        onDismiss = onDismiss,
+        input = listOf(date, equityText, marginText, note),
         title = { Text(title) },
         text = {
             Column(

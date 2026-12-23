@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -35,6 +34,7 @@ import com.example.stock.core.domain.hedge.decision.HedgeDecisionKind
 import com.example.stock.core.domain.hedge.decision.HedgeDecisionLog
 import com.example.stock.core.domain.hedge.decision.HedgeDecisionText
 import com.example.stock.core.ui.component.SelectChip
+import com.example.stock.core.ui.component.dialog.InputDialog
 import com.example.stock.feature.hedge.common.HedgeConfirmDialog
 import com.example.stock.feature.hedge.common.HedgeHint
 import com.example.stock.feature.hedge.common.HedgeScaffold
@@ -52,7 +52,7 @@ fun HedgeDecisionLogScreen(
     viewModel: HedgeDecisionLogViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    var editing by remember { mutableStateOf<HedgeDecisionLog?>(null) }
+    var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
     var deleting by remember { mutableStateOf<HedgeDecisionLog?>(null) }
 
     HedgeScaffold(title = "決策紀錄", onBack = onBack) { padding ->
@@ -93,20 +93,20 @@ fun HedgeDecisionLogScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(uiState.logs, key = { it.id }) { log ->
-                        DecisionCard(log = log, onEditReason = { editing = log }, onDelete = { deleting = log })
+                        DecisionCard(log = log, onEditReason = { editingId = log.id }, onDelete = { deleting = log })
                     }
                 }
             }
         }
     }
 
-    editing?.let { log ->
+    uiState.logs.firstOrNull { it.id == editingId }?.let { log ->
         ReasonDialog(
             initial = log.reason,
-            onDismiss = { editing = null },
+            onDismiss = { editingId = null },
             onConfirm = { reason ->
                 viewModel.saveReason(log.id, reason)
-                editing = null
+                editingId = null
             }
         )
     }
@@ -166,8 +166,9 @@ private fun DecisionCard(log: HedgeDecisionLog, onEditReason: () -> Unit, onDele
 @Composable
 private fun ReasonDialog(initial: String, onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
     var reason by rememberSaveable { mutableStateOf(initial) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
+    InputDialog(
+        onDismiss = onDismiss,
+        input = reason,
         title = { Text("原因") },
         text = { ReasonField(value = reason, onValueChange = { reason = it }) },
         confirmButton = { TextButton(onClick = { onConfirm(reason) }) { Text("儲存") } },

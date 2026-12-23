@@ -2,8 +2,10 @@ package com.example.stock.feature.hedge.options
 
 import com.example.stock.core.domain.hedge.model.OptionRentConfig
 import com.example.stock.feature.hedge.common.HedgeFormat
+import kotlinx.serialization.Serializable
 
 /** 收租參數對話框裡的文字欄位（卡 57），由 OptionRentViewModel.saveConfig 解析 */
+@Serializable
 data class OptionRentConfigForm(
     val pointValue: String,
     val distance: String,

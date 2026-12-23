@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import com.example.stock.core.ui.component.SelectChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -16,7 +15,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,6 +27,8 @@ import com.example.stock.core.domain.debt.DebtType
 import com.example.stock.core.domain.debt.DebtValidator
 import com.example.stock.core.domain.debt.InterestMethod
 import com.example.stock.core.domain.debt.RateChange
+import com.example.stock.core.ui.component.dialog.InputDialog
+import com.example.stock.core.ui.component.jsonSaver
 import com.example.stock.feature.hedge.common.HedgeDateField
 import com.example.stock.feature.hedge.common.HedgeFormat
 import com.example.stock.feature.hedge.common.HedgeHint
@@ -52,16 +53,17 @@ fun DebtDialog(
     onDelete: (() -> Unit)? = null,
     onConfirm: (form: DebtForm, onResult: (String?) -> Unit) -> Unit
 ) {
-    var form by remember { mutableStateOf(initial) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var form by rememberSaveable(stateSaver = jsonSaver<DebtForm>()) { mutableStateOf(initial) }
+    var error by rememberSaveable { mutableStateOf<String?>(null) }
     fun update(next: DebtForm) {
         form = next
         error = null
     }
     val isPledge = form.type == DebtType.PLEDGE
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
+    InputDialog(
+        onDismiss = onDismiss,
+        input = form,
         title = { Text(title) },
         text = {
             Column(
@@ -251,7 +253,7 @@ private fun RateChangesSection(
     draft: RateChangeForm?,
     onChange: (changes: List<RateChange>, draft: RateChangeForm?) -> Unit
 ) {
-    var draftError by remember { mutableStateOf<String?>(null) }
+    var draftError by rememberSaveable { mutableStateOf<String?>(null) }
 
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text("利率調整", style = MaterialTheme.typography.titleSmall)
@@ -335,7 +337,7 @@ private fun CorrectionsSection(
     draft: CorrectionForm?,
     onChange: (corrections: List<BalanceCorrection>, draft: CorrectionForm?) -> Unit
 ) {
-    var draftError by remember { mutableStateOf<String?>(null) }
+    var draftError by rememberSaveable { mutableStateOf<String?>(null) }
 
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text("剩餘本金校正", style = MaterialTheme.typography.titleSmall)

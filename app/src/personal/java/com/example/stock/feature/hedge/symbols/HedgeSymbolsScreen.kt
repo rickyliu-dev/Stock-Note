@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,6 +37,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.stock.core.domain.hedge.model.HedgeSymbolRow
 import com.example.stock.core.ui.component.AutoSaveNote
 import com.example.stock.core.ui.component.dialog.DiscardChangesDialog
+import com.example.stock.core.ui.component.dialog.InputDialogProperties
 import com.example.stock.feature.hedge.common.HedgeFormat
 import com.example.stock.feature.hedge.common.HedgeHint
 import com.example.stock.feature.hedge.common.HedgeNumberField
@@ -51,7 +53,8 @@ fun HedgeSymbolsScreen(
     viewModel: HedgeSymbolsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    var rowToEditWeight by remember { mutableStateOf<HedgeSymbolRow?>(null) }
+    // 正在改權重的那列，記 key（帳戶＋代號）不記整列：App 在背景被收掉再回來時才開得回來
+    var weightRowKey by rememberSaveable { mutableStateOf<String?>(null) }
 
     HedgeScaffold(
         title = "避險標的",
@@ -102,11 +105,11 @@ fun HedgeSymbolsScreen(
                             modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp)
                         )
                     }
-                    items(group.rows, key = { "${it.accountId}-${it.symbol}" }) { row ->
+                    items(group.rows, key = { it.key }) { row ->
                         HedgeSymbolRowItem(
                             row = row,
                             onIncludedChange = { viewModel.setIncluded(row, it) },
-                            onEditWeight = { rowToEditWeight = row },
+                            onEditWeight = { weightRowKey = row.key },
                             onDelete = { viewModel.deleteConfig(row) }
                         )
                         HorizontalDivider()
@@ -116,19 +119,21 @@ fun HedgeSymbolsScreen(
         }
     }
 
-    rowToEditWeight?.let { row ->
+    uiState.symbols?.groups?.flatMap { it.rows }?.firstOrNull { it.key == weightRowKey }?.let { row ->
         WeightDialog(
             row = row,
-            onDismiss = { rowToEditWeight = null },
+            onDismiss = { weightRowKey = null },
             onConfirm = { text, onResult ->
                 viewModel.setWeight(row, text) { error ->
                     onResult(error)
-                    if (error == null) rowToEditWeight = null
+                    if (error == null) weightRowKey = null
                 }
             }
         )
     }
 }
+
+private val HedgeSymbolRow.key: String get() = "$accountId-$symbol"
 
 @Composable
 private fun HedgeSymbolRowItem(
@@ -196,11 +201,11 @@ private fun WeightDialog(
     onDismiss: () -> Unit,
     onConfirm: (text: String, onResult: (String?) -> Unit) -> Unit
 ) {
-    var text by remember { mutableStateOf(HedgeFormat.weight(row.weightTimes100)) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var text by rememberSaveable { mutableStateOf(HedgeFormat.weight(row.weightTimes100)) }
+    var error by rememberSaveable { mutableStateOf<String?>(null) }
     var discardReason by remember { mutableStateOf<String?>(null) }
 
-    // 雜項 15：按返回、點外面或「完成」都先儲存；成功由呼叫端關閉對話框，不合法時問「放棄修改？」
+    // 雜項 15：按返回或「完成」都先儲存（2026-12-23 起點外面不會關）；成功由呼叫端關閉對話框，不合法時問「放棄修改？」
     val saveAndClose: () -> Unit = {
         onConfirm(text) { result ->
             if (result != null) {
@@ -223,6 +228,7 @@ private fun WeightDialog(
 
     AlertDialog(
         onDismissRequest = saveAndClose,
+        properties = InputDialogProperties,
         title = { Text("${row.symbol} 的權重") },
         text = {
             Column {

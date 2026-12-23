@@ -4,11 +4,13 @@ import com.example.stock.core.domain.hedge.model.HedgeRatioPreset
 import com.example.stock.core.domain.hedge.model.HedgeRules
 import com.example.stock.core.domain.hedge.model.HedgeWithdrawPreset
 import com.example.stock.feature.hedge.common.HedgeFormat
+import kotlinx.serialization.Serializable
 
 /**
  * 規則參數頁的輸入內容：比例用百分比文字輸入（25 代表 25%；備用金池目標 33.33 存 3333），送出時才轉換與驗證。
  * 卡 53 起不再顯示 T 倍數（reserveMultipleTimes100 停用，儲存時保持原值）。
  */
+@Serializable
 data class HedgeRulesForm(
     val lowerBandText: String,
     val upperBandText: String,

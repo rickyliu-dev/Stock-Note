@@ -27,7 +27,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -67,6 +66,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.daysUntil
 import kotlinx.datetime.toLocalDateTime
+import kotlinx.serialization.Serializable
 
 // 避險頁改版（2026-12-14 設計稿）：原本週檢視頁裡的各區塊搬到這裡，
 // 內容不變；摘要卡點進去的詳細頁直接用這些區塊。
@@ -194,6 +194,7 @@ private fun MaintenanceActionLines(
 }
 
 /** 卡 56：從參考動作記錄出入金時帶入的方向、金額、帳戶 */
+@Serializable
 internal data class TransferRequest(
     val direction: FuturesCashTransferDirection,
     val amount: Long,

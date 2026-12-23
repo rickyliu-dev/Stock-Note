@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,6 +31,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.stock.core.domain.hedge.model.FuturesCashTransferDirection
 import com.example.stock.core.domain.hedge.model.FuturesCashTransferRow
 import com.example.stock.core.domain.hedge.model.MarginPrefill
+import com.example.stock.core.ui.component.jsonSaver
 import com.example.stock.feature.hedge.common.HedgeConfirmDialog
 import com.example.stock.feature.hedge.common.HedgeFormat
 import com.example.stock.feature.hedge.common.HedgeHint
@@ -45,11 +47,12 @@ fun FuturesCashTransfersScreen(
     viewModel: FuturesCashTransfersViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    var adding by remember { mutableStateOf(false) }
-    var addDefaultAccount by remember { mutableStateOf<Long?>(null) }
-    var editing by remember { mutableStateOf<FuturesCashTransferRow?>(null) }
+    var adding by rememberSaveable { mutableStateOf(false) }
+    var addDefaultAccount by rememberSaveable { mutableStateOf<Long?>(null) }
+    // 記 id 不記整筆：App 在背景被收掉再回來時，修改中的對話框才開得回來
+    var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
     var confirmDelete by remember { mutableStateOf<FuturesCashTransferRow?>(null) }
-    var prefill by remember { mutableStateOf<MarginPrefill?>(null) }
+    var prefill by rememberSaveable(stateSaver = jsonSaver<MarginPrefill?>()) { mutableStateOf<MarginPrefill?>(null) }
 
     HedgeScaffold(
         title = "期貨出入金",
@@ -85,7 +88,7 @@ fun FuturesCashTransfersScreen(
                 }
                 // 底部留白，最後一筆不被新增鈕擋住
                 items(rows, key = { it.transfer.id }) { row ->
-                    TransferRowItem(row = row, onClick = { editing = row })
+                    TransferRowItem(row = row, onClick = { editingId = row.transfer.id })
                     HorizontalDivider()
                 }
                 item { Box(Modifier.padding(40.dp)) }
@@ -115,7 +118,7 @@ fun FuturesCashTransfersScreen(
         )
     }
 
-    editing?.let { row ->
+    uiState.rows?.firstOrNull { it.transfer.id == editingId }?.let { row ->
         val transfer = row.transfer
         FuturesCashTransferDialog(
             title = "修改期貨出入金",
@@ -129,12 +132,12 @@ fun FuturesCashTransfersScreen(
             rewardPct = uiState.rewardPct,
             initialShortProfit = transfer.isShortProfit,
             hasCashLeg = transfer.hasCashLeg,
-            onDismiss = { editing = null },
+            onDismiss = { editingId = null },
             onDelete = { confirmDelete = row },
             onConfirm = { date, _, amountText, accountId, note, isShortProfit, onResult ->
                 viewModel.update(transfer.id, date, amountText, accountId, note, isShortProfit) { error ->
                     onResult(error)
-                    if (error == null) editing = null
+                    if (error == null) editingId = null
                 }
             }
         )
@@ -155,7 +158,7 @@ fun FuturesCashTransfersScreen(
             onConfirm = {
                 viewModel.delete(row.transfer.id)
                 confirmDelete = null
-                editing = null
+                editingId = null
             },
             onDismiss = { confirmDelete = null }
         )

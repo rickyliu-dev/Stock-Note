@@ -1,6 +1,7 @@
 package com.example.stock.core.domain.debt
 
 import kotlinx.datetime.LocalDate
+import kotlinx.serialization.Serializable
 
 /** 負債的種類（2026-12-18） */
 enum class DebtType(val label: String) {
@@ -64,6 +65,7 @@ data class DebtRecord(
  *
  * @param annualRatePpm 新的年利率，ppm
  */
+@Serializable
 data class RateChange(
     val effectiveDate: LocalDate,
     val annualRatePpm: Long,
@@ -77,6 +79,7 @@ data class RateChange(
  * 所以可以每一期都填銀行的數字：那天以前到期的期數算已繳，從校正的數字接著往下算。
  * 月付金是用期數算的時候，會用校正後的剩餘和剩下的期數重算；自己填的月付金不變。
  */
+@Serializable
 data class BalanceCorrection(
     val date: LocalDate,
     val balance: Long

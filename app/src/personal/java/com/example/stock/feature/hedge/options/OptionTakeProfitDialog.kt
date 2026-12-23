@@ -5,19 +5,20 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.stock.core.domain.hedge.calc.OptionTakeProfitCalculator
 import com.example.stock.core.domain.hedge.model.OptionRentConfig
 import com.example.stock.core.domain.hedge.model.OptionSpreadRow
+import com.example.stock.core.ui.component.LocalDateSaver
+import com.example.stock.core.ui.component.dialog.InputDialog
 import com.example.stock.feature.hedge.common.HedgeDateField
 import com.example.stock.feature.hedge.common.HedgeFormat
 import com.example.stock.feature.hedge.common.HedgeHint
@@ -41,15 +42,16 @@ fun OptionTakeProfitDialog(
     val spread = row.spread
     val maxLoss = row.figures.maxLoss
     val suggested = OptionTakeProfitCalculator.suggested(maxLoss, config.takeProfitMultipleTimes100)
-    var date by remember { mutableStateOf(spread.takeProfitDate ?: today) }
-    var amountText by remember { mutableStateOf((spread.takeProfitAmount ?: suggested).toString()) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var date by rememberSaveable(stateSaver = LocalDateSaver) { mutableStateOf(spread.takeProfitDate ?: today) }
+    var amountText by rememberSaveable { mutableStateOf((spread.takeProfitAmount ?: suggested).toString()) }
+    var error by rememberSaveable { mutableStateOf<String?>(null) }
 
     val amount = amountText.replace(",", "").trim().toLongOrNull()
     val reserve = amount?.let { OptionTakeProfitCalculator.reserve(it, maxLoss) }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
+    InputDialog(
+        onDismiss = onDismiss,
+        input = listOf(date, amountText),
         title = { Text("記錄取利") },
         text = {
             Column(

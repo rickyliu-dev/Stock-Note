@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,7 +58,7 @@ fun SwingOverviewScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var deleting by remember { mutableStateOf<SwingQuarter?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
-    var repaying by remember { mutableStateOf(false) }
+    var repaying by rememberSaveable { mutableStateOf(false) }
     var deletingRepayment by remember { mutableStateOf<SwingDebtRepayment?>(null) }
 
     SwingScaffold(

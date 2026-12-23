@@ -16,7 +16,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -37,8 +36,8 @@ private enum class AssetTab(val label: String) { TOTAL("整體資產"), DEBT("�
 @Composable
 fun AssetScreen(onOpenMonthlyReport: () -> Unit = {}) {
     var tab by rememberSaveable { mutableStateOf(AssetTab.TOTAL) }
-    var addingDebt by remember { mutableStateOf(false) }
-    var editingThresholds by remember { mutableStateOf(false) }
+    var addingDebt by rememberSaveable { mutableStateOf(false) }
+    var editingThresholds by rememberSaveable { mutableStateOf(false) }
 
     HedgeScaffold(
         title = "資產",

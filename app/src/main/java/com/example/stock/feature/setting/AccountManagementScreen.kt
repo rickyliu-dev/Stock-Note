@@ -13,12 +13,14 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.stock.core.domain.model.Account
+import com.example.stock.core.ui.component.dialog.InputDialog
 import com.example.stock.core.util.AssetBackfillState
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -29,8 +31,8 @@ fun AccountManagementScreen(
 ) {
     val accounts by viewModel.accounts.collectAsState()
     val currentAccountId by viewModel.currentAccountId.collectAsState()
-    var showAddDialog by remember { mutableStateOf(false) }
-    var accountToEdit by remember { mutableStateOf<Account?>(null) }
+    var showAddDialog by rememberSaveable { mutableStateOf(false) }
+    var accountIdToEdit by rememberSaveable { mutableStateOf<Long?>(null) }
     var accountToDelete by remember { mutableStateOf<Account?>(null) }
     var accountToClearHistory by remember { mutableStateOf<Account?>(null) }
     val backfillState by viewModel.backfillState.collectAsState()
@@ -62,7 +64,7 @@ fun AccountManagementScreen(
                     account = account,
                     isSelected = account.id == currentAccountId,
                     onSelect = { viewModel.selectAccount(account.id) },
-                    onEdit = { accountToEdit = account },
+                    onEdit = { accountIdToEdit = account.id },
                     onClearHistory = { accountToClearHistory = account },
                     onDelete = { 
                         // 先開啟確認對話框
@@ -160,10 +162,10 @@ fun AccountManagementScreen(
         )
     }
 
-    accountToEdit?.let { account ->
+    accounts.firstOrNull { it.id == accountIdToEdit }?.let { account ->
         AccountEditDialog(
             account = account,
-            onDismiss = { accountToEdit = null },
+            onDismiss = { accountIdToEdit = null },
             onConfirm = { name, currency, initialBalance, isCashManagementEnabled ->
                 viewModel.updateAccount(account.copy(
                     name = name, 
@@ -171,7 +173,7 @@ fun AccountManagementScreen(
                     initialBalance = initialBalance,
                     isCashManagementEnabled = isCashManagementEnabled
                 ))
-                accountToEdit = null
+                accountIdToEdit = null
             }
         )
     }
@@ -222,13 +224,14 @@ fun AccountEditDialog(
     onDismiss: () -> Unit,
     onConfirm: (String, String, Double, Boolean) -> Unit
 ) {
-    var name by remember { mutableStateOf(account?.name ?: "") }
-    var currency by remember { mutableStateOf(account?.currency ?: "TWD") }
-    var initialBalance by remember { mutableStateOf(account?.initialBalance?.toString() ?: "0.0") }
-    var isCashManagementEnabled by remember { mutableStateOf(account?.isCashManagementEnabled ?: false) }
+    var name by rememberSaveable { mutableStateOf(account?.name ?: "") }
+    var currency by rememberSaveable { mutableStateOf(account?.currency ?: "TWD") }
+    var initialBalance by rememberSaveable { mutableStateOf(account?.initialBalance?.toString() ?: "0.0") }
+    var isCashManagementEnabled by rememberSaveable { mutableStateOf(account?.isCashManagementEnabled ?: false) }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
+    InputDialog(
+        onDismiss = onDismiss,
+        input = listOf(name, currency, initialBalance, isCashManagementEnabled),
         title = { Text(if (account == null) "新增帳戶" else "編輯帳戶") },
         text = {
             Column {

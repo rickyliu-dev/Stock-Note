@@ -5,18 +5,19 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.stock.core.domain.hedge.model.OptionRentConfig
+import com.example.stock.core.ui.component.dialog.InputDialog
+import com.example.stock.core.ui.component.jsonSaver
 import com.example.stock.feature.hedge.common.HedgeHint
 import com.example.stock.feature.hedge.common.HedgeNumberField
 
@@ -31,16 +32,17 @@ fun OptionRentConfigDialog(
     onReset: () -> Unit,
     onConfirm: (form: OptionRentConfigForm, onResult: (String?) -> Unit) -> Unit
 ) {
-    var form by remember { mutableStateOf(OptionRentConfigForm.from(config)) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var form by rememberSaveable(stateSaver = jsonSaver<OptionRentConfigForm>()) { mutableStateOf(OptionRentConfigForm.from(config)) }
+    var error by rememberSaveable { mutableStateOf<String?>(null) }
 
     fun update(change: (OptionRentConfigForm) -> OptionRentConfigForm) {
         form = change(form)
         error = null
     }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
+    InputDialog(
+        onDismiss = onDismiss,
+        input = form,
         title = { Text("收租參數") },
         text = {
             Column(

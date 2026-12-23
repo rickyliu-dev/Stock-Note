@@ -27,7 +27,9 @@ import com.example.stock.core.domain.hedge.calc.HedgeMonthPaging
 import com.example.stock.core.domain.totalasset.TotalAssetHistory
 import com.example.stock.core.domain.totalasset.TotalAssetHistoryFilter
 import com.example.stock.core.domain.totalasset.TotalAssetSnapshot
+import com.example.stock.core.ui.component.LocalDateSaver
 import com.example.stock.core.ui.component.SelectChip
+import com.example.stock.core.ui.component.dialog.InputDialog
 import com.example.stock.feature.hedge.common.HedgeConfirmDialog
 import com.example.stock.feature.hedge.common.HedgeDateField
 import com.example.stock.feature.hedge.common.HedgeFormat
@@ -60,16 +62,17 @@ fun ManualTotalAssetDialog(
         onResult: (String?) -> Unit
     ) -> Unit
 ) {
-    var date by remember { mutableStateOf(editing?.date ?: today) }
-    var totalText by remember { mutableStateOf(editing?.total?.toString().orEmpty()) }
-    var debtText by remember { mutableStateOf(editing?.debt?.takeIf { it != 0L }?.toString().orEmpty()) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var date by rememberSaveable(stateSaver = LocalDateSaver) { mutableStateOf(editing?.date ?: today) }
+    var totalText by rememberSaveable { mutableStateOf(editing?.total?.toString().orEmpty()) }
+    var debtText by rememberSaveable { mutableStateOf(editing?.debt?.takeIf { it != 0L }?.toString().orEmpty()) }
+    var error by rememberSaveable { mutableStateOf<String?>(null) }
 
     val total = totalText.trim().replace(",", "").toLongOrNull()
     val debt = debtText.trim().replace(",", "").ifEmpty { "0" }.toLongOrNull()
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
+    InputDialog(
+        onDismiss = onDismiss,
+        input = listOf(date, totalText, debtText),
         title = { Text(if (editing == null) "記一筆整體資產" else "修改手動紀錄") },
         text = {
             Column(

@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import com.example.stock.core.ui.component.LocalDateSaver
 import com.example.stock.core.ui.component.SelectChip
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -15,7 +15,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -24,6 +24,8 @@ import com.example.stock.core.domain.hedge.model.ClosePrefill
 import com.example.stock.core.domain.hedge.model.FuturesContractSpec
 import com.example.stock.core.domain.hedge.model.FuturesPosition
 import com.example.stock.core.domain.hedge.model.FuturesSide
+import com.example.stock.core.ui.component.dialog.InputDialog
+import com.example.stock.core.ui.component.jsonSaver
 import com.example.stock.feature.hedge.common.HedgeDateField
 import com.example.stock.feature.hedge.common.HedgeFormat
 import com.example.stock.feature.hedge.common.HedgeHint
@@ -40,8 +42,8 @@ internal fun FuturesPositionDialog(
     onDismiss: () -> Unit,
     onConfirm: (form: FuturesPositionForm, onResult: (String?) -> Unit) -> Unit
 ) {
-    var form by remember { mutableStateOf(initial) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var form by rememberSaveable(stateSaver = jsonSaver<FuturesPositionForm>()) { mutableStateOf(initial) }
+    var error by rememberSaveable { mutableStateOf<String?>(null) }
 
     // 卡 31：新增時依契約設定、口數與進場價自動帶入手續費與期交稅；使用者改過的欄位不再覆蓋
     fun update(newForm: FuturesPositionForm) {
@@ -58,8 +60,9 @@ internal fun FuturesPositionDialog(
     }
     val spec = specs.firstOrNull { it.code == form.contractCode }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
+    InputDialog(
+        onDismiss = onDismiss,
+        input = form,
         title = { Text(if (initial.editingId == null) "新增期貨部位" else "編輯期貨部位") },
         text = {
             Column(
@@ -192,15 +195,15 @@ internal fun ClosePositionDialog(
         onResult: (String?) -> Unit
     ) -> Unit
 ) {
-    var lotsText by remember { mutableStateOf(position.lots.toString()) }
+    var lotsText by rememberSaveable { mutableStateOf(position.lots.toString()) }
     // 預設今天；已過結算日的部位預帶結算日與最後抓到的期交所價格（雜項 21）。都可以直接改
-    var date by remember { mutableStateOf(prefill.date) }
-    var priceText by remember { mutableStateOf(prefill.priceTimes100?.let { HedgeFormat.priceInput(it) } ?: "") }
+    var date by rememberSaveable(stateSaver = LocalDateSaver) { mutableStateOf(prefill.date) }
+    var priceText by rememberSaveable { mutableStateOf(prefill.priceTimes100?.let { HedgeFormat.priceInput(it) } ?: "") }
     // 卡 31：依契約設定、平倉口數與出場價自動帶入，使用者改過的欄位不再覆蓋
     val initialSuggestion = FeeTaxSuggestion.of(spec, position.lots.toString(), priceText)
-    var fee by remember { mutableStateOf(FeeTaxField().suggest(initialSuggestion.fee)) }
-    var tax by remember { mutableStateOf(FeeTaxField().suggest(initialSuggestion.tax)) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var fee by rememberSaveable(stateSaver = jsonSaver<FeeTaxField>()) { mutableStateOf(FeeTaxField().suggest(initialSuggestion.fee)) }
+    var tax by rememberSaveable(stateSaver = jsonSaver<FeeTaxField>()) { mutableStateOf(FeeTaxField().suggest(initialSuggestion.tax)) }
+    var error by rememberSaveable { mutableStateOf<String?>(null) }
 
     fun refreshSuggestion(newLots: String, newPrice: String) {
         val suggestion = FeeTaxSuggestion.of(spec, newLots, newPrice)
@@ -208,8 +211,9 @@ internal fun ClosePositionDialog(
         tax = tax.suggest(suggestion.tax)
     }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
+    InputDialog(
+        onDismiss = onDismiss,
+        input = listOf(lotsText, date, priceText, fee.text, tax.text),
         title = { Text("平倉 ${position.contractCode} ${HedgeFormat.contractMonth(position.contractMonth)}") },
         text = {
             Column(
@@ -279,13 +283,14 @@ internal fun ManualPriceDialog(
     onClear: () -> Unit,
     onConfirm: (priceText: String, onResult: (String?) -> Unit) -> Unit
 ) {
-    var priceText by remember {
+    var priceText by rememberSaveable {
         mutableStateOf(currentPriceTimes100?.let { HedgeFormat.price(it).replace(",", "") }.orEmpty())
     }
-    var error by remember { mutableStateOf<String?>(null) }
+    var error by rememberSaveable { mutableStateOf<String?>(null) }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
+    InputDialog(
+        onDismiss = onDismiss,
+        input = priceText,
         title = { Text("$contractCode ${HedgeFormat.contractMonth(contractMonth)} 現價") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -88,9 +88,9 @@ fun OptionPositionsDetail(
                 SpreadRowItem(
                     row = row,
                     index = index,
-                    onClick = { dialogs.editing = row.spread },
-                    onClose = { dialogs.closing = row.spread },
-                    onTakeProfit = { dialogs.takingProfit = row }
+                    onClick = { dialogs.editingId = row.spread.id },
+                    onClose = { dialogs.closingId = row.spread.id },
+                    onTakeProfit = { dialogs.takingProfitId = row.spread.id }
                 )
             }
             HedgeHint("Bear Call：指數碰到 SC 可以取利，碰到 BC 考慮提前平倉。Bull Put 看指數往下碰到 SP、BP。")
@@ -180,8 +180,8 @@ fun OptionCashDetail(
                     rows = overview.closedRows,
                     grouped = closedGrouped,
                     onGroupedChange = onClosedGroupedChange,
-                    onEdit = { dialogs.editing = it.spread },
-                    onTakeProfit = { dialogs.takingProfit = it }
+                    onEdit = { dialogs.editingId = it.spread.id },
+                    onTakeProfit = { dialogs.takingProfitId = it.spread.id }
                 )
             }
         }

@@ -3,7 +3,6 @@ package com.example.stock.feature.hedge.overview
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -16,9 +15,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.stock.core.domain.hedge.decision.HedgeDecisionKind
 import com.example.stock.core.domain.hedge.decision.HedgeDecisionLog
+import com.example.stock.core.ui.component.dialog.InputDialog
 import com.example.stock.feature.hedge.common.HedgeHint
+import kotlinx.serialization.Serializable
 
 /** 等著確認的切換：哪一種、切到哪一組 */
+@Serializable
 internal data class PendingPresetSwitch(
     val kind: HedgeDecisionKind,
     val presetId: Long,
@@ -37,9 +39,10 @@ internal fun PresetSwitchDialog(
     onConfirm: (reason: String) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var reason by rememberSaveable(pending) { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = onDismiss,
+    var reason by rememberSaveable { mutableStateOf("") }
+    InputDialog(
+        onDismiss = onDismiss,
+        input = reason,
         title = { Text("切換到「${pending.presetName}」") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -4,6 +4,7 @@ import com.example.stock.core.domain.hedge.model.FuturesPosition
 import com.example.stock.core.domain.hedge.model.FuturesSide
 import com.example.stock.feature.hedge.common.HedgeFormat
 import kotlinx.datetime.LocalDate
+import kotlinx.serialization.Serializable
 
 /**
  * 新增／編輯部位對話框的輸入內容（數字欄位還是文字，送出時才轉換與驗證）。
@@ -15,6 +16,7 @@ import kotlinx.datetime.LocalDate
  * @param dividendText 除息調整（元）；空的當作 0
  * @param dividendPerShareText 每股配息，只用來幫忙算 [dividendText]，不存
  */
+@Serializable
 data class FuturesPositionForm(
     val editingId: Long? = null,
     val contractCode: String,

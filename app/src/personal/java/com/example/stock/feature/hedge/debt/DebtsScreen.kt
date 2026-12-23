@@ -19,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,7 +59,8 @@ fun DebtsContent(
     viewModel: DebtsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    var editing by remember { mutableStateOf<DebtRow?>(null) }
+    // 記 id 不記整筆：App 在背景被收掉再回來時，修改中的對話框才開得回來
+    var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
     var confirmDelete by remember { mutableStateOf<DebtRow?>(null) }
 
     if (!uiState.isLoaded) {
@@ -87,7 +89,7 @@ fun DebtsContent(
                 PledgeCompanySection(
                     group = group,
                     onModeChange = { viewModel.setRatioMode(group.key, it) },
-                    onRowClick = { editing = it }
+                    onRowClick = { editingId = it.record.id }
                 )
             }
             if (uiState.pledges.isNotEmpty()) {
@@ -102,7 +104,7 @@ fun DebtsContent(
             if (uiState.loans.isEmpty()) HedgeHint("還沒有貸款紀錄。按右下角新增，選「貸款」。")
             uiState.loans.forEachIndexed { index, row ->
                 if (index > 0) HorizontalDivider()
-                LoanItem(row = row, onClick = { editing = row })
+                LoanItem(row = row, onClick = { editingId = row.record.id })
             }
         }
         HedgeHint(
@@ -144,18 +146,18 @@ fun DebtsContent(
         )
     }
 
-    editing?.let { row ->
+    (uiState.pledges.flatMap { it.rows } + uiState.loans).firstOrNull { it.record.id == editingId }?.let { row ->
         DebtDialog(
             title = "修改${row.record.type.label}",
             initial = DebtForm.from(row.record),
             today = viewModel.today(),
             typeEditable = false,
-            onDismiss = { editing = null },
+            onDismiss = { editingId = null },
             onDelete = { confirmDelete = row },
             onConfirm = { form, onResult ->
                 viewModel.save(row.record.id, form) { error ->
                     onResult(error)
-                    if (error == null) editing = null
+                    if (error == null) editingId = null
                 }
             }
         )
@@ -168,7 +170,7 @@ fun DebtsContent(
             onConfirm = {
                 viewModel.delete(row.record.id)
                 confirmDelete = null
-                editing = null
+                editingId = null
             },
             onDismiss = { confirmDelete = null }
         )
