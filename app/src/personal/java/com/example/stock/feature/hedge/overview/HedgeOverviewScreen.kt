@@ -325,7 +325,9 @@ fun HedgeOverviewScreen(
                             overview = optionOverview,
                             dialogs = optionDialogs,
                             closedGrouped = optionUiState.closedGrouped,
-                            onClosedGroupedChange = optionViewModel::setClosedGrouped
+                            onClosedGroupedChange = optionViewModel::setClosedGrouped,
+                            transferGrouped = optionUiState.transferGrouped,
+                            onTransferGroupedChange = optionViewModel::setTransferGrouped
                         )
                         else -> OptionDonationDetail(optionOverview, optionDialogs)
                     }

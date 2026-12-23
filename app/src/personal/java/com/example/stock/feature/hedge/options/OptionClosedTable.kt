@@ -11,14 +11,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.example.stock.core.domain.hedge.calc.HedgeMonthPaging
 import com.example.stock.core.domain.hedge.calc.OptionClosedGrouping
 import com.example.stock.core.domain.hedge.calc.OptionTakeProfitCalculator
 import com.example.stock.core.domain.hedge.model.OptionSpreadRow
@@ -27,12 +32,15 @@ import com.example.stock.feature.hedge.common.HedgeFormat
 import com.example.stock.feature.hedge.common.HedgeHeaderCell
 import com.example.stock.feature.hedge.common.HedgeHint
 import com.example.stock.feature.hedge.common.HedgeLabelValue
+import com.example.stock.feature.hedge.common.HedgeMonthPager
+import com.example.stock.feature.hedge.common.hedgePageTitle
 import com.example.stock.feature.hedge.common.hedgeProfitColor
 
 /**
  * 已平倉價差的券商式精簡表格（2026-12-16，和期貨部位頁的已平倉一樣）：
  * 一組價差一列（類型、履約價、組數、已實現損益），點一下展開日期、收幾點、門檻、最大虧損獲利和操作按鈕。
  * 彙總照結算月份分組，點開一個月份列出那個月的各組，各組再點開才有操作按鈕。最下面是已實現損益合計。
+ * 2026-12-23：照結算年、月換頁，彙總一頁一年、明細一頁一個月；最下面先列這一頁的合計，再列全部的合計。
  * 放在可以捲動的詳細頁裡，所以用一般的 Column，不用 LazyColumn。
  */
 @Composable
@@ -44,20 +52,30 @@ fun OptionClosedTable(
     onTakeProfit: (OptionSpreadRow) -> Unit
 ) {
     val expanded = remember { mutableStateMapOf<String, Boolean>() }
-    val groups = remember(rows, grouped) {
-        if (grouped) OptionClosedGrouping.group(rows) else emptyList()
-    }
+    val groups = remember(rows) { OptionClosedGrouping.group(rows) }
+    // null = 最新的月份，這樣平倉到新月份時會直接看到；彙總和明細共用，切換時停在同一年
+    var selectedMonth by rememberSaveable { mutableStateOf<String?>(null) }
+    val months = groups.map { it.month }
+    val current = HedgeMonthPaging.currentMonth(months, selectedMonth) ?: return
+    val page = HedgeMonthPaging.page(months, current, byYear = grouped)
+    val pageGroups = groups.filter { it.month in page.months }
 
     Column {
         HedgeDisplayModeToggle(
             grouped = grouped,
             onGroupedChange = onGroupedChange,
-            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
+            modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)
+        )
+        HedgeMonthPager(
+            current = current,
+            byYear = grouped,
+            page = page,
+            onSelect = { month -> selectedMonth = month.takeIf { it != months.first() } }
         )
         ClosedTableHeader()
 
         if (grouped) {
-            groups.forEach { group ->
+            pageGroups.forEach { group ->
                 val key = "g:${group.month}"
                 val isExpanded = expanded[key] == true
                 CompactRow(
@@ -86,7 +104,7 @@ fun OptionClosedTable(
                 HorizontalDivider()
             }
         } else {
-            rows.forEach { row ->
+            pageGroups.flatMap { it.rows }.forEach { row ->
                 val key = "s:${row.spread.id}"
                 val isExpanded = expanded[key] == true
                 SpreadRow(
@@ -102,8 +120,17 @@ fun OptionClosedTable(
 
         val total = OptionClosedGrouping.totalPnl(rows)
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 12.dp)) {
+            // 只有一頁時和全部合計一樣，不重複列
+            if (!page.isOnlyPage) {
+                val pageTotal = pageGroups.sumOf { it.realizedPnl }
+                HedgeLabelValue(
+                    label = "${hedgePageTitle(current, byYear = grouped)}合計",
+                    value = HedgeFormat.signedMoney(pageTotal),
+                    valueColor = hedgeProfitColor(pageTotal)
+                )
+            }
             HedgeLabelValue(
-                label = "已實現損益合計",
+                label = if (page.isOnlyPage) "已實現損益合計" else "全部已實現損益合計",
                 value = HedgeFormat.signedMoney(total),
                 valueColor = hedgeProfitColor(total),
                 emphasized = true

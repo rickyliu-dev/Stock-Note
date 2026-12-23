@@ -13,4 +13,9 @@ interface FuturesDisplayPreferences {
     val optionClosedGroupedFlow: Flow<Boolean>
 
     suspend fun setOptionClosedGrouped(grouped: Boolean)
+
+    /** 可花／買回紀錄的彙總／明細（2026-12-23）：true = 一頁一年照月份彙總。預設彙總 */
+    val optionTransferGroupedFlow: Flow<Boolean>
+
+    suspend fun setOptionTransferGrouped(grouped: Boolean)
 }

@@ -139,25 +139,39 @@ fun OptionBudgetDetail(overview: OptionRentOverview, index: BigDecimal? = null) 
 /**
  * 可用資金詳細頁：取利與資金分配。
  * 2026-12-18：已平倉的價差從持有部位頁搬到這裡，放在資金分配卡片下面。
+ * 2026-12-23：可花／買回紀錄從資金分配卡片移出來自己一張卡，改成和已平倉一樣的表格（OptionTransferTable），照年、月換頁。
  */
 @Composable
 fun OptionCashDetail(
     overview: OptionRentOverview,
     dialogs: OptionRentDialogState,
     closedGrouped: Boolean,
-    onClosedGroupedChange: (Boolean) -> Unit
+    onClosedGroupedChange: (Boolean) -> Unit,
+    transferGrouped: Boolean,
+    onTransferGroupedChange: (Boolean) -> Unit
 ) {
+    val transfers = overview.transfers.filter { it.kind != OptionIncomeTransferKind.DONATE }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // 2026-12-18：「記錄取利」按鈕拿掉，取利從持有部位每組價差的「取利」按鈕記
         AllocationSection(
             allocation = overview.allocation,
             config = overview.config,
             cumulativeNetRent = overview.cumulativeNetRent,
-            transfers = overview.transfers.filter { it.kind != OptionIncomeTransferKind.DONATE },
-            missingCoreTransferIds = overview.missingCoreTransferIds,
-            onRecord = { dialogs.transferKind = it },
-            onDeleteTransfer = { dialogs.confirmDeleteTransfer = it }
+            onRecord = { dialogs.transferKind = it }
         )
+        HedgeSectionCard(title = "可花／買回紀錄") {
+            if (transfers.isEmpty()) {
+                HedgeHint("還沒有可花或買回的紀錄。")
+            } else {
+                OptionTransferTable(
+                    transfers = transfers,
+                    missingCoreTransferIds = overview.missingCoreTransferIds,
+                    grouped = transferGrouped,
+                    onGroupedChange = onTransferGroupedChange,
+                    onDelete = { dialogs.confirmDeleteTransfer = it }
+                )
+            }
+        }
         HedgeSectionCard(title = "已平倉") {
             if (overview.closedRows.isEmpty()) {
                 HedgeHint("還沒有已平倉的價差。")
@@ -305,10 +319,7 @@ private fun AllocationSection(
     allocation: OptionIncomeAllocation,
     config: OptionRentConfig,
     cumulativeNetRent: Long,
-    transfers: List<OptionIncomeTransfer>,
-    missingCoreTransferIds: Set<Long>,
-    onRecord: (OptionIncomeTransferKind) -> Unit,
-    onDeleteTransfer: (OptionIncomeTransfer) -> Unit
+    onRecord: (OptionIncomeTransferKind) -> Unit
 ) {
     val error = MaterialTheme.colorScheme.error
     var showingSteps by rememberSaveable { mutableStateOf(false) }
@@ -328,11 +339,6 @@ private fun AllocationSection(
                 "留存不夠付超過預留金的虧損，差 ${HedgeFormat.money(-allocation.lossReserveBalance)}，要從現貨取利補。",
                 isError = true
             )
-        }
-        if (transfers.isNotEmpty()) {
-            HorizontalDivider()
-            Text("可花／買回紀錄", style = MaterialTheme.typography.titleSmall)
-            TransferList(transfers, missingCoreTransferIds, onDeleteTransfer)
         }
         HorizontalDivider()
         TextButton(onClick = { showingSteps = !showingSteps }) {
@@ -391,7 +397,7 @@ internal fun StrikeSuggestionLine(type: OptionSpreadType, index: BigDecimal?, co
     HedgeHint(StrikeSuggestionText.basis(suggestion, index, config.strikeDistanceBp))
 }
 
-/** 可花／買回／捐款紀錄清單，每筆可以刪 */
+/** 捐款紀錄清單，每筆可以刪（可花／買回改用 OptionTransferTable） */
 @Composable
 private fun TransferList(
     transfers: List<OptionIncomeTransfer>,
@@ -402,18 +408,7 @@ private fun TransferList(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
                 Text("${transfer.date}　${transfer.kind.label}　${HedgeFormat.money(transfer.amount)}", style = MaterialTheme.typography.bodyMedium)
-                if (transfer.note.isNotBlank()) HedgeHint(transfer.note)
-                if (transfer.kind == OptionIncomeTransferKind.BUY_BACK) {
-                    when {
-                        transfer.id in missingCoreTransferIds -> HedgeHint(
-                            "現貨帳戶裡那筆買進已經被刪掉了，這筆還算在已記的買回裡；不要的話把這筆也刪掉。",
-                            isError = true
-                        )
-                        transfer.coreTransactionId != null -> HedgeHint("舊紀錄，已一起記成現貨買進")
-                        transfer.futuresTransferId == null -> HedgeHint("只扣買回欠額，沒有連動期貨出金")
-                    }
-                }
-                if (transfer.futuresTransferId != null) HedgeHint("已一起記成期貨出金")
+                TransferHints(transfer, isCoreMissing = transfer.id in missingCoreTransferIds)
             }
             TextButton(onClick = { onDeleteTransfer(transfer) }) { Text("刪除") }
         }

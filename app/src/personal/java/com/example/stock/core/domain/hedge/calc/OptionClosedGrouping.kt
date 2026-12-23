@@ -12,7 +12,7 @@ object OptionClosedGrouping {
     /** 結算月份，格式 yyyyMM（和期貨契約月份一樣，畫面用 HedgeFormat.contractMonth 顯示） */
     fun settlementMonth(spread: OptionSpread): String {
         val date = spread.expiryDate ?: spread.closeDate ?: spread.openDate
-        return date.year.toString().padStart(4, '0') + date.monthNumber.toString().padStart(2, '0')
+        return HedgeMonthPaging.monthOf(date)
     }
 
     fun group(rows: List<OptionSpreadRow>): List<OptionClosedMonthGroup> =

@@ -53,20 +53,27 @@ class OptionRentViewModel @Inject constructor(
     /** 抓指數的進行狀態：first = 正在抓，second = 上次失敗的說明 */
     private val indexStatus = MutableStateFlow<Pair<Boolean, String?>>(false to null)
 
+    /** 兩張表格的彙總／明細：first = 已平倉，second = 可花／買回紀錄 */
+    private val tableModes = combine(
+        displayPreferences.optionClosedGroupedFlow,
+        displayPreferences.optionTransferGroupedFlow
+    ) { closed, transfer -> closed to transfer }
+
     val uiState: StateFlow<OptionRentUiState> = combine(
         observeOptionRent(),
         observeCashAccounts(),
         indexRepository.reading,
         indexStatus,
-        displayPreferences.optionClosedGroupedFlow
-    ) { overview, cashAccounts, index, status, closedGrouped ->
+        tableModes
+    ) { overview, cashAccounts, index, status, (closedGrouped, transferGrouped) ->
         OptionRentUiState(
             index = index,
             isRefreshingIndex = status.first,
             indexError = status.second,
             overview = overview,
             cashAccounts = cashAccounts.filter { it.included },
-            closedGrouped = closedGrouped
+            closedGrouped = closedGrouped,
+            transferGrouped = transferGrouped
         )
     }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), OptionRentUiState())
@@ -86,6 +93,11 @@ class OptionRentViewModel @Inject constructor(
     /** 已平倉表格的彙總／明細，記在設定裡 */
     fun setClosedGrouped(grouped: Boolean) {
         viewModelScope.launch { displayPreferences.setOptionClosedGrouped(grouped) }
+    }
+
+    /** 可花／買回紀錄表格的彙總／明細，記在設定裡 */
+    fun setTransferGrouped(grouped: Boolean) {
+        viewModelScope.launch { displayPreferences.setOptionTransferGrouped(grouped) }
     }
 
     /** 抓最新加權指數；失敗只記下說明，不影響其他報價更新 */

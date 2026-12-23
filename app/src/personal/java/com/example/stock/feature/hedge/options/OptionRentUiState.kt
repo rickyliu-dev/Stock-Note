@@ -19,5 +19,7 @@ data class OptionRentUiState(
     val indexError: String? = null,
     val isRefreshingIndex: Boolean = false,
     /** 已平倉表格：true = 照結算月份彙總，false = 一組一列（2026-12-16；2026-12-18 預設彙總） */
-    val closedGrouped: Boolean = true
+    val closedGrouped: Boolean = true,
+    /** 可花／買回紀錄表格：true = 一頁一年照月份彙總，false = 一頁一個月、一筆一列（2026-12-23） */
+    val transferGrouped: Boolean = true
 )
