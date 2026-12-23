@@ -3,21 +3,6 @@ package com.example.stock.core.domain.debt
 import java.math.BigDecimal
 import kotlinx.datetime.LocalDate
 
-/** 一家質押公司的維持率怎麼算（2026-12-23） */
-enum class PledgeRatioMode(val label: String) {
-    /** 整家一起算：全部質押股票市值 ÷ 全部借款 */
-    COMBINED("整合"),
-
-    /** 每一筆各自算 */
-    SEPARATE("單筆")
-}
-
-/** 質押公司（2026-12-23）：沒有自己的資料表，用質押紀錄的名稱認 */
-object PledgeCompany {
-    /** 同一家的判斷：不看空白（含全形）和英文大小寫，「元大 證金」和「元大證金」是同一家 */
-    fun keyOf(name: String): String = name.filterNot { it.isWhitespace() }.lowercase()
-}
-
 /**
  * 一家公司的整合維持率（2026-12-23）。寧可算低或不算，不會因為缺資料看起來比較安全：
  * - 沒填質押股票的：借款照算、股票當 0，所以算出來只會偏低。
@@ -59,42 +44,35 @@ data class PledgeCombinedRatio(
     }
 }
 
-/**
- * 同一家公司的質押（2026-12-23）。
- * @param key 公司的認法，見 [PledgeCompany.keyOf]
- * @param name 顯示的名稱（第一筆填的寫法）
- */
+/** 一家公司和它的質押（2026-12-23）；還沒有質押的公司 [records] 是空的 */
 data class PledgeGroup(
-    val key: String,
-    val name: String,
-    val mode: PledgeRatioMode,
+    val company: PledgeCompany,
     val records: List<DebtRecord>,
     val combined: PledgeCombinedRatio
 ) {
     /** 提醒和通知要不要看整合的數字；選了整合但算不出來時退回單筆，免得缺一個報價就整家都不提醒 */
-    val usesCombined: Boolean get() = mode == PledgeRatioMode.COMBINED && combined.percent != null
+    val usesCombined: Boolean get() = company.ratioMode == PledgeRatioMode.COMBINED && combined.percent != null
 
     companion object {
         /**
-         * 把質押照公司分組，順序照每家第一筆出現的位置；貸款不理。
-         * @param separateCompanies 選了「單筆」的公司（[PledgeCompany.keyOf]）；其他都是整合
+         * 把質押放到各自的公司下面，順序照 [companies]；貸款不理。
+         * 找不到公司的質押（不會發生，保險用）排在最後、每筆各自算，畫面和通知都不會漏掉借款。
          */
         fun groupsOf(
             records: List<DebtRecord>,
             quotes: Map<String, BigDecimal>,
             today: LocalDate,
-            separateCompanies: Set<String>
-        ): List<PledgeGroup> = records
-            .filter { it.type == DebtType.PLEDGE }
-            .groupBy { PledgeCompany.keyOf(it.name) }
-            .map { (key, sameCompany) ->
-                PledgeGroup(
-                    key = key,
-                    name = sameCompany.first().name,
-                    mode = if (key in separateCompanies) PledgeRatioMode.SEPARATE else PledgeRatioMode.COMBINED,
-                    records = sameCompany,
-                    combined = PledgeCombinedRatio.of(sameCompany, quotes, today)
-                )
+            companies: List<PledgeCompany>
+        ): List<PledgeGroup> {
+            val pledges = records.filter { it.type == DebtType.PLEDGE }
+            val byCompany = pledges.groupBy { it.pledgeCompanyId }
+            val known = companies.map { it.id }.toSet()
+            val withoutCompany = pledges.filter { it.pledgeCompanyId !in known }
+                .groupBy { it.name }
+                .map { (name, same) -> PledgeCompany(name = name, ratioMode = PledgeRatioMode.SEPARATE) to same }
+            return (companies.map { it to byCompany[it.id].orEmpty() } + withoutCompany).map { (company, own) ->
+                PledgeGroup(company, own, PledgeCombinedRatio.of(own, quotes, today))
             }
+        }
     }
 }

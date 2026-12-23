@@ -14,7 +14,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,6 +32,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.stock.core.domain.debt.DebtType
 import com.example.stock.core.domain.debt.InterestMethod
 import com.example.stock.core.domain.debt.PledgeAlertLevel
+import com.example.stock.core.domain.debt.PledgeCompany
 import com.example.stock.core.domain.debt.PledgeRatioMode
 import com.example.stock.core.ui.component.SelectChip
 import com.example.stock.feature.hedge.common.HedgeConfirmDialog
@@ -62,6 +65,11 @@ fun DebtsContent(
     // 記 id 不記整筆：App 在背景被收掉再回來時，修改中的對話框才開得回來
     var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
     var confirmDelete by remember { mutableStateOf<DebtRow?>(null) }
+    // 修改中的質押公司 id；0 = 新增（2026-12-23）
+    var companyDialogId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var confirmDeleteCompany by remember { mutableStateOf<PledgeCompany?>(null) }
+    // 正在哪家公司下面新增質押
+    var addingPledgeTo by rememberSaveable { mutableStateOf<Long?>(null) }
 
     if (!uiState.isLoaded) {
         Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
@@ -83,17 +91,20 @@ fun DebtsContent(
             HedgeHint("這個月要付 = 貸款月付金＋質押利息；「整體資產」分頁會用負債合計算淨值。")
         }
         HedgeSectionCard(title = "質押") {
-            if (uiState.pledges.isEmpty()) HedgeHint("還沒有質押紀錄。按右下角新增，選「質押」。")
+            if (uiState.pledges.isEmpty()) HedgeHint("還沒有質押公司。先新增公司，再在下面新增質押。")
             uiState.pledges.forEachIndexed { index, group ->
                 if (index > 0) HorizontalDivider()
                 PledgeCompanySection(
                     group = group,
-                    onModeChange = { viewModel.setRatioMode(group.key, it) },
+                    onModeChange = { viewModel.setRatioMode(group.company, it) },
+                    onEditCompany = { companyDialogId = group.company.id },
+                    onAddPledge = { addingPledgeTo = group.company.id },
                     onRowClick = { editingId = it.record.id }
                 )
             }
+            OutlinedButton(onClick = { companyDialogId = 0L }, modifier = Modifier.fillMaxWidth()) { Text("新增質押公司") }
             if (uiState.pledges.isNotEmpty()) {
-                HedgeHint("同名的公司會收成一組。整合 = 全部質押股票市值 ÷ 全部借款；單筆 = 每一筆各自算。提醒和通知照選的算。")
+                HedgeHint("整合 = 全部質押股票市值 ÷ 全部借款；單筆 = 每一筆各自算。提醒和通知照選的算。")
             }
             HedgeHint(
                 "維持率低於 ${uiState.thresholds.watchPercent}% 黃字「注意」，" +
@@ -135,7 +146,10 @@ fun DebtsContent(
             title = "新增質押或貸款",
             initial = DebtForm.empty(DebtType.LOAN, viewModel.today()),
             today = viewModel.today(),
+            companies = uiState.companies,
             typeEditable = true,
+            isNew = true,
+            onAddCompany = { form, onError, onSaved -> viewModel.saveCompany(0L, form, onError, onSaved) },
             onDismiss = { onAddingChange(false) },
             onConfirm = { form, onResult ->
                 viewModel.save(0L, form) { error ->
@@ -146,12 +160,34 @@ fun DebtsContent(
         )
     }
 
+    uiState.companies.firstOrNull { it.id == addingPledgeTo }?.let { company ->
+        DebtDialog(
+            title = "新增質押",
+            initial = DebtForm.emptyPledge(company, viewModel.today()),
+            today = viewModel.today(),
+            companies = uiState.companies,
+            typeEditable = false,
+            isNew = true,
+            onAddCompany = { form, onError, onSaved -> viewModel.saveCompany(0L, form, onError, onSaved) },
+            onDismiss = { addingPledgeTo = null },
+            onConfirm = { form, onResult ->
+                viewModel.save(0L, form) { error ->
+                    onResult(error)
+                    if (error == null) addingPledgeTo = null
+                }
+            }
+        )
+    }
+
     (uiState.pledges.flatMap { it.rows } + uiState.loans).firstOrNull { it.record.id == editingId }?.let { row ->
         DebtDialog(
             title = "修改${row.record.type.label}",
             initial = DebtForm.from(row.record),
             today = viewModel.today(),
+            companies = uiState.companies,
             typeEditable = false,
+            isNew = false,
+            onAddCompany = { form, onError, onSaved -> viewModel.saveCompany(0L, form, onError, onSaved) },
             onDismiss = { editingId = null },
             onDelete = { confirmDelete = row },
             onConfirm = { form, onResult ->
@@ -166,7 +202,11 @@ fun DebtsContent(
     confirmDelete?.let { row ->
         HedgeConfirmDialog(
             title = "刪除${row.record.type.label}",
-            message = "確定刪除「${row.record.name}」？之前存的整體資產點不會改。",
+            message = if (row.record.type == DebtType.PLEDGE) {
+                "確定刪除「${row.record.name}」借款 ${HedgeFormat.money(row.record.principal)} 的這筆質押？公司會留著，之前存的整體資產點不會改。"
+            } else {
+                "確定刪除「${row.record.name}」？之前存的整體資產點不會改。"
+            },
             onConfirm = {
                 viewModel.delete(row.record.id)
                 confirmDelete = null
@@ -175,17 +215,57 @@ fun DebtsContent(
             onDismiss = { confirmDelete = null }
         )
     }
+
+    companyDialogId?.let { id ->
+        val company = uiState.companies.firstOrNull { it.id == id }
+        PledgeCompanyDialog(
+            title = if (company == null) "新增質押公司" else "修改質押公司",
+            initial = company?.let { PledgeCompanyForm.from(it) } ?: PledgeCompanyForm(),
+            onDismiss = { companyDialogId = null },
+            onDelete = company?.let {
+                { onResult ->
+                    val count = uiState.pledges.firstOrNull { group -> group.company.id == id }?.rows.orEmpty().size
+                    if (count > 0) {
+                        onResult("這家還有 $count 筆質押，先把質押刪掉或改到別家，才能刪公司")
+                    } else {
+                        confirmDeleteCompany = it
+                    }
+                }
+            },
+            onConfirm = { form, onResult ->
+                viewModel.saveCompany(id, form, onError = onResult, onSaved = { companyDialogId = null })
+            }
+        )
+    }
+
+    confirmDeleteCompany?.let { company ->
+        HedgeConfirmDialog(
+            title = "刪除質押公司",
+            message = "確定刪除「${company.name}」？它的維持率算法和預設年利率會一起刪掉。",
+            onConfirm = {
+                viewModel.deleteCompany(company.id) { error -> if (error == null) companyDialogId = null }
+                confirmDeleteCompany = null
+            },
+            onDismiss = { confirmDeleteCompany = null }
+        )
+    }
 }
 
-/** 一家公司的質押（2026-12-23）：選維持率算法、整合維持率、下面列出每一筆 */
+/** 一家質押公司（2026-12-23）：改公司、選維持率算法、整合維持率、列出每一筆、在這家新增質押 */
 @Composable
 private fun PledgeCompanySection(
     group: PledgeGroupRow,
     onModeChange: (PledgeRatioMode) -> Unit,
+    onEditCompany: () -> Unit,
+    onAddPledge: () -> Unit,
     onRowClick: (DebtRow) -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(group.name, style = MaterialTheme.typography.titleSmall)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(group.company.name, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+            if (group.hasCompany) TextButton(onClick = onEditCompany) { Text("修改公司") }
+        }
+        group.company.defaultRatePpm?.let { HedgeLabelValue("預設年利率", ratePercent(it)) }
         if (group.hasMany) HedgeLabelValue("借款合計", HedgeFormat.money(group.totalLoan), emphasized = true)
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -199,13 +279,17 @@ private fun PledgeCompanySection(
             )
             PledgeRatioMode.entries.forEach { option ->
                 SelectChip(
-                    selected = group.mode == option,
+                    selected = group.company.ratioMode == option,
                     onClick = { onModeChange(option) },
+                    enabled = group.hasCompany,
                     label = { Text(option.label) }
                 )
             }
         }
-        if (!group.hasMany) HedgeHint("現在只有一筆，兩種算出來一樣。")
+        when (group.rows.size) {
+            0 -> HedgeHint("這家還沒有質押。")
+            1 -> HedgeHint("現在只有一筆，兩種算出來一樣。")
+        }
         if (group.hasMany && group.usesCombined) {
             group.combined.percent?.let { percent ->
                 MaintenanceValue("整合維持率（參考）", percent, group.combinedLevel)
@@ -220,6 +304,9 @@ private fun PledgeCompanySection(
                 showAlert = group.rowsShowAlert,
                 onClick = { onRowClick(row) }
             )
+        }
+        if (group.hasCompany) {
+            TextButton(onClick = onAddPledge, modifier = Modifier.fillMaxWidth()) { Text("＋ 在這家新增質押") }
         }
     }
 }

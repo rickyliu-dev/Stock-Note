@@ -30,6 +30,7 @@ enum class InterestMethod(val label: String) {
  *   貸款有 [rateChanges] 時，這是撥款時的利率
 
  * @param startDate 質押：借款日；貸款：撥款日，之後每月同一天繳一期（31 號遇到小月算月底）
+ * @param pledgeCompanyId 質押屬於哪家公司（[PledgeCompany.id]），這時 name 就是公司名稱；貸款是 null（2026-12-23）
  * @param termMonths 貸款期數（月）；質押、或沒有固定期數的貸款是 null
  * @param monthlyPayment 貸款月付金（自己填的，例如銀行通知單上的數字）；null 代表用本息平均攤還算
  * @param pledgedSymbol 質押的股票代號（選填，有填才能算維持率）
@@ -52,7 +53,8 @@ data class DebtRecord(
     val note: String = "",
     val rateChanges: List<RateChange> = emptyList(),
     val balanceCorrections: List<BalanceCorrection> = emptyList(),
-    val interestMethod: InterestMethod = InterestMethod.MONTHLY
+    val interestMethod: InterestMethod = InterestMethod.MONTHLY,
+    val pledgeCompanyId: Long? = null
 )
 
 /**

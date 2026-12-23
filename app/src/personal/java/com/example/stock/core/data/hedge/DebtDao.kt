@@ -22,6 +22,24 @@ abstract class DebtDao {
     @Query("SELECT * FROM loan_balance_correction ORDER BY debtId ASC, date ASC, id ASC")
     abstract fun observeAllCorrections(): Flow<List<LoanBalanceCorrectionEntity>>
 
+    /** 質押公司，照新增順序（2026-12-23） */
+    @Query("SELECT * FROM pledge_company ORDER BY id ASC")
+    abstract fun observeAllCompanies(): Flow<List<PledgeCompanyEntity>>
+
+    @Insert
+    abstract suspend fun insertCompany(entity: PledgeCompanyEntity): Long
+
+    @Update
+    abstract suspend fun updateCompany(entity: PledgeCompanyEntity)
+
+    /** 下面沒有質押才刪；回傳刪了幾列（0 = 還有質押，沒刪） */
+    @Query("DELETE FROM pledge_company WHERE id = :id AND NOT EXISTS (SELECT 1 FROM debt_record WHERE pledgeCompanyId = :id)")
+    abstract suspend fun deleteCompanyIfEmpty(id: Long): Int
+
+    /** 搬 v34 的「單筆」設定用 */
+    @Query("UPDATE pledge_company SET ratioMode = 'SEPARATE' WHERE id IN (:ids)")
+    abstract suspend fun setCompaniesSeparate(ids: List<Long>)
+
     @Insert
     protected abstract suspend fun insertRecord(entity: DebtRecordEntity): Long
 

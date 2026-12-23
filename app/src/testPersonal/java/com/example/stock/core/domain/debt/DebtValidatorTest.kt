@@ -18,7 +18,8 @@ class DebtValidatorTest {
         termMonths = 12,
         monthlyPayment = 100L,
         pledgedSymbol = " 0050 ",
-        pledgedShares = 5_000L
+        pledgedShares = 5_000L,
+        pledgeCompanyId = 1L
     )
 
     @Test
@@ -36,11 +37,20 @@ class DebtValidatorTest {
         assertNull(result.pledgedSymbol)
         assertNull(result.pledgedShares)
         assertEquals(12, result.termMonths)
+        assertNull(result.pledgeCompanyId)
+    }
+
+    @Test
+    fun `質押一定要選公司，名稱由公司帶入所以可以空白`() {
+        assertThrows(HedgeInputException::class.java) { DebtValidator.normalize(base.copy(pledgeCompanyId = null)) }
+        assertEquals(1L, DebtValidator.normalize(base.copy(name = "")).pledgeCompanyId)
     }
 
     @Test
     fun `名稱、金額、利率、期數要合理`() {
-        assertThrows(HedgeInputException::class.java) { DebtValidator.normalize(base.copy(name = " ")) }
+        assertThrows(HedgeInputException::class.java) {
+            DebtValidator.normalize(base.copy(type = DebtType.LOAN, name = " "))
+        }
         assertThrows(HedgeInputException::class.java) { DebtValidator.normalize(base.copy(principal = 0L)) }
         assertThrows(HedgeInputException::class.java) { DebtValidator.normalize(base.copy(annualRatePpm = 1_000_100L)) }
         assertThrows(HedgeInputException::class.java) {

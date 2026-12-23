@@ -36,7 +36,7 @@ interface MaintenanceAlertPreferences {
 
     suspend fun setLastPledgeLevels(levels: Map<Long, PledgeAlertLevel>)
 
-    /** 清掉這幾筆質押上一次的狀態（換算法或改公司名稱時），下次檢查當成第一次（2026-12-23） */
+    /** 清掉這幾筆質押上一次的狀態（換算法或改到別家公司時），下次檢查當成第一次（2026-12-23） */
     suspend fun clearPledgeLevels(debtIds: Set<Long>)
 }
 

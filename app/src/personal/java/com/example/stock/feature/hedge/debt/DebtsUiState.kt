@@ -7,6 +7,7 @@ import com.example.stock.core.domain.debt.DebtType
 import com.example.stock.core.domain.debt.PledgeAlertLevel
 import com.example.stock.core.domain.debt.PledgeAlertThresholds
 import com.example.stock.core.domain.debt.PledgeCombinedRatio
+import com.example.stock.core.domain.debt.PledgeCompany
 import com.example.stock.core.domain.debt.PledgeGroup
 import com.example.stock.core.domain.debt.PledgeRatioMode
 import com.example.stock.core.domain.debt.RateChange
@@ -82,18 +83,16 @@ data class DebtRow(
 }
 
 /**
- * 同一家公司的質押顯示用的數字（2026-12-23）。
+ * 一家質押公司顯示用的數字（2026-12-23）。
  *
- * @param rows 這家的每一筆
+ * @param rows 這家的每一筆；還沒有質押時是空的
  * @param totalLoan 借款合計（借款日還沒到的不算）
  * @param combined 整合維持率和算不進去的原因
  * @param combinedLevel 整合維持率在哪一段；算不出來時 null
  * @param usesCombined 提醒看整合的數字；false 時看每一筆自己的
  */
 data class PledgeGroupRow(
-    val key: String,
-    val name: String,
-    val mode: PledgeRatioMode,
+    val company: PledgeCompany,
     val rows: List<DebtRow>,
     val totalLoan: Long,
     val combined: PledgeCombinedRatio,
@@ -102,12 +101,15 @@ data class PledgeGroupRow(
 ) {
     val hasMany: Boolean get() = rows.size > 1
 
+    /** false = 找不到公司的質押（不會發生，保險用），不能改公司 */
+    val hasCompany: Boolean get() = company.id != 0L
+
     /** 只有一筆時兩種算法一樣，提醒直接寫在那一筆；多筆而且用整合時寫在公司那邊 */
     val rowsShowAlert: Boolean get() = !hasMany || !usesCombined
 
     /** 整合維持率下面的說明：缺了什麼、怎麼算的；沒有要說的就是空的 */
     fun combinedHints(): List<String> {
-        if (!hasMany || mode != PledgeRatioMode.COMBINED) return emptyList()
+        if (!hasMany || company.ratioMode != PledgeRatioMode.COMBINED) return emptyList()
         return buildList {
             when {
                 combined.missingQuoteSymbols.isNotEmpty() -> add(
@@ -134,9 +136,7 @@ data class PledgeGroupRow(
         fun of(group: PledgeGroup, rowsById: Map<Long, DebtRow>, thresholds: PledgeAlertThresholds): PledgeGroupRow {
             val rows = group.records.mapNotNull { rowsById[it.id] }
             return PledgeGroupRow(
-                key = group.key,
-                name = group.name,
-                mode = group.mode,
+                company = group.company,
                 rows = rows,
                 totalLoan = rows.sumOf { it.remaining },
                 combined = group.combined,
@@ -150,7 +150,7 @@ data class PledgeGroupRow(
 /**
  * 質押和貸款頁（2026-12-18）。
  * @param isLoaded false 時顯示讀取中
- * @param pledges 質押，同一家公司收成一組（2026-12-23）
+ * @param pledges 質押，照公司分（2026-12-23）；還沒有質押的公司也在裡面
  * @param monthlyOutflow 這個月要付：貸款月付金＋質押利息（還清或還沒開始的不算）
  * @param thresholds 質押維持率的兩條提醒線（資產頁右上角齒輪可改）
  */
@@ -158,6 +158,7 @@ data class DebtsUiState(
     val isLoaded: Boolean = false,
     val today: LocalDate? = null,
     val pledges: List<PledgeGroupRow> = emptyList(),
+    val companies: List<PledgeCompany> = emptyList(),
     val loans: List<DebtRow> = emptyList(),
     val totalDebt: Long = 0L,
     val monthlyOutflow: Long = 0L,

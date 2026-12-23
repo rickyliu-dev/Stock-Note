@@ -5,7 +5,7 @@
 | 資料庫 | 手機上的檔名 | 存在於 | 目前版本 |
 |---|---|---|---|
 | `StockDatabase`（核心） | `stock_database` | basic、personal | 29 |
-| `HedgeDatabase`（避險，`src/personal`） | `hedge_database` | 只有 personal | 30 |
+| `HedgeDatabase`（避險，`src/personal`） | `hedge_database` | 只有 personal | 35 |
 | `MarketCacheDatabase`（市場資料快取） | `market_cache` | basic、personal | 2 |
 
 下面的規範三個資料庫都適用。
@@ -82,6 +82,7 @@
 | 32 | 負債年利率可以填到三位小數（手寫 `HedgeMigration31To32`，2026-12-22）：debt_record、loan_rate_change 的 annualRateBp（bp）改成 annualRatePpm（ppm = 舊值 × 100）。舊版 SQLite 不能改欄位名，兩張表重建後搬資料，id 不變。`32.json` 第一次編譯時產生，要一起 commit |
 | 33 | 貸款剩餘本金校正（手寫 `HedgeMigration32To33`，2026-12-22）：新增 loan_balance_correction（id 自動產生、debtId 對應 debt_record.id 不建外鍵、date ISO 字串、balance 銀行顯示的剩餘本金）。刪貸款時 DebtDao 一起刪。舊貸款沒有校正，計算不變。`33.json` 第一次編譯時產生，要一起 commit |
 | 34 | 貸款利息算法（手寫 `HedgeMigration33To34`，2026-12-22）：debt_record 加 interestMethod（TEXT NOT NULL，MONTHLY 每月固定／ACTUAL_DAYS 實際天數）。為了不用欄位預設值，整張表重建，舊資料都是 MONTHLY，id 不變。`34.json` 第一次編譯時產生，要一起 commit |
+| 35 | 質押公司（手寫 `HedgeMigration34To35`，2026-12-23）：新增 pledge_company（id 自動產生、name、ratioMode COMBINED 整合／SEPARATE 單筆、defaultRatePpm 預設年利率可為 null）；debt_record 加 pledgeCompanyId（INTEGER，可為 null，對應 pledge_company.id 不建外鍵，貸款是 null）。舊質押照名稱建公司：去掉空白（含全形）、不分英文大小寫一樣的算同一家，名稱用最早借的那筆；那家年利率都一樣而且大於 0 才帶成預設，否則留空。負債原本的欄位和 id 都不動。v34 時存在 DataStore 的「單筆」（`pledge_ratio_separate_companies`）由 `PledgeCompanyRepositoryImpl` 第一次讀公司前搬進來，搬完刪掉。還有質押的公司不能刪。`35.json` 第一次編譯時產生，要一起 commit |
 
 - 表與表之間不建外鍵（用代碼對應）：刪除契約設定前由 `DeleteFuturesContractSpecUseCase` 檢查有沒有部位在用。
 - `futures_contract_spec` 的四筆預設契約不是在遷移時寫入，而是 `FuturesContractSpecRepositoryImpl` 開始觀察前「表是空的才寫入」，

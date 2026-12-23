@@ -5,6 +5,7 @@ import com.example.stock.core.domain.debt.DebtRecord
 import com.example.stock.core.domain.debt.DebtRepository
 import com.example.stock.core.domain.debt.PledgeAlertLevel
 import com.example.stock.core.domain.debt.PledgeAlertPreferences
+import com.example.stock.core.domain.debt.PledgeCompanyRepository
 import com.example.stock.core.domain.debt.PledgeGroup
 import com.example.stock.core.domain.hedge.repository.HedgeClock
 import com.example.stock.core.domain.hedge.repository.SpotHoldingsSource
@@ -32,6 +33,7 @@ class CheckMaintenanceAlertsUseCase @Inject constructor(
     private val debtRepository: DebtRepository,
     private val spotHoldingsSource: SpotHoldingsSource,
     private val pledgeAlertPreferences: PledgeAlertPreferences,
+    private val pledgeCompanyRepository: PledgeCompanyRepository,
     private val clock: HedgeClock
 ) {
 
@@ -67,7 +69,7 @@ class CheckMaintenanceAlertsUseCase @Inject constructor(
             records = debtRepository.observeAll().first(),
             quotes = quotes,
             today = today,
-            separateCompanies = pledgeAlertPreferences.separateCompaniesFlow.first()
+            companies = pledgeCompanyRepository.observeAll().first()
         )
         val thresholds = pledgeAlertPreferences.thresholdsFlow.first()
         val previousLevels = preferences.lastPledgeLevels()
@@ -80,14 +82,14 @@ class CheckMaintenanceAlertsUseCase @Inject constructor(
             val combined = group.combined
             combined.notStarted.forEach { record -> previousLevels[record.id]?.let { nextLevels[record.id] = it } }
             val withStock = combined.withStock
-            // 上一次的狀態不一樣時（例如剛改成同一家）用比較好的那個：寧可多通知一次，不要漏掉
+            // 上一次的狀態不一樣時（例如剛有一筆改到這家）用比較好的那個：寧可多通知一次，不要漏掉
             val previous = withStock.mapNotNull { previousLevels[it.id] }.minByOrNull { it.ordinal }
             val level = MaintenanceAlertRules.pledgeLevel(ratio, thresholds, previous)
             withStock.forEach { nextLevels[it.id] = level }
             if (MaintenanceAlertRules.shouldNotifyPledge(previous, level)) {
                 alerts += MaintenanceAlert.Pledge(
                     debtId = withStock.first().id,
-                    name = group.name,
+                    name = group.company.name,
                     symbol = withStock.mapNotNull { it.pledgedSymbol }.distinct().joinToString("、"),
                     level = level,
                     ratioPct = ratio,

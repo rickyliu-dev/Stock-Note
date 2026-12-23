@@ -56,14 +56,9 @@ data class PledgeAlertThresholds(
     }
 }
 
-/** 兩條提醒線、每家公司的維持率算法存在 DataStore（只是設定，不升避險資料庫版本） */
+/** 兩條提醒線存在 DataStore（只是顯示設定，不升避險資料庫版本） */
 interface PledgeAlertPreferences {
     val thresholdsFlow: Flow<PledgeAlertThresholds>
 
     suspend fun setThresholds(thresholds: PledgeAlertThresholds)
-
-    /** 選了「單筆」的公司（[PledgeCompany.keyOf]）；不在裡面的都是「整合」（2026-12-23） */
-    val separateCompaniesFlow: Flow<Set<String>>
-
-    suspend fun setRatioMode(companyKey: String, mode: PledgeRatioMode)
 }

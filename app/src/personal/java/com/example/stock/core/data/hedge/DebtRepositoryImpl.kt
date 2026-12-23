@@ -17,11 +17,18 @@ class DebtRepositoryImpl @Inject constructor(
 ) : DebtRepository {
 
     override fun observeAll(): Flow<List<DebtRecord>> =
-        combine(dao.observeAll(), dao.observeAllRateChanges(), dao.observeAllCorrections()) { records, changes, corrections ->
+        combine(
+            dao.observeAll(),
+            dao.observeAllRateChanges(),
+            dao.observeAllCorrections(),
+            dao.observeAllCompanies()
+        ) { records, changes, corrections, companies ->
+            val companyNames = companies.associate { it.id to it.name }
             val changesByDebt = changes.groupBy { it.debtId }
             val correctionsByDebt = corrections.groupBy { it.debtId }
             records.map { entity ->
                 entity.toDomain(
+                    companyName = entity.pledgeCompanyId?.let { companyNames[it] },
                     rateChanges = changesByDebt[entity.id].orEmpty().map { it.toDomain() },
                     corrections = correctionsByDebt[entity.id].orEmpty().map { it.toDomain() }
                 )
@@ -40,11 +47,16 @@ class DebtRepositoryImpl @Inject constructor(
     }
 }
 
-private fun DebtRecordEntity.toDomain(rateChanges: List<RateChange>, corrections: List<BalanceCorrection>) = DebtRecord(
+private fun DebtRecordEntity.toDomain(
+    companyName: String?,
+    rateChanges: List<RateChange>,
+    corrections: List<BalanceCorrection>
+) = DebtRecord(
     id = id,
     // 看不懂的種類當貸款（不會發生，保險用）
     type = DebtType.entries.firstOrNull { it.name == type } ?: DebtType.LOAN,
-    name = name,
+    // 質押用公司現在的名稱，公司改名後每一筆都跟著變
+    name = companyName ?: name,
     principal = principal,
     annualRatePpm = annualRatePpm,
     startDate = parseStoredDate(startDate),
@@ -56,7 +68,8 @@ private fun DebtRecordEntity.toDomain(rateChanges: List<RateChange>, corrections
     rateChanges = rateChanges.sortedBy { it.effectiveDate },
     balanceCorrections = corrections.sortedBy { it.date },
     // 看不懂的算法當每月固定（不會發生，保險用）
-    interestMethod = InterestMethod.entries.firstOrNull { it.name == interestMethod } ?: InterestMethod.MONTHLY
+    interestMethod = InterestMethod.entries.firstOrNull { it.name == interestMethod } ?: InterestMethod.MONTHLY,
+    pledgeCompanyId = pledgeCompanyId
 )
 
 private fun DebtRecord.toEntity() = DebtRecordEntity(
@@ -71,7 +84,8 @@ private fun DebtRecord.toEntity() = DebtRecordEntity(
     pledgedSymbol = pledgedSymbol,
     pledgedShares = pledgedShares,
     note = note,
-    interestMethod = interestMethod.name
+    interestMethod = interestMethod.name,
+    pledgeCompanyId = pledgeCompanyId
 )
 
 private fun LoanRateChangeEntity.toDomain() = RateChange(

@@ -10,7 +10,11 @@ object DebtValidator {
 
     fun normalize(record: DebtRecord): DebtRecord {
         val name = record.name.trim()
-        if (name.isEmpty()) throw HedgeInputException("請填名稱")
+        when (record.type) {
+            // 質押的名稱就是公司名稱，存檔時由 SaveDebtRecordUseCase 帶入
+            DebtType.PLEDGE -> if (record.pledgeCompanyId == null) throw HedgeInputException("請選質押公司")
+            DebtType.LOAN -> if (name.isEmpty()) throw HedgeInputException("請填名稱")
+        }
         if (record.principal <= 0L) {
             throw HedgeInputException(if (record.type == DebtType.PLEDGE) "借款金額要大於 0" else "本金要大於 0")
         }
@@ -44,6 +48,7 @@ object DebtValidator {
                     name = name,
                     pledgedSymbol = null,
                     pledgedShares = null,
+                    pledgeCompanyId = null,
                     note = record.note.trim(),
                     rateChanges = normalizeRateChanges(record),
                     balanceCorrections = normalizeCorrections(record)

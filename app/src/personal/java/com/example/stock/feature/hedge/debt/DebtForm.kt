@@ -5,6 +5,7 @@ import com.example.stock.core.domain.debt.DebtRecord
 import com.example.stock.core.domain.debt.DebtType
 import com.example.stock.core.domain.debt.DebtValidator
 import com.example.stock.core.domain.debt.InterestMethod
+import com.example.stock.core.domain.debt.PledgeCompany
 import com.example.stock.core.domain.debt.RateChange
 import com.example.stock.feature.hedge.common.HedgeFormat
 import com.example.stock.feature.hedge.common.HedgeInputParser
@@ -15,6 +16,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class DebtForm(
     val type: DebtType,
+    /** 貸款的名稱；質押用公司名稱，不用填 */
     val name: String = "",
     val principalText: String = "",
     val rateText: String = "",
@@ -33,8 +35,22 @@ data class DebtForm(
     /** 正在填、還沒按「加入」的利率調整；存檔時一起加入（2026-12-23） */
     val rateChangeDraft: RateChangeForm? = null,
     /** 正在填、還沒按「加入」的剩餘本金校正；存檔時一起加入（2026-12-23） */
-    val correctionDraft: CorrectionForm? = null
+    val correctionDraft: CorrectionForm? = null,
+    /** 質押選的公司（2026-12-23） */
+    val companyId: Long? = null
 ) {
+    /**
+     * 選了質押公司。新增時年利率還沒自己填過（空的、或還是上一家帶進來的）就換成這家的預設；
+     * 自己填過的不動。修改舊紀錄（[isNew] = false）時利率一律不動。
+     */
+    fun withCompany(company: PledgeCompany, previous: PledgeCompany?, isNew: Boolean): DebtForm {
+        val rateUntouched = rateText.isBlank() || rateText == previous?.defaultRateText
+        return copy(
+            companyId = company.id,
+            rateText = if (isNew && rateUntouched) company.defaultRateText else rateText
+        )
+    }
+
     /** 還沒按「加入」的先不算（預覽用：填到一半時照已經加入的算） */
     fun withoutDrafts(): DebtForm = copy(rateChangeDraft = null, correctionDraft = null)
 
@@ -47,7 +63,7 @@ data class DebtForm(
         return DebtRecord(
             id = id,
             type = type,
-            name = name,
+            name = if (isPledge) "" else name,
             principal = HedgeInputParser.wholeNumber(principalText, if (isPledge) "借款金額" else "本金"),
             annualRatePpm = HedgeInputParser.percentToPpm(rateText, "年利率"),
             startDate = startDate,
@@ -58,7 +74,8 @@ data class DebtForm(
             note = note,
             rateChanges = if (isPledge) emptyList() else rateChangesWithDraft(),
             balanceCorrections = if (isPledge) emptyList() else correctionsWithDraft(),
-            interestMethod = if (isPledge) InterestMethod.MONTHLY else interestMethod
+            interestMethod = if (isPledge) InterestMethod.MONTHLY else interestMethod,
+            pledgeCompanyId = if (isPledge) companyId else null
         )
     }
 
@@ -78,6 +95,10 @@ data class DebtForm(
     companion object {
         fun empty(type: DebtType, today: LocalDate) = DebtForm(type = type, startDate = today)
 
+        /** 在這家公司下面新增質押：公司選好、帶入預設年利率 */
+        fun emptyPledge(company: PledgeCompany, today: LocalDate) =
+            empty(DebtType.PLEDGE, today).withCompany(company, previous = null, isNew = true)
+
         fun from(record: DebtRecord) = DebtForm(
             type = record.type,
             name = record.name,
@@ -91,7 +112,8 @@ data class DebtForm(
             note = record.note,
             rateChanges = record.rateChanges,
             balanceCorrections = record.balanceCorrections,
-            interestMethod = record.interestMethod
+            interestMethod = record.interestMethod,
+            companyId = record.pledgeCompanyId
         )
     }
 }

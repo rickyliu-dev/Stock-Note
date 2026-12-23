@@ -6,6 +6,7 @@ import androidx.room.PrimaryKey
 /**
  * debt_record 表（v26，2026-12-18；v32 年利率改成 ppm）：質押和貸款，一筆一列。
  * type 存 DebtType 的名字（PLEDGE／LOAN）；日期存 ISO 字串 yyyy-MM-dd。
+ * 質押的 name 是存檔當下的公司名稱，畫面用 pledge_company 現在的名稱（v35）。
  * 質押的 termMonths、monthlyPayment 是 null；貸款的 pledgedSymbol、pledgedShares 是 null。
  */
 @Entity(tableName = "debt_record")
@@ -26,5 +27,7 @@ data class DebtRecordEntity(
     val pledgedShares: Long?,
     val note: String,
     /** 貸款利息算法，存 InterestMethod 的名字（MONTHLY／ACTUAL_DAYS），v34 加；質押是 MONTHLY */
-    val interestMethod: String
+    val interestMethod: String,
+    /** 質押屬於哪家公司（pledge_company.id），v35 加；貸款是 null */
+    val pledgeCompanyId: Long?
 )

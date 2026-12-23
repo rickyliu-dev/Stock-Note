@@ -11,6 +11,7 @@ import com.example.stock.core.domain.debt.DebtCalculator
 import com.example.stock.core.domain.debt.DebtRepository
 import com.example.stock.core.domain.debt.PledgeAlertPreferences
 import com.example.stock.core.domain.debt.PledgeAlertThresholds
+import com.example.stock.core.domain.debt.PledgeCompanyRepository
 import com.example.stock.core.domain.debt.PledgeGroup
 import com.example.stock.core.domain.hedge.repository.HedgeClock
 import com.example.stock.core.domain.hedge.repository.SpotHoldingsSource
@@ -53,7 +54,7 @@ fun pledgeRatioRows(groups: List<PledgeGroup>, quotes: Map<String, BigDecimal>):
     groups.flatMap { group ->
         val combinedCount = group.combined.counted.size
         if (group.usesCombined && combinedCount > 1) {
-            listOf(PledgeRatioRow("${group.name}（整合 $combinedCount 筆）", group.combined.percent))
+            listOf(PledgeRatioRow("${group.company.name}（整合 $combinedCount 筆）", group.combined.percent))
         } else {
             group.records.filter { it.pledgedSymbol != null }.map { record ->
                 val symbol = record.pledgedSymbol.orEmpty()
@@ -75,6 +76,7 @@ class MaintenanceAlertViewModel @Inject constructor(
     debtRepository: DebtRepository,
     spotHoldingsSource: SpotHoldingsSource,
     pledgeAlertPreferences: PledgeAlertPreferences,
+    pledgeCompanyRepository: PledgeCompanyRepository,
     clock: HedgeClock
 ) : ViewModel() {
 
@@ -83,9 +85,9 @@ class MaintenanceAlertViewModel @Inject constructor(
     private val pledgeRows = combine(
         debtRepository.observeAll(),
         spotHoldingsSource.observeQuotePrices(),
-        pledgeAlertPreferences.separateCompaniesFlow
-    ) { debts, quotes, separateCompanies ->
-        pledgeRatioRows(PledgeGroup.groupsOf(debts, quotes, clock.today(), separateCompanies), quotes)
+        pledgeCompanyRepository.observeAll()
+    ) { debts, quotes, companies ->
+        pledgeRatioRows(PledgeGroup.groupsOf(debts, quotes, clock.today(), companies), quotes)
     }
 
     val uiState: StateFlow<MaintenanceAlertUiState> = combine(

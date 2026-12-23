@@ -48,7 +48,8 @@ class DebtInterestMethodTest {
             principal = 500_000L,
             annualRatePpm = 39_800L,
             startDate = LocalDate(2026, 11, 1),
-            interestMethod = InterestMethod.ACTUAL_DAYS
+            interestMethod = InterestMethod.ACTUAL_DAYS,
+            pledgeCompanyId = 1L
         )
         assertEquals(InterestMethod.MONTHLY, DebtValidator.normalize(pledge).interestMethod)
         assertEquals(InterestMethod.ACTUAL_DAYS, DebtValidator.normalize(byDays).interestMethod)

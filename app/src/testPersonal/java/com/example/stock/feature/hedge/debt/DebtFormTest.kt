@@ -3,6 +3,7 @@ package com.example.stock.feature.hedge.debt
 import com.example.stock.core.domain.debt.BalanceCorrection
 import com.example.stock.core.domain.debt.DebtType
 import com.example.stock.core.domain.debt.InterestMethod
+import com.example.stock.core.domain.debt.PledgeCompany
 import com.example.stock.core.domain.debt.RateChange
 import com.example.stock.core.domain.hedge.model.HedgeInputException
 import kotlinx.datetime.LocalDate
@@ -48,15 +49,55 @@ class DebtFormTest {
             startDate = day,
             termText = "abc",
             symbolText = "0050",
-            sharesText = "5000"
+            sharesText = "5000",
+            companyId = 7L
         )
         val pledge = form.parse()
+        assertEquals(7L, pledge.pledgeCompanyId)
         assertNull(pledge.termMonths)
         assertEquals(5_000L, pledge.pledgedShares)
 
         val loan = form.copy(type = DebtType.LOAN, termText = "84", sharesText = "xyz").parse()
         assertNull(loan.pledgedShares)
+        assertNull(loan.pledgeCompanyId)
         assertEquals(84, loan.termMonths)
+    }
+
+    @Test
+    fun `新增質押選公司會帶入預設年利率，自己填過的不動`() {
+        val a = PledgeCompany(1L, "甲", defaultRatePpm = 31_250L)
+        val b = PledgeCompany(2L, "乙", defaultRatePpm = 30_000L)
+        val noDefault = PledgeCompany(3L, "丙")
+        val form = DebtForm.emptyPledge(a, day)
+        assertEquals(DebtType.PLEDGE, form.type)
+        assertEquals(1L, form.companyId)
+        assertEquals("3.125", form.rateText)
+
+        // 沒改過：換公司就換成那家的，那家沒設就清空
+        assertEquals("3", form.withCompany(b, a, isNew = true).rateText)
+        assertEquals("", form.withCompany(noDefault, a, isNew = true).rateText)
+        // 改過：留著自己填的
+        assertEquals("2.8", form.copy(rateText = "2.8").withCompany(b, a, isNew = true).rateText)
+    }
+
+    @Test
+    fun `修改質押換公司：年利率不動，來回轉換不變`() {
+        val record = DebtForm.emptyPledge(PledgeCompany(1L, "甲", defaultRatePpm = 31_250L), day)
+            .copy(principalText = "100000").parse(id = 4L)
+        val form = DebtForm.from(record)
+        assertEquals(record, form.parse(id = 4L))
+        val moved = form.withCompany(PledgeCompany(2L, "乙", defaultRatePpm = 30_000L), PledgeCompany(1L, "甲", defaultRatePpm = 31_250L), isNew = false)
+        assertEquals(2L, moved.companyId)
+        assertEquals("3.125", moved.rateText)
+    }
+
+    @Test
+    fun `質押公司：預設年利率可以留空、最多四位小數，來回轉換不變`() {
+        assertNull(PledgeCompanyForm(name = "甲").parse().defaultRatePpm)
+        val company = PledgeCompanyForm(name = "甲", rateText = "3.1255").parse(id = 5L)
+        assertEquals(31_255L, company.defaultRatePpm)
+        assertEquals(company, PledgeCompanyForm.from(company).parse(id = 5L))
+        assertThrows(HedgeInputException::class.java) { PledgeCompanyForm(name = "甲", rateText = "abc").parse() }
     }
 
     @Test

@@ -4,7 +4,9 @@ import com.example.stock.core.domain.debt.DebtRecord
 import com.example.stock.core.domain.debt.DebtType
 import com.example.stock.core.domain.debt.PledgeAlertLevel
 import com.example.stock.core.domain.debt.PledgeAlertThresholds
+import com.example.stock.core.domain.debt.PledgeCompany
 import com.example.stock.core.domain.debt.PledgeGroup
+import com.example.stock.core.domain.debt.PledgeRatioMode
 import com.example.stock.feature.hedge.alert.pledgeRatioRows
 import java.math.BigDecimal
 import kotlinx.datetime.LocalDate
@@ -13,7 +15,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 負債分頁同一家公司那一組顯示什麼（2026-12-23）；數字都是編的 */
+/** 負債分頁一家質押公司那一區顯示什麼（2026-12-23）；數字都是編的 */
 class PledgeGroupRowTest {
 
     private val today = LocalDate(2026, 12, 23)
@@ -27,12 +29,16 @@ class PledgeGroupRowTest {
             annualRatePpm = 30_000,
             startDate = startDate,
             pledgedSymbol = symbol,
-            pledgedShares = shares
+            pledgedShares = shares,
+            pledgeCompanyId = 5
         )
+
+    private fun company(separate: Boolean) =
+        PledgeCompany(5, "測試證金", if (separate) PledgeRatioMode.SEPARATE else PledgeRatioMode.COMBINED)
 
     private fun row(vararg records: DebtRecord, separate: Boolean = false, price: String? = "100"): PledgeGroupRow {
         val quotes = price?.let { mapOf("0050" to BigDecimal(it)) }.orEmpty()
-        val group = PledgeGroup.groupsOf(records.toList(), quotes, today, if (separate) setOf("測試證金") else emptySet()).single()
+        val group = PledgeGroup.groupsOf(records.toList(), quotes, today, listOf(company(separate))).single()
         val rows = records.associate { it.id to DebtRow.of(it, today, quotes) }
         return PledgeGroupRow.of(group, rows, PledgeAlertThresholds.DEFAULT)
     }
@@ -80,10 +86,10 @@ class PledgeGroupRowTest {
     fun alertPage_listsWhatNotificationsLookAt() {
         val records = listOf(pledge(1, 4000), pledge(2, 1400))
         val quotes = mapOf("0050" to BigDecimal("100"))
-        fun labels(quotes: Map<String, BigDecimal>, separate: Set<String>) =
-            pledgeRatioRows(PledgeGroup.groupsOf(records, quotes, today, separate), quotes).map { it.label to it.ratioPct }
-        assertEquals(listOf("測試證金（整合 2 筆）" to 270.0), labels(quotes, emptySet()))
-        assertEquals(listOf("測試證金（0050）" to 400.0, "測試證金（0050）" to 140.0), labels(quotes, setOf("測試證金")))
-        assertEquals(listOf("測試證金（0050）" to null, "測試證金（0050）" to null), labels(emptyMap(), emptySet()))
+        fun labels(quotes: Map<String, BigDecimal>, separate: Boolean) =
+            pledgeRatioRows(PledgeGroup.groupsOf(records, quotes, today, listOf(company(separate))), quotes).map { it.label to it.ratioPct }
+        assertEquals(listOf("測試證金（整合 2 筆）" to 270.0), labels(quotes, false))
+        assertEquals(listOf("測試證金（0050）" to 400.0, "測試證金（0050）" to 140.0), labels(quotes, true))
+        assertEquals(listOf("測試證金（0050）" to null, "測試證金（0050）" to null), labels(emptyMap(), false))
     }
 }

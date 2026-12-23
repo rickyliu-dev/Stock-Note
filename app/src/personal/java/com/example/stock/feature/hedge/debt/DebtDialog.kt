@@ -2,6 +2,8 @@ package com.example.stock.feature.hedge.debt
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
@@ -26,6 +28,7 @@ import com.example.stock.core.domain.debt.DebtRecord
 import com.example.stock.core.domain.debt.DebtType
 import com.example.stock.core.domain.debt.DebtValidator
 import com.example.stock.core.domain.debt.InterestMethod
+import com.example.stock.core.domain.debt.PledgeCompany
 import com.example.stock.core.domain.debt.RateChange
 import com.example.stock.core.ui.component.dialog.InputDialog
 import com.example.stock.core.ui.component.jsonSaver
@@ -40,7 +43,10 @@ import kotlinx.datetime.plus
 /**
  * 新增／修改一筆質押或貸款（2026-12-18）。
  *
- * @param typeEditable 新增時可以選質押或貸款；修改時固定
+ * @param companies 可以選的質押公司
+ * @param typeEditable 新增時可以選質押或貸款；修改、或在某家公司下面新增時固定
+ * @param isNew 新增時選公司會帶入那家的預設年利率；修改時利率不動
+ * @param onAddCompany 在這裡直接新增公司；成功後自動選它
  * @param onDelete 修改時才有：刪除這筆（呼叫端先跳確認）
  */
 @Composable
@@ -48,7 +54,10 @@ fun DebtDialog(
     title: String,
     initial: DebtForm,
     today: LocalDate,
+    companies: List<PledgeCompany>,
     typeEditable: Boolean,
+    isNew: Boolean,
+    onAddCompany: (form: PledgeCompanyForm, onError: (String?) -> Unit, onSaved: (PledgeCompany) -> Unit) -> Unit,
     onDismiss: () -> Unit,
     onDelete: (() -> Unit)? = null,
     onConfirm: (form: DebtForm, onResult: (String?) -> Unit) -> Unit
@@ -58,6 +67,10 @@ fun DebtDialog(
     fun update(next: DebtForm) {
         form = next
         error = null
+    }
+    var addingCompany by rememberSaveable { mutableStateOf(false) }
+    fun selectCompany(company: PledgeCompany) {
+        update(form.withCompany(company, previous = companies.firstOrNull { it.id == form.companyId }, isNew = isNew))
     }
     val isPledge = form.type == DebtType.PLEDGE
 
@@ -90,14 +103,23 @@ fun DebtDialog(
                         "信貸、學貸、親友借款等固定利率的貸款：撥款日之後每月同一天繳一期，剩餘本金照攤還自動算。"
                     }
                 )
-                OutlinedTextField(
-                    value = form.name,
-                    onValueChange = { update(form.copy(name = it)) },
-                    label = { Text("名稱") },
-                    placeholder = { Text(if (isPledge) "例如 元大質押" else "例如 學貸、信貸") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                if (isPledge) {
+                    PledgeCompanyPicker(
+                        companies = companies,
+                        selectedId = form.companyId,
+                        onSelect = ::selectCompany,
+                        onAdd = { addingCompany = true }
+                    )
+                } else {
+                    OutlinedTextField(
+                        value = form.name,
+                        onValueChange = { update(form.copy(name = it)) },
+                        label = { Text("名稱") },
+                        placeholder = { Text("例如 學貸、信貸") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
                 HedgeNumberField(
                     value = form.principalText,
                     onValueChange = { update(form.copy(principalText = it)) },
@@ -196,6 +218,45 @@ fun DebtDialog(
             }
         }
     )
+
+    if (addingCompany) {
+        PledgeCompanyDialog(
+            title = "新增質押公司",
+            initial = PledgeCompanyForm(),
+            onDismiss = { addingCompany = false },
+            onConfirm = { companyForm, onResult ->
+                onAddCompany(companyForm, onResult) { company ->
+                    addingCompany = false
+                    selectCompany(company)
+                }
+            }
+        )
+    }
+}
+
+/** 選質押公司（2026-12-23）：列出記過的公司，最後一個是新增 */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PledgeCompanyPicker(
+    companies: List<PledgeCompany>,
+    selectedId: Long?,
+    onSelect: (PledgeCompany) -> Unit,
+    onAdd: () -> Unit
+) {
+    Column {
+        Text("質押公司", style = MaterialTheme.typography.titleSmall)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            companies.forEach { company ->
+                SelectChip(
+                    selected = company.id == selectedId,
+                    onClick = { onSelect(company) },
+                    label = { Text(company.name) }
+                )
+            }
+            TextButton(onClick = onAdd) { Text("＋ 新增公司") }
+        }
+        if (companies.isEmpty()) HedgeHint("還沒有質押公司，先新增一家。")
+    }
 }
 
 /** 填到一半就先算給你看，方便和銀行的數字對；還沒填好時不顯示。利率調整、本金校正填到一半時先不算那筆 */
