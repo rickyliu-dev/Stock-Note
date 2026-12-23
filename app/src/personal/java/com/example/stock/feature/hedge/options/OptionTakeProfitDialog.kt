@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.stock.core.domain.hedge.calc.OptionTakeProfitCalculator
 import com.example.stock.core.domain.hedge.model.OptionRentConfig
+import com.example.stock.core.domain.hedge.model.OptionSpread
 import com.example.stock.core.domain.hedge.model.OptionSpreadRow
 import com.example.stock.core.ui.component.LocalDateSaver
 import com.example.stock.core.ui.component.dialog.InputDialog
@@ -82,6 +83,7 @@ fun OptionTakeProfitDialog(
                 if (amount != null && reserve != null) {
                     HedgeLabelValue("預留金", HedgeFormat.money(reserve))
                     HedgeLabelValue("取利可用", HedgeFormat.money(amount - reserve))
+                    HedgeHint(spendRatioText(spread, config))
                     if (amount < maxLoss) {
                         HedgeHint("取利比這組最大虧損少，虧滿時預留金不夠付。", isError = true)
                     }
@@ -101,4 +103,16 @@ fun OptionTakeProfitDialog(
             }
         }
     )
+}
+
+/** 這筆取利用哪個可花比例：新記的用現在設定，改舊的照記錄當時（和存檔時 OptionRatioStamper 一樣） */
+private fun spendRatioText(spread: OptionSpread, config: OptionRentConfig): String {
+    val now = HedgeFormat.bp(config.takeProfitSpendBp)
+    if (!spread.hasTakenProfit) return "可花比例用現在設定的 $now，記錄後不會跟著設定變。"
+    val recorded = spread.takeProfitSpendBpOrLegacy
+    return if (recorded == config.takeProfitSpendBp) {
+        "可花比例 $now。"
+    } else {
+        "可花比例照記錄當時的 ${HedgeFormat.bp(recorded)}。要改用現在的 $now，先清除取利再重新記錄。"
+    }
 }

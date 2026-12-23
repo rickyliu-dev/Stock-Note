@@ -3,50 +3,66 @@ package com.example.stock.core.domain.hedge.model
 /**
  * 收租的資金分配（卡 57，2026-12-14 決定，取代追蹤表的 50/50），由 OptionIncomeAllocationCalculator 算。
  *
- * 兩筆錢各用一組固定比例：
- * 1. 取利可用：突破點位後賣現貨取利，先扣這組的最大虧損當「預留金」，剩下的分「可花」和「買回現貨」（預設各 50%）。
- * 2. 結算回收：平倉後退回的預留金 ＋ 結算損益（沒被突破就是租金），分「留存」「買回現貨」「可花」（預設各 1/3）。
+ * 三筆錢（2026-12-23 起；每筆照記錄當時的比例，設定改比例不影響以前的）：
+ * 1. 取利可用：突破點位後賣現貨取利，先扣這組的最大虧損當「預留金」，剩下的分「可花」和「買回現貨」。
+ * 2. 退回的預留金：平倉後沒用到的預留金，照平倉當時的取利可花比例分「可花」和「買回現貨」。
+ * 3. 租金：沒被突破的結算損益，分「留存」「買回現貨」「可花」（預設各 1/3）。
  *    留存是下次虧損的準備：超過預留金的虧損先從留存扣。
+ * v36 以前平倉的組照舊規則：退回的預留金算進租金一起分三份（[legacyReserveInRent]）。
  * 捐款從可花的錢裡出，不照比例自動分。
  *
  * @param takeProfitTotal 取利實收合計（元）
  * @param reserved 預留金（元）：未平倉、已取利的組，各自 min(取利, 最大虧損) 的合計
- * @param takeProfitAvailable 取利可用 = 每組（取利 − 預留金）的合計
- * @param takeProfitSpend 取利可用裡的可花，四捨五入到元
- * @param takeProfitBuyBack 取利可用裡的買回現貨 = 取利可用 − 可花
- * @param settlementReturn 結算回收 = 已平倉各組 max(0, 預留金 ＋ 已實現損益) 的合計
- * @param rentKeep 結算回收裡的留存
- * @param rentBuyBack 結算回收裡的買回現貨
- * @param rentSpend 結算回收裡的可花 = 結算回收 − 留存 − 買回
+ * @param takeProfitSplits 取利可用（每組取利 − 預留金），照比例分組，用得早的在前
+ * @param reserveSplits 退回的預留金，照比例分組，用得早的在前
+ * @param rentSplits 分三份的錢，照比例分組，用得早的在前
+ * @param legacyReserveInRent [rentSplits] 裡有多少是舊規則退回的預留金（元）
  * @param lossBeyondReserve 超過預留金的虧損（元，≥ 0）= 已平倉各組 max(0, −(預留金 ＋ 已實現損益)) 的合計
- * @param lossReserveBalance 虧損準備餘額 = 留存 − 超過預留金的虧損；負數代表準備不夠，差額要從現貨取利補
- * @param spendShare 可花應得 = 取利可花 ＋ 收租可花
- * @param buyBackShare 買回現貨應得 = 取利買回 ＋ 收租買回
  * @param spent 累計可花紀錄（不含捐款）
  * @param donatedTotal 累計捐款（從可花出）
  * @param boughtBack 累計買回現貨紀錄
- * @param spendOwed 可花欠額 = 應得 − 已花 − 已捐；負數代表多花了
- * @param buyBackOwed 買回現貨欠額 = 應得 − 已買回
  * @param donation 今年的捐款進度
  */
 data class OptionIncomeAllocation(
     val takeProfitTotal: Long,
     val reserved: Long,
-    val takeProfitAvailable: Long,
-    val takeProfitSpend: Long,
-    val takeProfitBuyBack: Long,
-    val settlementReturn: Long,
-    val rentKeep: Long,
-    val rentBuyBack: Long,
-    val rentSpend: Long,
+    val takeProfitSplits: List<OptionSpendSplit>,
+    val reserveSplits: List<OptionSpendSplit>,
+    val rentSplits: List<OptionRentSplit>,
+    val legacyReserveInRent: Long,
     val lossBeyondReserve: Long,
-    val lossReserveBalance: Long,
-    val spendShare: Long,
-    val buyBackShare: Long,
     val spent: Long,
     val donatedTotal: Long,
     val boughtBack: Long,
-    val spendOwed: Long,
-    val buyBackOwed: Long,
     val donation: OptionDonationProgress
-)
+) {
+    val takeProfitAvailable: Long get() = takeProfitSplits.sumOf { it.amount }
+    val takeProfitSpend: Long get() = takeProfitSplits.sumOf { it.spend }
+    val takeProfitBuyBack: Long get() = takeProfitSplits.sumOf { it.buyBack }
+
+    /** 退回的預留金（照取利比例分的，不含舊規則） */
+    val reserveReturn: Long get() = reserveSplits.sumOf { it.amount }
+    val reserveSpend: Long get() = reserveSplits.sumOf { it.spend }
+    val reserveBuyBack: Long get() = reserveSplits.sumOf { it.buyBack }
+
+    /** 分三份的錢：租金，加上 [legacyReserveInRent] */
+    val rentTotal: Long get() = rentSplits.sumOf { it.amount }
+    val rentKeep: Long get() = rentSplits.sumOf { it.keep }
+    val rentBuyBack: Long get() = rentSplits.sumOf { it.buyBack }
+    val rentSpend: Long get() = rentSplits.sumOf { it.spend }
+
+    /** 虧損準備餘額 = 留存 − 超過預留金的虧損；負數代表準備不夠，差額要從現貨取利補 */
+    val lossReserveBalance: Long get() = rentKeep - lossBeyondReserve
+
+    /** 可花應得 */
+    val spendShare: Long get() = takeProfitSpend + reserveSpend + rentSpend
+
+    /** 買回現貨應得 */
+    val buyBackShare: Long get() = takeProfitBuyBack + reserveBuyBack + rentBuyBack
+
+    /** 可花欠額 = 應得 − 已花 − 已捐；負數代表多花了 */
+    val spendOwed: Long get() = spendShare - spent - donatedTotal
+
+    /** 買回現貨欠額 = 應得 − 已買回 */
+    val buyBackOwed: Long get() = buyBackShare - boughtBack
+}

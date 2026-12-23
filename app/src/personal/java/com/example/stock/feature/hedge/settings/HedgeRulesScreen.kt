@@ -277,7 +277,7 @@ fun HedgeRulesScreen(
                 value = form.shortProfitRewardText,
                 onValueChange = { update(form.copy(shortProfitRewardText = it)) },
                 label = "自我獎勵比例 X（%）",
-                supportingText = "空單取利出金時，X% 進獎勵帳戶（只能花、不進待分配），其餘回現金帳戶。0–100，預設 ${defaults.shortProfitRewardPct}%"
+                supportingText = "空單取利出金時，X% 進獎勵帳戶（只能花、不進待分配），其餘回現金帳戶。改了只影響之後記的，0–100，預設 ${defaults.shortProfitRewardPct}%"
             )
 
             error?.let { HedgeHint(it, isError = true) }

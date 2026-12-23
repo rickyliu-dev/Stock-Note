@@ -7,8 +7,10 @@ import com.example.stock.core.domain.hedge.calc.OptionStrikeSuggestionCalculator
 import com.example.stock.core.domain.hedge.calc.OptionTakeProfitCalculator
 import com.example.stock.core.domain.hedge.model.OptionIncomeAllocation
 import com.example.stock.core.domain.hedge.model.OptionRentConfig
+import com.example.stock.core.domain.hedge.model.OptionRentSplit
 import com.example.stock.core.domain.hedge.model.OptionRiskBudget
 import com.example.stock.core.domain.hedge.model.OptionSideBudget
+import com.example.stock.core.domain.hedge.model.OptionSpendSplit
 import com.example.stock.core.domain.hedge.model.OptionSpreadRow
 import com.example.stock.core.domain.hedge.model.OptionSpreadType
 import com.example.stock.feature.hedge.common.FormulaExplanation
@@ -226,14 +228,19 @@ object OptionFormulaText {
         )
     }
 
-    /** 資金分配：取利與結算回收兩筆錢各自的比例 */
+    /**
+     * 資金分配：取利、退回的預留金、租金各自怎麼分。每筆照記錄當時的比例（2026-12-23），
+     * 用過幾種比例就代入幾次；config 是現在的設定，只給之後記錄的用。
+     */
     fun allocation(allocation: OptionIncomeAllocation, config: OptionRentConfig): FormulaExplanation {
         val a = allocation
         val m = HedgeFormat::money
         val takeProfitReserved = a.takeProfitTotal - a.takeProfitAvailable
+        val spendNow = share(config.takeProfitSpendBp)
         return FormulaExplanation(
             title = "資金分配怎麼算",
-            intro = "收租有兩筆錢：一是指數碰到 SC 時賣現貨取利，二是平倉後拿回來的錢。兩筆各照固定比例分。",
+            intro = "收租有三筆錢：指數碰到 SC 時賣現貨的取利、平倉後退回的預留金、沒被突破的租金。" +
+                "每筆照記錄當時的比例分，之後改設定不會重算以前的。",
             items = listOf(
                 FormulaItem(
                     "預留金（未平倉）",
@@ -247,21 +254,28 @@ object OptionFormulaText {
                 ),
                 FormulaItem(
                     "取利的可花／買回",
-                    "可花 = 取利可用 × ${share(config.takeProfitSpendBp)}；買回現貨 = 取利可用 − 可花",
-                    "${m(a.takeProfitAvailable)} × ${HedgeFormat.bp(config.takeProfitSpendBp)} = ${m(a.takeProfitSpend)}；" +
-                        "${m(a.takeProfitAvailable)} − ${m(a.takeProfitSpend)} = ${m(a.takeProfitBuyBack)}"
+                    "可花 = 取利可用 × 記錄取利當時的可花比例；買回現貨 = 剩下的。現在設定 $spendNow，之後記的取利用這個。",
+                    spendLines(a.takeProfitSplits)
                 ),
                 FormulaItem(
-                    "結算回收",
-                    "每組平倉後：退回的預留金 ＋ 結算損益。正的加起來是結算回收，負的算「超過預留金的虧損」。",
-                    m(a.settlementReturn)
+                    "退回的預留金",
+                    "平倉後沒用到的預留金也是取利來的錢：可花 = 退回的 × 平倉當時的取利可花比例；買回現貨 = 剩下的。",
+                    spendLines(a.reserveSplits)
                 ),
                 FormulaItem(
-                    "結算回收的留存／買回／可花",
-                    "留存 = 結算回收 × ${share(config.rentKeepBp)}；買回 = 結算回收 × ${share(config.rentBuyBackBp)}；可花 = 剩下的",
-                    "${m(a.settlementReturn)} × ${HedgeFormat.bp(config.rentKeepBp)} = ${m(a.rentKeep)}；" +
-                        "${m(a.settlementReturn)} × ${HedgeFormat.bp(config.rentBuyBackBp)} = ${m(a.rentBuyBack)}；" +
-                        "${m(a.settlementReturn)} − ${m(a.rentKeep)} − ${m(a.rentBuyBack)} = ${m(a.rentSpend)}"
+                    "租金",
+                    "每組平倉後沒被突破的結算損益加起來。被突破的虧損先用預留金付，不夠的算「超過預留金的虧損」。",
+                    if (a.legacyReserveInRent > 0L) {
+                        "${m(a.rentTotal)}，其中 ${m(a.legacyReserveInRent)} 是改版前平倉退回的預留金，照舊規則和租金一起分。"
+                    } else {
+                        m(a.rentTotal)
+                    }
+                ),
+                FormulaItem(
+                    "租金的留存／買回／可花",
+                    "照平倉當時的比例：留存、買回各乘自己的比例，可花 = 剩下的。" +
+                        "現在設定留存 ${share(config.rentKeepBp)}、買回 ${share(config.rentBuyBackBp)}，之後平倉的用這個。",
+                    rentLines(a.rentSplits)
                 ),
                 FormulaItem(
                     "虧損準備餘額",
@@ -270,16 +284,43 @@ object OptionFormulaText {
                 ),
                 FormulaItem(
                     "可花欠額",
-                    "可花應得（取利可花 ＋ 結算可花）− 已花 − 已撥捐款",
-                    "(${m(a.takeProfitSpend)} ＋ ${m(a.rentSpend)}) − ${m(a.spent)} − ${m(a.donatedTotal)} = ${m(a.spendOwed)}"
+                    "可花應得（取利 ＋ 退回的預留金 ＋ 租金）− 已花 − 已撥捐款",
+                    "(${m(a.takeProfitSpend)} ＋ ${m(a.reserveSpend)} ＋ ${m(a.rentSpend)}) − ${m(a.spent)} − ${m(a.donatedTotal)} = ${m(a.spendOwed)}"
                 ),
                 FormulaItem(
                     "買回現貨欠額",
-                    "買回應得（取利買回 ＋ 結算買回）− 已記的買回",
-                    "(${m(a.takeProfitBuyBack)} ＋ ${m(a.rentBuyBack)}) − ${m(a.boughtBack)} = ${m(a.buyBackOwed)}"
+                    "買回應得（取利 ＋ 退回的預留金 ＋ 租金）− 已記的買回",
+                    "(${m(a.takeProfitBuyBack)} ＋ ${m(a.reserveBuyBack)} ＋ ${m(a.rentBuyBack)}) − ${m(a.boughtBack)} = ${m(a.buyBackOwed)}"
                 )
             )
         )
+    }
+
+    /** 每種比例一行；用過兩種以上時最後加一行合計 */
+    private fun spendLines(splits: List<OptionSpendSplit>): String {
+        val m = HedgeFormat::money
+        val lines = splits.map {
+            "${m(it.amount)} × ${HedgeFormat.bp(it.spendBp)} = ${m(it.spend)}；${m(it.amount)} − ${m(it.spend)} = ${m(it.buyBack)}"
+        }
+        val total = "合計可花 ${m(splits.sumOf { it.spend })}、買回 ${m(splits.sumOf { it.buyBack })}"
+        return withTotal(lines, total)
+    }
+
+    private fun rentLines(splits: List<OptionRentSplit>): String {
+        val m = HedgeFormat::money
+        val lines = splits.map {
+            "${m(it.amount)} × ${HedgeFormat.bp(it.keepBp)} = ${m(it.keep)}；" +
+                "${m(it.amount)} × ${HedgeFormat.bp(it.buyBackBp)} = ${m(it.buyBack)}；" +
+                "${m(it.amount)} − ${m(it.keep)} − ${m(it.buyBack)} = ${m(it.spend)}"
+        }
+        val total = "合計留存 ${m(splits.sumOf { it.keep })}、買回 ${m(splits.sumOf { it.buyBack })}、可花 ${m(splits.sumOf { it.spend })}"
+        return withTotal(lines, total)
+    }
+
+    private fun withTotal(lines: List<String>, total: String): String = when (lines.size) {
+        0 -> "目前沒有。"
+        1 -> lines.single()
+        else -> (lines + total).joinToString("\n")
     }
 
     /** 比例的白話：3333 → 約 1/3（33.33%） */

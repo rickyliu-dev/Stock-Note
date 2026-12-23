@@ -309,10 +309,10 @@ private fun TrialSection(budget: OptionRiskBudget, config: OptionRentConfig, ind
 }
 
 /**
- * 資金分配（2026-12-14 決定）：兩筆錢各用一組固定比例。
- * 取利扣掉預留金後分可花與買回；結算回收（退回的預留金 ＋ 結算損益）分留存、買回、可花。捐款從可花出。
+ * 資金分配（2026-12-14 決定，2026-12-23 改）：取利扣掉預留金後、和平倉退回的預留金都照取利可花比例分可花與買回；
+ * 租金分留存、買回、可花。每筆照記錄當時的比例，改設定不影響以前的。捐款從可花出。
  * 2026-12-18 精簡：最上面只放可花欠額、買回現貨欠額（各配一個記錄按鈕）和虧損準備餘額；
- * 取利、結算回收、應得／已花等數字收進「怎麼算的」，點開才看到（OptionAllocationStepsText）。計算不變。
+ * 取利、退回的預留金、租金、應得／已花等數字收進「怎麼算的」，點開才看到（OptionAllocationStepsText）。計算不變。
  */
 @Composable
 private fun AllocationSection(

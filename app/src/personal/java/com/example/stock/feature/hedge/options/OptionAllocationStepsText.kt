@@ -5,7 +5,7 @@ import com.example.stock.feature.hedge.common.HedgeFormat
 
 /**
  * 資金分配頁「怎麼算的」（2026-12-18 精簡）：最上面只放可花、買回兩個欠額，
- * 原本列在畫面上的取利、結算回收、應得／已花等數字改成一步一步的白話，點開才看到。
+ * 原本列在畫面上的取利、退回的預留金、租金、應得／已花等數字改成一步一步的白話，點開才看到。
  * 只是把同一份 OptionIncomeAllocation 換個說法，不重算任何東西。
  */
 object OptionAllocationStepsText {
@@ -19,18 +19,22 @@ object OptionAllocationStepsText {
         val steps = listOf(
             "取利（突破後賣現貨）：實收合計 ${m(a.takeProfitTotal)}。每組先留下這組的最大虧損當預留金" +
                 "（共 ${m(takeProfitReserved)}，其中還沒平倉的組現在留著 ${m(a.reserved)}），" +
-                "剩下 ${m(a.takeProfitAvailable)} 可以用，照比例分成可花 ${m(a.takeProfitSpend)}、買回 ${m(a.takeProfitBuyBack)}。",
-            "結算回收（平倉後）：每組拿回預留金加上結算損益，沒被突破的話預留金和租金都回來，虧滿就由預留金付。" +
-                "拿回來的合計 ${m(a.settlementReturn)}，照比例分成留存 ${m(a.rentKeep)}、買回 ${m(a.rentBuyBack)}、可花 ${m(a.rentSpend)}。" +
-                "已平倉的累計淨收租是 ${HedgeFormat.signedMoney(cumulativeNetRent)}。",
+                "剩下 ${m(a.takeProfitAvailable)} 可以用，照記錄取利當時的比例分成可花 ${m(a.takeProfitSpend)}、買回 ${m(a.takeProfitBuyBack)}。",
+            "平倉後：沒用到的預留金退回 ${m(a.reserveReturn)}，照平倉當時的取利比例分成可花 ${m(a.reserveSpend)}、買回 ${m(a.reserveBuyBack)}；" +
+                "租金 ${m(a.rentTotal)}${legacyNote(a)}分成留存 ${m(a.rentKeep)}、買回 ${m(a.rentBuyBack)}、可花 ${m(a.rentSpend)}。" +
+                "虧損由預留金付。已平倉的累計淨收租是 ${HedgeFormat.signedMoney(cumulativeNetRent)}。",
             lossStep(a),
-            "可花：應得 ${m(a.takeProfitSpend)} ＋ ${m(a.rentSpend)} = ${m(a.spendShare)}，" +
+            "可花：應得 ${m(a.takeProfitSpend)} ＋ ${m(a.reserveSpend)} ＋ ${m(a.rentSpend)} = ${m(a.spendShare)}，" +
                 "減掉已花 ${m(a.spent)}、已撥捐款 ${m(a.donatedTotal)}，" + owedText(a.spendOwed, overLabel = "多花了"),
-            "買回現貨：應得 ${m(a.takeProfitBuyBack)} ＋ ${m(a.rentBuyBack)} = ${m(a.buyBackShare)}，" +
+            "買回現貨：應得 ${m(a.takeProfitBuyBack)} ＋ ${m(a.reserveBuyBack)} ＋ ${m(a.rentBuyBack)} = ${m(a.buyBackShare)}，" +
                 "減掉已記 ${m(a.boughtBack)}，" + owedText(a.buyBackOwed, overLabel = "多記了")
         )
         return Steps(steps = steps, notes = NOTES)
     }
+
+    /** v36 以前平倉的組照舊規則，退回的預留金算在租金裡一起分三份 */
+    private fun legacyNote(a: OptionIncomeAllocation): String =
+        if (a.legacyReserveInRent > 0L) "（含改版前平倉退回的預留金 ${HedgeFormat.money(a.legacyReserveInRent)}，照舊規則一起分）" else ""
 
     private fun lossStep(a: OptionIncomeAllocation): String {
         val m = HedgeFormat::money
@@ -50,6 +54,7 @@ object OptionAllocationStepsText {
         if (owed >= 0L) "還要拿出來 ${HedgeFormat.money(owed)}（欠額）。" else "$overLabel ${HedgeFormat.money(-owed)}（欠額是負的）。"
 
     private val NOTES = listOf(
+        "每筆照記錄當時的比例分，在設定改比例只影響之後記錄的取利和平倉。",
         "記錄買回會記一筆期貨出金，錢進你選的現金帳戶；買股票自己到交易紀錄照平常記。",
         "可花不進空單取利的獎勵帳戶，另外記；從期貨帳戶出金時不要勾「空單取利出金」。",
         "撥捐款從可花的錢裡出，在「捐款」那張卡記。"

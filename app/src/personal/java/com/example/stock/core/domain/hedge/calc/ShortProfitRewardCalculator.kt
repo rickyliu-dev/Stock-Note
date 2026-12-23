@@ -19,6 +19,6 @@ object ShortProfitRewardCalculator {
         require(amount > 0L) { "金額要大於 0" }
         val pct = rewardPct.coerceIn(MIN_PCT, MAX_PCT)
         val reward = (amount * pct + 50L) / 100L
-        return ShortProfitRewardSplit(reward = reward, toCash = amount - reward)
+        return ShortProfitRewardSplit(pct = pct, reward = reward, toCash = amount - reward)
     }
 }

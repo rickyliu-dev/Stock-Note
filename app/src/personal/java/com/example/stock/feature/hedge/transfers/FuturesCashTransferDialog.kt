@@ -38,7 +38,7 @@ import kotlinx.datetime.LocalDate
  * @param accounts 可以選的現金帳戶（勾選、開現金管理、新台幣）
  * @param directionEditable 新增時可以選方向；從參考動作進來或修改時固定
  * @param onDelete 修改時才有：刪除這筆（呼叫端先跳確認）
- * @param rewardPct 空單取利出金分給獎勵帳戶的百分比 X（規則參數，說明書 v0.11）
+ * @param rewardPct 空單取利出金分給獎勵帳戶的百分比 X（規則參數，說明書 v0.11）；修改舊紀錄時是記錄當時的 X
  * @param initialShortProfit 出金時「空單取利」預設勾不勾：新增出金預設勾，修改時照原本那筆
  * @param hasCashLeg 修改只記期貨出金、沒有現金帳戶的那種時是 false：不顯示空單取利和現金帳戶（2026-12-16）
  */

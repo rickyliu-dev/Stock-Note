@@ -9,6 +9,7 @@ import com.example.stock.core.domain.swing.model.SwingAllocationBucket
 import com.example.stock.core.domain.swing.model.SwingInputException
 import com.example.stock.core.domain.swing.model.SwingQuarter
 import com.example.stock.core.domain.swing.model.SwingSettlementCommand
+import com.example.stock.core.domain.swing.model.toBuckets
 import com.example.stock.core.domain.swing.usecase.ObserveSwingOverviewUseCase
 import com.example.stock.core.domain.swing.usecase.ObserveSwingSettingsUseCase
 import com.example.stock.core.domain.swing.usecase.PrepareSwingSettlementUseCase
@@ -86,6 +87,8 @@ class SwingSettlementViewModel @Inject constructor(
                     val row = history.lastOrNull()?.takeIf { it.settlement.quarter == quarter }
                         ?: throw SwingInputException("只能修改最後一季")
                     val settlement = row.settlement
+                    // 修改舊的一季：照結算當時的分配項目，不用現在設定的（和存檔一樣）
+                    buckets = settlement.allocations.toBuckets()
                     _uiState.update {
                         it.copy(
                             isLoading = false,

@@ -34,7 +34,8 @@ private fun FuturesCashTransferEntity.toDomain() = FuturesCashTransfer(
     cashAccountId = cashAccountId,
     coreTransactionId = coreTransactionId,
     note = note,
-    rewardAmount = rewardAmount
+    rewardAmount = rewardAmount,
+    rewardPct = rewardPct
 )
 
 private fun FuturesCashTransfer.toEntity() = FuturesCashTransferEntity(
@@ -45,5 +46,6 @@ private fun FuturesCashTransfer.toEntity() = FuturesCashTransferEntity(
     cashAccountId = cashAccountId,
     coreTransactionId = coreTransactionId,
     note = note,
-    rewardAmount = rewardAmount
+    rewardAmount = rewardAmount,
+    rewardPct = rewardPct
 )

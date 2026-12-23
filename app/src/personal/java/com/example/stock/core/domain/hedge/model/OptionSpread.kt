@@ -15,6 +15,8 @@ import kotlinx.datetime.LocalDate
  * @param takeProfitDate 突破點位後賣現貨取利的日期；null = 還沒取利。每組只取利一次（未來人不建議重複取利）
  * @param takeProfitAmount 取利實收（元）；和 [takeProfitDate] 一起有或一起沒有
  * @param expiryDate 結算日（v19，2026-12-15）：新增時預設下一個週三，自己確認或修改（遇假日會延後，所以不從代號推算）；舊資料是 null
+ * @param takeProfitSpendBp 記錄取利當時的取利可花比例（v36，2026-12-23：設定改比例不溯及既往）；還沒取利是 null
+ * @param settlementRatio 記錄平倉當時的分配比例（v36）；未平倉是 null。兩個比例都由 OptionRatioStamper 在存檔時填，畫面不用帶
  */
 data class OptionSpread(
     val id: Long = 0L,
@@ -29,9 +31,22 @@ data class OptionSpread(
     val takeProfitDate: LocalDate? = null,
     val takeProfitAmount: Long? = null,
     val note: String = "",
-    val expiryDate: LocalDate? = null
+    val expiryDate: LocalDate? = null,
+    val takeProfitSpendBp: Long? = null,
+    val settlementRatio: OptionSettlementRatio? = null
 ) {
     val isOpen: Boolean get() = closeDate == null
 
     val hasTakenProfit: Boolean get() = takeProfitAmount != null
+
+    /** 沒有記到比例時當成舊規則的 50% */
+    val takeProfitSpendBpOrLegacy: Long get() = takeProfitSpendBp ?: LEGACY_TAKE_PROFIT_SPEND_BP
+
+    /** 沒有記到比例時當成舊規則 */
+    val settlementRatioOrLegacy: OptionSettlementRatio get() = settlementRatio ?: OptionSettlementRatio.LEGACY
+
+    companion object {
+        /** v36 以前的取利用的可花比例（2026-12-14 定的 50%），和 HedgeMigration35To36 補的值一樣 */
+        const val LEGACY_TAKE_PROFIT_SPEND_BP = 5_000L
+    }
 }

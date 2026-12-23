@@ -17,11 +17,11 @@ data class OptionRentConfigEntity(
     val lossShareBp: Long,
     /** 取利倍數 ×100：建議取利 = 最大虧損 × 倍數 */
     val takeProfitMultipleTimes100: Long,
-    /** 取利可用裡可花的比例（bp），其餘買回現貨 */
+    /** 取利可用和退回的預留金裡可花的比例（bp），其餘買回現貨；只給之後記錄的用 */
     val takeProfitSpendBp: Long,
-    /** 結算回收裡留存（下次虧損準備）的比例（bp） */
+    /** 租金裡留存（下次虧損準備）的比例（bp） */
     val rentKeepBp: Long,
-    /** 結算回收裡買回現貨的比例（bp），可花拿剩下的 */
+    /** 租金裡買回現貨的比例（bp），可花拿剩下的 */
     val rentBuyBackBp: Long,
     /** 每年捐款目標（元） */
     val donationYearlyTarget: Long,

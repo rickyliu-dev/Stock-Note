@@ -4,8 +4,10 @@ import com.example.stock.core.domain.hedge.model.OptionBudgetStatus
 import com.example.stock.core.domain.hedge.model.OptionDonationProgress
 import com.example.stock.core.domain.hedge.model.OptionIncomeAllocation
 import com.example.stock.core.domain.hedge.model.OptionRentConfig
+import com.example.stock.core.domain.hedge.model.OptionRentSplit
 import com.example.stock.core.domain.hedge.model.OptionRiskBudget
 import com.example.stock.core.domain.hedge.model.OptionSideBudget
+import com.example.stock.core.domain.hedge.model.OptionSpendSplit
 import com.example.stock.core.domain.hedge.model.OptionSpread
 import com.example.stock.core.domain.hedge.model.OptionSpreadFigures
 import com.example.stock.core.domain.hedge.model.OptionSpreadRow
@@ -119,15 +121,39 @@ class OptionFormulaTextTest {
     @Test
     fun `資金分配 取利扣預留金後一半可花`() {
         val allocation = OptionIncomeAllocation(
-            takeProfitTotal = 3_000L, reserved = 1_500L, takeProfitAvailable = 1_500L, takeProfitSpend = 750L,
-            takeProfitBuyBack = 750L, settlementReturn = 0L, rentKeep = 0L, rentBuyBack = 0L, rentSpend = 0L,
-            lossBeyondReserve = 0L, lossReserveBalance = 0L, spendShare = 750L, buyBackShare = 750L, spent = 0L,
-            donatedTotal = 300L, boughtBack = 0L, spendOwed = 450L, buyBackOwed = 750L,
+            takeProfitTotal = 3_000L, reserved = 1_500L,
+            takeProfitSplits = listOf(OptionSpendSplit(spendBp = 5_000L, amount = 1_500L, spend = 750L)),
+            reserveSplits = emptyList(), rentSplits = emptyList(), legacyReserveInRent = 0L,
+            lossBeyondReserve = 0L, spent = 0L, donatedTotal = 300L, boughtBack = 0L,
             donation = OptionDonationProgress(year = 2026, target = 3_600L, donated = 300L, remaining = 3_300L)
         )
         val text = OptionFormulaText.allocation(allocation, config)
         assertEquals("3,000 − 1,500 = 1,500", text.mine("取利可用"))
         assertEquals("1,500 × 50% = 750；1,500 − 750 = 750", text.mine("取利的可花／買回"))
-        assertEquals("(750 ＋ 0) − 0 − 300 = 450", text.mine("可花欠額"))
+        assertEquals("目前沒有。", text.mine("退回的預留金"))
+        assertEquals("(750 ＋ 0 ＋ 0) − 0 − 300 = 450", text.mine("可花欠額"))
+    }
+
+    @Test
+    fun `資金分配 用過兩種比例時各列一行再加合計 現在設定只當說明`() {
+        val allocation = OptionIncomeAllocation(
+            takeProfitTotal = 6_000L, reserved = 0L,
+            takeProfitSplits = listOf(
+                OptionSpendSplit(spendBp = 5_000L, amount = 1_500L, spend = 750L),
+                OptionSpendSplit(spendBp = 0L, amount = 1_500L, spend = 0L)
+            ),
+            reserveSplits = listOf(OptionSpendSplit(spendBp = 0L, amount = 1_500L, spend = 0L)),
+            rentSplits = listOf(OptionRentSplit(keepBp = 3_333L, buyBackBp = 3_333L, amount = 2_000L, keep = 667L, buyBack = 667L)),
+            legacyReserveInRent = 1_500L, lossBeyondReserve = 0L, spent = 0L, donatedTotal = 0L, boughtBack = 0L,
+            donation = OptionDonationProgress(year = 2026, target = 3_600L, donated = 0L, remaining = 3_600L)
+        )
+        val text = OptionFormulaText.allocation(allocation, config.copy(takeProfitSpendBp = 3_000L))
+        assertEquals(
+            "1,500 × 50% = 750；1,500 − 750 = 750\n1,500 × 0% = 0；1,500 − 0 = 1,500\n合計可花 750、買回 2,250",
+            text.mine("取利的可花／買回")
+        )
+        assertTrue(text.items.first { it.name == "取利的可花／買回" }.formula.contains("現在設定 30%"))
+        assertTrue(text.mine("租金").startsWith("2,000，其中 1,500 是改版前"))
+        assertEquals("(2,250 ＋ 1,500 ＋ 667) − 0 = 4,417", text.mine("買回現貨欠額"))
     }
 }

@@ -1,5 +1,6 @@
 package com.example.stock.core.data.hedge
 
+import com.example.stock.core.domain.hedge.model.OptionSettlementRatio
 import com.example.stock.core.domain.hedge.model.OptionSpread
 import com.example.stock.core.domain.hedge.model.OptionSpreadType
 import com.example.stock.core.domain.hedge.repository.OptionSpreadRepository
@@ -39,8 +40,16 @@ private fun OptionSpreadEntity.toDomain() = OptionSpread(
     takeProfitDate = takeProfitDate?.let { parseStoredDate(it) },
     takeProfitAmount = takeProfitAmount,
     note = note,
-    expiryDate = expiryDate?.let { parseStoredDate(it) }
+    expiryDate = expiryDate?.let { parseStoredDate(it) },
+    takeProfitSpendBp = takeProfitSpendBp,
+    settlementRatio = settlementRatio()
 )
+
+private fun OptionSpreadEntity.settlementRatio(): OptionSettlementRatio? {
+    val keep = rentKeepBp ?: return null
+    val buyBack = rentBuyBackBp ?: return null
+    return OptionSettlementRatio(rentKeepBp = keep, rentBuyBackBp = buyBack, reserveSpendBp = reserveSpendBp)
+}
 
 private fun OptionSpread.toEntity() = OptionSpreadEntity(
     id = id,
@@ -55,5 +64,9 @@ private fun OptionSpread.toEntity() = OptionSpreadEntity(
     takeProfitDate = takeProfitDate?.toString(),
     takeProfitAmount = takeProfitAmount,
     note = note,
-    expiryDate = expiryDate?.toString()
+    expiryDate = expiryDate?.toString(),
+    takeProfitSpendBp = takeProfitSpendBp,
+    rentKeepBp = settlementRatio?.rentKeepBp,
+    rentBuyBackBp = settlementRatio?.rentBuyBackBp,
+    reserveSpendBp = settlementRatio?.reserveSpendBp
 )

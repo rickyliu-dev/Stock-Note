@@ -23,7 +23,8 @@ import com.example.stock.feature.hedge.common.HedgeNumberField
 
 /**
  * 選擇權收租的參數（卡 57）：每點金額、履約價距離幅度、虧損佔比上限、取利倍數，
- * 兩組固定分配比例（取利可用、結算回收）和每年捐款目標。
+ * 分配比例（取利、租金）和每年捐款目標。
+ * 分配比例只給之後記錄的取利和平倉用，以前的照當時的比例（2026-12-23）。
  */
 @Composable
 fun OptionRentConfigDialog(
@@ -86,26 +87,27 @@ fun OptionRentConfigDialog(
                 HedgeNumberField(
                     value = form.takeProfitSpend,
                     onValueChange = { v -> update { it.copy(takeProfitSpend = v) } },
-                    label = "取利可用：可花比例（%）",
+                    label = "取利：可花比例（%）",
                     decimal = true,
-                    supportingText = "扣掉預留金後的取利，其餘買回現貨；預設 50%"
+                    supportingText = "扣掉預留金後的取利、平倉退回的預留金都照這個分，其餘買回現貨；預設 50%"
                 )
                 HorizontalDivider()
                 HedgeNumberField(
                     value = form.rentKeep,
                     onValueChange = { v -> update { it.copy(rentKeep = v) } },
-                    label = "結算回收：留存比例（%）",
+                    label = "租金：留存比例（%）",
                     decimal = true,
                     supportingText = "下次虧損的準備；預設 33.33%"
                 )
                 HedgeNumberField(
                     value = form.rentBuyBack,
                     onValueChange = { v -> update { it.copy(rentBuyBack = v) } },
-                    label = "結算回收：買回比例（%）",
+                    label = "租金：買回比例（%）",
                     decimal = true,
                     supportingText = "預設 33.33%；可花拿剩下的"
                 )
-                HedgeHint("結算回收 = 平倉後退回的預留金 ＋ 結算損益（沒被突破就是租金）。")
+                HedgeHint("租金 = 沒被突破時的結算損益。")
+                HedgeHint("改取利或租金的比例，只影響之後記錄的取利和平倉；以前的照當時的比例，不會重算。")
                 HorizontalDivider()
                 HedgeNumberField(
                     value = form.donationTarget,

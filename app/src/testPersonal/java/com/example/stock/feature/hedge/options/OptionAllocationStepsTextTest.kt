@@ -2,6 +2,8 @@ package com.example.stock.feature.hedge.options
 
 import com.example.stock.core.domain.hedge.model.OptionDonationProgress
 import com.example.stock.core.domain.hedge.model.OptionIncomeAllocation
+import com.example.stock.core.domain.hedge.model.OptionRentSplit
+import com.example.stock.core.domain.hedge.model.OptionSpendSplit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -10,10 +12,11 @@ import org.junit.Test
 class OptionAllocationStepsTextTest {
 
     private val allocation = OptionIncomeAllocation(
-        takeProfitTotal = 13_049L, reserved = 0L, takeProfitAvailable = 4_699L, takeProfitSpend = 2_350L,
-        takeProfitBuyBack = 2_349L, settlementReturn = 6_243L, rentKeep = 2_081L, rentBuyBack = 2_081L, rentSpend = 2_081L,
-        lossBeyondReserve = 138L, lossReserveBalance = 1_943L, spendShare = 4_431L, buyBackShare = 4_430L, spent = 0L,
-        donatedTotal = 0L, boughtBack = 0L, spendOwed = 4_431L, buyBackOwed = 4_430L,
+        takeProfitTotal = 13_049L, reserved = 0L,
+        takeProfitSplits = listOf(OptionSpendSplit(spendBp = 5_000L, amount = 4_699L, spend = 2_350L)),
+        reserveSplits = listOf(OptionSpendSplit(spendBp = 0L, amount = 1_000L, spend = 0L)),
+        rentSplits = listOf(OptionRentSplit(keepBp = 3_333L, buyBackBp = 3_333L, amount = 6_243L, keep = 2_081L, buyBack = 2_081L)),
+        legacyReserveInRent = 6_000L, lossBeyondReserve = 138L, spent = 0L, donatedTotal = 0L, boughtBack = 0L,
         donation = OptionDonationProgress(year = 2026, target = 3_600L, donated = 0L, remaining = 3_600L)
     )
 
@@ -24,28 +27,30 @@ class OptionAllocationStepsTextTest {
         assertTrue(text.steps[0].contains("實收合計 13,049"))
         assertTrue(text.steps[0].contains("共 8,350"))
         assertTrue(text.steps[0].contains("剩下 4,699"))
-        assertTrue(text.steps[1].contains("拿回來的合計 6,243"))
+        assertTrue(text.steps[1].contains("退回 1,000"))
+        assertTrue(text.steps[1].contains("可花 0、買回 1,000；租金 6,243（含改版前平倉退回的預留金 6,000，照舊規則一起分）"))
         assertTrue(text.steps[1].contains("-2,245"))
         assertTrue(text.steps[2].contains("多出的 138"))
         assertTrue(text.steps[2].contains("+1,943"))
-        assertTrue(text.steps[3].contains("2,350 ＋ 2,081 = 4,431"))
+        assertTrue(text.steps[3].contains("2,350 ＋ 0 ＋ 2,081 = 4,431"))
         assertTrue(text.steps[3].contains("還要拿出來 4,431"))
-        assertTrue(text.steps[4].contains("2,349 ＋ 2,081 = 4,430"))
-        assertEquals(3, text.notes.size)
+        assertTrue(text.steps[4].contains("2,349 ＋ 1,000 ＋ 2,081 = 5,430"))
+        assertEquals(4, text.notes.size)
     }
 
     @Test
     fun negativeOwedSaysOverspent() {
-        val text = OptionAllocationStepsText.of(allocation.copy(spent = 5_000L, spendOwed = -569L), cumulativeNetRent = 0L)
+        val text = OptionAllocationStepsText.of(allocation.copy(spent = 5_000L), cumulativeNetRent = 0L)
         assertTrue(text.steps[3].contains("多花了 569"))
     }
 
     @Test
     fun noLossBeyondReserve() {
         val text = OptionAllocationStepsText.of(
-            allocation.copy(lossBeyondReserve = 0L, lossReserveBalance = 2_081L),
+            allocation.copy(lossBeyondReserve = 0L, legacyReserveInRent = 0L),
             cumulativeNetRent = 0L
         )
         assertTrue(text.steps[2].contains("沒有哪組虧得比預留金多"))
+        assertTrue(text.steps[1].contains("租金 6,243分成"))
     }
 }

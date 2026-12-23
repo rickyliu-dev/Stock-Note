@@ -24,5 +24,7 @@ data class FuturesCashTransferEntity(
     val note: String,
     /** v16（說明書 v0.11）：空單取利出金轉進獎勵帳戶的金額（元）；一般出入金是 0。核心那筆金額 = amount − rewardAmount */
     @ColumnInfo(defaultValue = "0")
-    val rewardAmount: Long = 0L
+    val rewardAmount: Long = 0L,
+    /** v36：記錄當時的空單取利獎勵 X（0–100），改規則的 X 不影響這筆；不是空單取利時是 null */
+    val rewardPct: Long? = null
 )

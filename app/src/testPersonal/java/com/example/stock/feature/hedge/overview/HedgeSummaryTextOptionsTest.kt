@@ -44,10 +44,10 @@ class HedgeSummaryTextOptionsTest {
         budget = OptionRiskBudget(call = call, put = put),
         cumulativeNetRent = 0L,
         allocation = OptionIncomeAllocation(
-            takeProfitTotal = 0L, reserved = 0L, takeProfitAvailable = 0L, takeProfitSpend = 0L,
-            takeProfitBuyBack = 0L, settlementReturn = 0L, rentKeep = 0L, rentBuyBack = 0L, rentSpend = 0L,
-            lossBeyondReserve = 0L, lossReserveBalance = 0L, spendShare = 0L, buyBackShare = 0L, spent = 0L,
-            donatedTotal = 0L, boughtBack = 0L, spendOwed = spendOwed, buyBackOwed = 0L, donation = donation
+            takeProfitTotal = 0L, reserved = 0L, takeProfitSplits = emptyList(), reserveSplits = emptyList(),
+            rentSplits = emptyList(), legacyReserveInRent = 0L, lossBeyondReserve = 0L,
+            // 沒有應得時，可花欠額 = −已花
+            spent = -spendOwed, donatedTotal = 0L, boughtBack = 0L, donation = donation
         ),
         transfers = emptyList()
     )

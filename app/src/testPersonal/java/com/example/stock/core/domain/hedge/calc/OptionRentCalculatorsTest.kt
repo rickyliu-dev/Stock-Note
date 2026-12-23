@@ -4,6 +4,8 @@ import com.example.stock.core.domain.hedge.model.OptionBudgetStatus
 import com.example.stock.core.domain.hedge.model.OptionIncomeTransfer
 import com.example.stock.core.domain.hedge.model.OptionIncomeTransferKind
 import com.example.stock.core.domain.hedge.model.OptionRentConfig
+import com.example.stock.core.domain.hedge.model.OptionSettlementRatio
+import com.example.stock.core.domain.hedge.model.OptionSpendSplit
 import com.example.stock.core.domain.hedge.model.OptionSpread
 import com.example.stock.core.domain.hedge.model.OptionSpreadRow
 import com.example.stock.core.domain.hedge.model.OptionSpreadType
@@ -162,6 +164,10 @@ class OptionRentCalculatorsTest {
     private fun example(closeDate: LocalDate? = null, realized: Long? = null, takeProfit: Long? = 3_000L, id: Long = 1L) =
         row(spread(OptionSpreadType.CALL, 48_500L, 48_540L, 1_000L, closeDate = closeDate, realized = realized, id = id, takeProfit = takeProfit))
 
+    /** 記下 [ratios] 當時比例的一組（v36 起記錄的） */
+    private fun OptionSpreadRow.stamped(ratios: OptionRentConfig) =
+        copy(spread = OptionRatioStamper.stamp(spread, previous = null, config = ratios))
+
     private fun transfer(kind: OptionIncomeTransferKind, amount: Long, date: LocalDate = day) =
         OptionIncomeTransfer(date = date, kind = kind, amount = amount)
 
@@ -180,7 +186,7 @@ class OptionRentCalculatorsTest {
     }
 
     @Test
-    fun `預設比例 取利可用各半 結算回收三等分 捐款目標 3600`() {
+    fun `預設比例 取利可用各半 租金三等分 捐款目標 3600`() {
         assertEquals(5_000L, config.takeProfitSpendBp)
         assertEquals(3_333L, config.rentKeepBp)
         assertEquals(3_333L, config.rentBuyBackBp)
@@ -196,25 +202,25 @@ class OptionRentCalculatorsTest {
         assertEquals(1_500L, a.takeProfitAvailable)
         assertEquals(750L, a.takeProfitSpend)
         assertEquals(750L, a.takeProfitBuyBack)
-        assertEquals(0L, a.settlementReturn)
+        assertEquals(0L, a.rentTotal)
     }
 
     @Test
-    fun `虧滿 預留金付掉 沒有結算回收`() {
+    fun `虧滿 預留金付掉 沒有錢退回`() {
         val a = allocate(example(closeDate = day, realized = -1_500L))
         assertEquals(0L, a.reserved)
         assertEquals(1_500L, a.takeProfitAvailable)
-        assertEquals(0L, a.settlementReturn)
+        assertEquals(0L, a.rentTotal)
         assertEquals(0L, a.lossBeyondReserve)
         assertEquals(750L, a.spendShare)
         assertEquals(750L, a.buyBackShare)
     }
 
     @Test
-    fun `虧一部分 剩下的預留金進結算回收 三等分`() {
+    fun `舊規則 虧一部分 剩下的預留金三等分`() {
         // 虧 600：預留 1,500 付 600，剩 900 → 留存 300、買回 300、可花 300
         val a = allocate(example(closeDate = day, realized = -600L))
-        assertEquals(900L, a.settlementReturn)
+        assertEquals(900L, a.rentTotal)
         assertEquals(300L, a.rentKeep)
         assertEquals(300L, a.rentBuyBack)
         assertEquals(300L, a.rentSpend)
@@ -224,11 +230,11 @@ class OptionRentCalculatorsTest {
     }
 
     @Test
-    fun `取利後沒被突破 預留金和租金一起進結算回收`() {
+    fun `舊規則 取利後沒被突破 預留金和租金一起三等分`() {
         // 預留 1,500 ＋ 租金 500 = 2,000 → 留存 667、買回 667、可花 666（四捨五入，可花拿剩下的）
         val a = allocate(example(closeDate = day, realized = 500L))
         assertEquals(0L, a.reserved)
-        assertEquals(2_000L, a.settlementReturn)
+        assertEquals(2_000L, a.rentTotal)
         assertEquals(667L, a.rentKeep)
         assertEquals(667L, a.rentBuyBack)
         assertEquals(666L, a.rentSpend)
@@ -240,7 +246,7 @@ class OptionRentCalculatorsTest {
     fun `沒取利 沒被突破 租金三等分`() {
         val a = allocate(example(closeDate = day, realized = 500L, takeProfit = null))
         assertEquals(0L, a.takeProfitAvailable)
-        assertEquals(500L, a.settlementReturn)
+        assertEquals(500L, a.rentTotal)
         assertEquals(167L, a.rentKeep)
         assertEquals(167L, a.rentBuyBack)
         assertEquals(166L, a.rentSpend)
@@ -274,12 +280,97 @@ class OptionRentCalculatorsTest {
     @Test
     fun `比例可以改 取利可花 30% 收租留存 50% 買回 20%`() {
         val custom = config.copy(takeProfitSpendBp = 3_000L, rentKeepBp = 5_000L, rentBuyBackBp = 2_000L)
-        val a = OptionIncomeAllocationCalculator.allocate(listOf(example(closeDate = day, realized = 500L)), emptyList(), custom, 2026)
+        val a = allocate(example(closeDate = day, realized = 500L).stamped(custom))
         assertEquals(450L, a.takeProfitSpend)
         assertEquals(1_050L, a.takeProfitBuyBack)
-        assertEquals(1_000L, a.rentKeep)
-        assertEquals(400L, a.rentBuyBack)
-        assertEquals(600L, a.rentSpend)
+        // 退回的預留金 1,500 跟取利一樣 30% 可花；租金 500 才分三份
+        assertEquals(450L, a.reserveSpend)
+        assertEquals(1_050L, a.reserveBuyBack)
+        assertEquals(250L, a.rentKeep)
+        assertEquals(100L, a.rentBuyBack)
+        assertEquals(150L, a.rentSpend)
+        assertEquals(0L, a.legacyReserveInRent)
+    }
+
+    @Test
+    fun `退回的預留金照取利比例 虧一部分時只退剩下的 沒有租金`() {
+        val a = allocate(example(closeDate = day, realized = -600L).stamped(config.copy(takeProfitSpendBp = 0L)))
+        assertEquals(900L, a.reserveReturn)
+        assertEquals(0L, a.reserveSpend)
+        assertEquals(900L, a.reserveBuyBack)
+        assertEquals(0L, a.rentTotal)
+        assertEquals(0L, a.lossReserveBalance)
+        assertEquals(1_500L + 900L, a.buyBackShare)
+        assertEquals(0L, a.spendShare)
+    }
+
+    @Test
+    fun `新規則 虧超過預留金照樣從留存扣`() {
+        val a = allocate(example(closeDate = day, realized = -1_500L, takeProfit = 1_000L).stamped(config))
+        assertEquals(0L, a.reserveReturn)
+        assertEquals(500L, a.lossBeyondReserve)
+        assertEquals(-500L, a.lossReserveBalance)
+    }
+
+    @Test
+    fun `改設定的比例 已經記錄的完全不變`() {
+        val rows = listOf(
+            example(closeDate = day, realized = 500L, id = 1L).stamped(config),
+            example(id = 2L).stamped(config),
+            example(closeDate = day, realized = 500L, id = 3L)
+        )
+        val before = OptionIncomeAllocationCalculator.allocate(rows, emptyList(), config, 2026)
+        val changed = config.copy(takeProfitSpendBp = 0L, rentKeepBp = 0L, rentBuyBackBp = 10_000L)
+        assertEquals(before, OptionIncomeAllocationCalculator.allocate(rows, emptyList(), changed, 2026))
+    }
+
+    @Test
+    fun `取利比例 50 改 0 再改 30 各自只算自己那段`() {
+        val a = allocate(
+            example(id = 1L).stamped(config),
+            example(id = 2L).stamped(config.copy(takeProfitSpendBp = 0L)),
+            example(id = 3L).stamped(config.copy(takeProfitSpendBp = 3_000L))
+        )
+        assertEquals(
+            listOf(OptionSpendSplit(5_000L, 1_500L, 750L), OptionSpendSplit(0L, 1_500L, 0L), OptionSpendSplit(3_000L, 1_500L, 450L)),
+            a.takeProfitSplits
+        )
+        assertEquals(1_200L, a.spendShare)
+        assertEquals(3_300L, a.buyBackShare)
+    }
+
+    @Test
+    fun `50% 取利的組 改 0% 後才平倉 預留金照平倉當時的 0%`() {
+        val taken = example(id = 1L).stamped(config).spread
+        val closed = OptionRatioStamper.stamp(
+            taken.copy(closeDate = day, realizedPnl = 500L), previous = taken, config = config.copy(takeProfitSpendBp = 0L)
+        )
+        val a = allocate(row(closed))
+        assertEquals(750L, a.takeProfitSpend)
+        assertEquals(1_500L, a.reserveBuyBack)
+        assertEquals(500L, a.rentTotal)
+    }
+
+    @Test
+    fun `同一個比例的先加總再四捨五入 不會多出誤差`() {
+        // 每組取利可用 1 元：分開算每組可花都進位成 1，合起來 3 元 × 50% = 2（1.5 進位）
+        val a = allocate(*(1L..3L).map { example(id = it, takeProfit = 1_501L) }.toTypedArray())
+        assertEquals(3L, a.takeProfitAvailable)
+        assertEquals(2L, a.takeProfitSpend)
+        assertEquals(1L, a.takeProfitBuyBack)
+    }
+
+    @Test
+    fun `舊規則和新規則的組並存 租金同比例合在一起 舊的預留金另外標出來`() {
+        val a = allocate(
+            example(closeDate = day, realized = 500L, id = 1L),
+            example(closeDate = day, realized = 500L, id = 2L).stamped(config)
+        )
+        assertEquals(1_500L, a.legacyReserveInRent)
+        assertEquals(1_500L, a.reserveReturn)
+        assertEquals(2_500L, a.rentTotal)
+        assertEquals(1, a.rentSplits.size)
+        assertEquals(OptionSettlementRatio.LEGACY.rentKeepBp, a.rentSplits.single().keepBp)
     }
 
     @Test

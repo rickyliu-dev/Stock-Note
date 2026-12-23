@@ -98,6 +98,7 @@ fun SwingSettingsScreen(
                     supportingText = "溢出淨利潤 × 這個比例 ＝ 本季分紅")
                 SwingNumberField(state.cashCapPercent, viewModel::setCashCap, "現金提領上限（%）", decimal = true,
                     supportingText = "最多提領季末現金的這個比例")
+                SwingHint("改這裡和下面的提領分配，只影響之後結算的季；已經結算的照當時的比例。")
             }
             SwingSectionCard(title = "提領分配（合計 100%）") {
                 state.buckets.forEach { bucket ->

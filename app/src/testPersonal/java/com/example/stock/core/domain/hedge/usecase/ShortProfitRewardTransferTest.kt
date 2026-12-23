@@ -141,19 +141,36 @@ class ShortProfitRewardTransferTest {
 
     @Test
     fun `修改成全部進獎勵 刪掉核心那筆 再改回來會補一筆`() = runTest {
-        val id = record(pastDay, FuturesCashTransferDirection.WITHDRAW, 10_000L, cashAccountId = 1L, isShortProfit = true)
+        val id = record(pastDay, FuturesCashTransferDirection.WITHDRAW, 10_000L, cashAccountId = 1L, isShortProfit = false)
 
         setPct(100L)
-        update(id, pastDay, 10_000L, cashAccountId = 1L, isShortProfit = true)
+        update(id, pastDay, 10_000L, cashAccountId = 1L, isShortProfit = true)   // 這次才改成空單取利：用現在的 X
         assertNull(transfers.transfers.value.single().coreTransactionId)
         assertTrue(writer.entries.value.isEmpty())
         assertEquals(0, BigDecimal(50_000).compareTo(cashOfA()))
 
-        setPct(10L)
-        update(id, pastDay, 10_000L, cashAccountId = 1L, isShortProfit = true)
+        update(id, pastDay, 10_000L, cashAccountId = 1L, isShortProfit = false)
         val saved = transfers.transfers.value.single()
         assertNotNull(saved.coreTransactionId)
-        assertEquals(9_000L, writer.entries.value.getValue(saved.coreTransactionId!!).amount)
+        assertNull(saved.rewardPct)
+        assertEquals(10_000L, writer.entries.value.getValue(saved.coreTransactionId!!).amount)
+    }
+
+    @Test
+    fun `規則改 X 後 修改舊的還是用記錄當時的 X 新記的用新的`() = runTest {
+        val id = record(pastDay, FuturesCashTransferDirection.WITHDRAW, 10_000L, cashAccountId = 1L, isShortProfit = true)
+        assertEquals(10L, transfers.transfers.value.single().rewardPct)
+
+        setPct(30L)
+        update(id, LocalDate(2026, 12, 12), 10_000L, cashAccountId = 1L, note = "只改日期備註", isShortProfit = true)
+        assertEquals(1_000L, transfers.transfers.value.single().rewardAmount)
+        assertEquals(9_000L, writer.entries.value.values.single().amount)
+        update(id, pastDay, 20_000L, cashAccountId = 1L)
+        assertEquals(2_000L, transfers.transfers.value.single().rewardAmount)
+        assertEquals(10L, transfers.transfers.value.single().rewardPct)
+
+        val newId = record(pastDay, FuturesCashTransferDirection.WITHDRAW, 10_000L, cashAccountId = 1L, isShortProfit = true)
+        assertEquals(3_000L, transfers.transfers.value.first { it.id == newId }.rewardAmount)
     }
 
     @Test

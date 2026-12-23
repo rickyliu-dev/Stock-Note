@@ -8,6 +8,7 @@ import com.example.stock.core.domain.swing.fake.SwingTestData.Q3
 import com.example.stock.core.domain.swing.fake.SwingTestData.Q4
 import com.example.stock.core.domain.swing.fake.SwingTestData.SWING_ID
 import com.example.stock.core.domain.swing.model.SwingAccountValues
+import com.example.stock.core.domain.swing.model.SwingAllocationBucket
 import com.example.stock.core.domain.swing.model.SwingCashFlow
 import com.example.stock.core.domain.swing.model.SwingCashFlowType
 import com.example.stock.core.domain.swing.model.SwingInputException
@@ -199,6 +200,17 @@ class SwingSettlementUseCaseTest {
         assertEquals(500L, saved.input.withdrawn)
         assertEquals(SwingTestData.q3Settlement.settledDate, saved.settledDate)
         assertEquals(150L, saved.allocations.first().amount)
+    }
+
+    @Test
+    fun `改過分配項目後 修改舊的一季還是照結算當時的項目和比例`() = runTest {
+        withQ3()
+        val original = SwingTestData.q3Settlement.allocations
+        repository.buckets.value = listOf(SwingAllocationBucket(name = "全部現金", ratioBp = 10_000L, sortOrder = 0))
+
+        updateLast(SwingSettlementCommand(Q3, SwingTestData.q3Input, 10_935L, 11_240L, false))
+
+        assertEquals(original, repository.settlements.value.single().allocations)
     }
 
     @Test

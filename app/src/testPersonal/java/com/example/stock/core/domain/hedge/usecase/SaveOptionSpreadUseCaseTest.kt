@@ -1,7 +1,9 @@
 package com.example.stock.core.domain.hedge.usecase
 
+import com.example.stock.core.domain.hedge.fake.FakeOptionRentConfigRepository
 import com.example.stock.core.domain.hedge.fake.FakeOptionSpreadRepository
 import com.example.stock.core.domain.hedge.model.HedgeInputException
+import com.example.stock.core.domain.hedge.model.OptionSettlementRatio
 import com.example.stock.core.domain.hedge.model.OptionSpread
 import com.example.stock.core.domain.hedge.model.OptionSpreadType
 import kotlinx.coroutines.test.runTest
@@ -15,7 +17,8 @@ import org.junit.Test
 class SaveOptionSpreadUseCaseTest {
 
     private val repository = FakeOptionSpreadRepository()
-    private val save = SaveOptionSpreadUseCase(repository)
+    private val configs = FakeOptionRentConfigRepository()
+    private val save = SaveOptionSpreadUseCase(repository, configs)
     private val open = LocalDate(2026, 12, 1)
 
     private val call = OptionSpread(
@@ -102,6 +105,69 @@ class SaveOptionSpreadUseCaseTest {
         save(saved.copy(note = "改備註"))
         assertEquals(3_000L, repository.getById(id)!!.takeProfitAmount)
         assertEquals(LocalDate(2026, 12, 3), repository.getById(id)!!.takeProfitDate)
+    }
+
+    private fun setSpendBp(bp: Long) {
+        configs.config.value = configs.config.value.copy(takeProfitSpendBp = bp)
+    }
+
+    private val taken = call.copy(takeProfitDate = open, takeProfitAmount = 3_000L)
+
+    @Test
+    fun `取利記下當時的比例 改設定後修改金額還是用原本的`() = runTest {
+        val id = save(taken)
+        assertEquals(5_000L, repository.getById(id)!!.takeProfitSpendBp)
+        assertNull(repository.getById(id)!!.settlementRatio)
+
+        setSpendBp(0L)
+        // 畫面送來的不帶比例（或帶錯）都不影響
+        save(taken.copy(id = id, takeProfitAmount = 4_000L, takeProfitSpendBp = null))
+        assertEquals(5_000L, repository.getById(id)!!.takeProfitSpendBp)
+        save(taken.copy(id = id, takeProfitSpendBp = 9_999L))
+        assertEquals(5_000L, repository.getById(id)!!.takeProfitSpendBp)
+    }
+
+    @Test
+    fun `清除取利再重記 算新的一次 用現在的比例`() = runTest {
+        val id = save(taken)
+        setSpendBp(0L)
+        save(call.copy(id = id))
+        assertNull(repository.getById(id)!!.takeProfitSpendBp)
+        save(taken.copy(id = id))
+        assertEquals(0L, repository.getById(id)!!.takeProfitSpendBp)
+    }
+
+    @Test
+    fun `平倉記下當時的比例 退回的預留金跟取利可花比例 之後改損益不變`() = runTest {
+        val id = save(taken)
+        setSpendBp(0L)
+        val closed = taken.copy(id = id, closeDate = LocalDate(2026, 12, 17), realizedPnl = 500L)
+        save(closed)
+        val atClose = OptionSettlementRatio(rentKeepBp = 3_333L, rentBuyBackBp = 3_333L, reserveSpendBp = 0L)
+        assertEquals(atClose, repository.getById(id)!!.settlementRatio)
+        assertEquals(5_000L, repository.getById(id)!!.takeProfitSpendBp)
+
+        setSpendBp(3_000L)
+        save(closed.copy(realizedPnl = 450L))
+        assertEquals(atClose, repository.getById(id)!!.settlementRatio)
+
+        // 改回未平倉再平倉：算新的一次
+        save(taken.copy(id = id))
+        assertNull(repository.getById(id)!!.settlementRatio)
+        save(closed)
+        assertEquals(3_000L, repository.getById(id)!!.settlementRatio!!.reserveSpendBp)
+    }
+
+    @Test
+    fun `升級前平倉的組 修改後還是舊規則`() = runTest {
+        val old = taken.copy(
+            id = 7L, closeDate = LocalDate(2026, 12, 17), realizedPnl = 500L,
+            takeProfitSpendBp = 5_000L, settlementRatio = OptionSettlementRatio.LEGACY
+        )
+        repository.spreads.value = listOf(old)
+        setSpendBp(0L)
+        save(old.copy(note = "改備註", settlementRatio = null, takeProfitSpendBp = null))
+        assertEquals(old.copy(note = "改備註"), repository.getById(7L))
     }
 
     @Test

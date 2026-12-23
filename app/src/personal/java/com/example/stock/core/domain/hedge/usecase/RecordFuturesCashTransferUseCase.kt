@@ -14,7 +14,7 @@ import kotlinx.datetime.LocalDate
  * hedge 那筆失敗時把剛寫的核心那筆刪掉再回報錯誤，不留半筆。
  *
  * 空單取利出金（說明書 v0.11）：出金的 X% 記在這筆的 rewardAmount（獎勵帳戶），核心現金帳戶只入金其餘的部分；
- * X = 100 時整筆進獎勵帳戶，不寫核心那筆。
+ * 用的 X 也記在這筆（rewardPct），之後規則改 X 不影響它。X = 100 時整筆進獎勵帳戶，不寫核心那筆。
  *
  * [withdrawalOnly]：只記期貨出金，不記進任何現金帳戶（收租可花／撥捐款連動的出金，2026-12-16）。
  */
@@ -40,7 +40,8 @@ class RecordFuturesCashTransferUseCase @Inject constructor(
         validator.checkAmount(amount)
         validator.checkAccount(cashAccountId)
         val trimmedNote = note.trim()
-        val reward = previewSplit(direction, amount, isShortProfit)?.reward ?: 0L
+        val split = previewSplit(direction, amount, isShortProfit)
+        val reward = split?.reward ?: 0L
         val cashAmount = amount - reward
 
         val coreId = if (cashAmount > 0L) {
@@ -64,7 +65,8 @@ class RecordFuturesCashTransferUseCase @Inject constructor(
                     cashAccountId = cashAccountId,
                     coreTransactionId = coreId,
                     note = trimmedNote,
-                    rewardAmount = reward
+                    rewardAmount = reward,
+                    rewardPct = split?.pct
                 )
             )
         } catch (e: CancellationException) {

@@ -11,6 +11,7 @@ import kotlinx.datetime.LocalDate
  * @param coreTransactionId 核心那筆交易的 id；核心那筆被刪掉時保留原值，由畫面判斷「已不存在」。
  *   空單取利出金全部進獎勵帳戶（X = 100）時沒有核心那筆，是 null
  * @param rewardAmount 空單取利出金轉進獎勵帳戶的金額（說明書 v0.11）；一般出金、入金是 0
+ * @param rewardPct 記錄當時的 X（v36，2026-12-23：規則改 X 不溯及既往），之後修改這筆還是用它拆分；不是空單取利時是 null
  */
 data class FuturesCashTransfer(
     val id: Long = 0L,
@@ -20,7 +21,8 @@ data class FuturesCashTransfer(
     val cashAccountId: Long,
     val coreTransactionId: Long?,
     val note: String = "",
-    val rewardAmount: Long = 0L
+    val rewardAmount: Long = 0L,
+    val rewardPct: Long? = null
 ) {
     /** 是不是空單取利出金（有拆出獎勵） */
     val isShortProfit: Boolean get() = rewardAmount > 0L

@@ -129,7 +129,8 @@ fun FuturesCashTransfersScreen(
             initialAccountId = transfer.cashAccountId,
             initialNote = transfer.note,
             directionEditable = false,
-            rewardPct = uiState.rewardPct,
+            // 舊紀錄照記錄當時的 X（規則改 X 不溯及既往），和存檔用的一樣
+            rewardPct = transfer.rewardPct?.takeIf { transfer.isShortProfit } ?: uiState.rewardPct,
             initialShortProfit = transfer.isShortProfit,
             hasCashLeg = transfer.hasCashLeg,
             onDismiss = { editingId = null },
