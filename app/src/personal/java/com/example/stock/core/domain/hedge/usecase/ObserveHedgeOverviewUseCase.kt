@@ -16,6 +16,7 @@ import com.example.stock.core.domain.hedge.calc.HedgeRatioEvaluator
 import com.example.stock.core.domain.hedge.calc.MaintenanceActionCalculator
 import com.example.stock.core.domain.hedge.calc.MaintenanceEstimateCalculator
 import com.example.stock.core.domain.hedge.calc.MaintenanceEvaluator
+import com.example.stock.core.domain.hedge.calc.MarginTransferCalculator
 import com.example.stock.core.domain.hedge.calc.ReferenceLotSelector
 import com.example.stock.core.domain.hedge.calc.ReservePoolCalculator
 import com.example.stock.core.domain.hedge.calc.ShortNotionalCalculator
@@ -172,10 +173,13 @@ class ObserveHedgeOverviewUseCase @Inject constructor(
         )
 
         val latestMargin = records.latestMargin
-        val maintenance = latestMargin?.let {
+        // 2026-12-23：輸入之後記的出入金直接加減，維持率、可出金、參考動作、備用金池都用這個
+        val marginTransferChange = latestMargin?.let { MarginTransferCalculator.changeSince(it, drivers.transfers) } ?: 0L
+        val currentMargin = latestMargin?.let { it.copy(equity = it.equity + marginTransferChange) }
+        val maintenance = currentMargin?.let {
             MaintenanceEvaluator.evaluate(it.equity, it.originalMarginTotal, rules)
         }
-        // 2026-12-17：估算維持率只當參考；可出金、參考動作、備用金池照舊用輸入的權益數
+        // 2026-12-17：估算維持率多算損益變化，只當參考
         val defaultOriginalMargin = defaultOriginalMarginTotal(computable)
         val maintenanceEstimate = latestMargin?.let {
             MaintenanceEstimateCalculator.estimate(it, drivers, defaultOriginalMargin, rules)
@@ -219,7 +223,7 @@ class ObserveHedgeOverviewUseCase @Inject constructor(
         val reservePool = ReservePoolCalculator.calculate(
             cashTotal = HedgeCashAccountCalculator.cashTotal(records.cashAccounts),
             baseValue = baseValue,
-            latestMargin = latestMargin,
+            latestMargin = currentMargin,
             netShortNotional = notional.net,
             holdings = spot.holdings,
             rules = rules,
@@ -229,7 +233,7 @@ class ObserveHedgeOverviewUseCase @Inject constructor(
         )
 
         // 卡 54：維持率參考動作（≥ 出金門檻出金、< 下限補回），現金用備用金池的現金合計
-        val maintenanceAction = latestMargin?.let {
+        val maintenanceAction = currentMargin?.let {
             MaintenanceActionCalculator.calculate(
                 equity = it.equity,
                 originalMarginTotal = it.originalMarginTotal,
@@ -250,7 +254,7 @@ class ObserveHedgeOverviewUseCase @Inject constructor(
                 sellSymbolValue = HedgeFundingCalculator.sellSymbolMarketValue(spot.holdings, rules.sellSymbol),
                 // 已確認 6：目前未平倉部位 × 每口原始保證金；沒有部位時 0
                 originalMarginTotal = if (computable.isEmpty()) 0L else defaultOriginalMarginTotal(computable),
-                equity = latestMargin?.equity,
+                equity = currentMargin?.equity,
                 rules = rules
             )
         } else {
@@ -272,6 +276,7 @@ class ObserveHedgeOverviewUseCase @Inject constructor(
             hasPositionWithoutPrice = computable.any { it.price?.source == FuturesPriceSource.OPEN_PRICE },
             hasMultipleContracts = hasMultipleContracts,
             latestMargin = latestMargin,
+            marginTransferChange = marginTransferChange,
             maintenance = maintenance,
             maintenanceAction = maintenanceAction,
             maintenanceEstimate = maintenanceEstimate,

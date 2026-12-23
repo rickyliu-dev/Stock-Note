@@ -22,5 +22,7 @@ data class MarginRecordEntity(
     /** 輸入時的期貨淨入金（入金 − 出金，元）；v23 加的，舊紀錄是 null */
     val netTransfersAtRecord: Long? = null,
     /** 輸入時還開著的收租價差 id，逗號分隔（沒有就是空字串）；v28 加的，舊紀錄是 null */
-    val openSpreadIdsAtRecord: String? = null
+    val openSpreadIdsAtRecord: String? = null,
+    /** 輸入時已經記在 App 裡的期貨出入金 id，逗號分隔（沒有就是空字串）；v37 加的，舊紀錄是 null */
+    val transferIdsAtRecord: String? = null
 )

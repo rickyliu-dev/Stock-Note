@@ -46,7 +46,6 @@ import com.example.stock.core.domain.hedge.model.HedgeBandStatus
 import com.example.stock.core.domain.hedge.model.HedgeOverview
 import com.example.stock.core.domain.hedge.model.FuturesCashTransferDirection
 import com.example.stock.core.domain.hedge.model.HedgeRules
-import com.example.stock.core.domain.hedge.model.MarginPrefill
 import com.example.stock.core.domain.hedge.model.MaintenanceAction
 import com.example.stock.feature.hedge.common.HedgeFormat
 import com.example.stock.feature.hedge.common.HedgeHint
@@ -60,7 +59,6 @@ import com.example.stock.feature.hedge.margin.color
 import com.example.stock.feature.hedge.margin.label
 import com.example.stock.feature.hedge.margin.ratioText
 import com.example.stock.feature.hedge.transfers.FuturesCashTransferDialog
-import com.example.stock.feature.hedge.transfers.TransferMarginPrefillDialog
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -71,7 +69,7 @@ import kotlinx.serialization.Serializable
 // 避險頁改版（2026-12-14 設計稿）：原本週檢視頁裡的各區塊搬到這裡，
 // 內容不變；摘要卡點進去的詳細頁直接用這些區塊。
 
-/** 1. 維持率：最新一筆的維持率、狀態、可出金金額、輸入日期 */
+/** 1. 維持率：最後一次輸入的加減之後的出入金（2026-12-23），算維持率、狀態、可出金金額；輸入日期 */
 @Composable
 internal fun MaintenanceSection(
     overview: HedgeOverview,
@@ -81,7 +79,8 @@ internal fun MaintenanceSection(
     HedgeSectionCard(title = "維持率", info = FuturesFormulaText.maintenance(overview)) {
         val record = overview.latestMargin
         val maintenance = overview.maintenance
-        if (record == null || maintenance == null) {
+        val equity = overview.marginEquity
+        if (record == null || maintenance == null || equity == null) {
             HedgeHint("尚未輸入。每週輸入一次期貨帳戶的權益總值（權益數＋未沖銷選擇權市值）與原始保證金合計。")
         } else {
             val action = overview.maintenanceAction
@@ -91,6 +90,12 @@ internal fun MaintenanceSection(
                 valueColor = action.color(),
                 emphasized = true
             )
+            if (overview.marginTransferChange != 0L) {
+                HedgeHint(
+                    "你輸入的 ${HedgeFormat.money(record.equity)}，加上之後的出入金 " +
+                        "${HedgeFormat.signedMoney(overview.marginTransferChange)}，權益總值是 ${HedgeFormat.money(equity)}。"
+                )
+            }
             MaintenanceEstimateLines(overview)
             // 卡 54：狀態照出金門檻／下限分三段；可出金金額只在 ≥ 出金門檻時顯示
             HedgeLabelValue("狀態", action.label(overview.rules), valueColor = action.color())
@@ -98,7 +103,7 @@ internal fun MaintenanceSection(
                 HedgeLabelValue("可出金金額", HedgeFormat.money(action.amount))
             }
             action?.let { MaintenanceActionLines(it, overview, onRecordTransfer) }
-            HedgeLabelValue("權益總值／原始保證金", "${HedgeFormat.money(record.equity)}／${HedgeFormat.money(record.originalMarginTotal)}")
+            HedgeLabelValue("權益總值／原始保證金", "${HedgeFormat.money(equity)}／${HedgeFormat.money(record.originalMarginTotal)}")
             val daysAgo = daysBetween(record.date, overview)
             HedgeHint("輸入日期 ${record.date}" + if (daysAgo > 0) "（$daysAgo 天前）" else "（今天）")
         }
@@ -109,8 +114,8 @@ internal fun MaintenanceSection(
 }
 
 /**
- * 估算維持率（2026-12-17，只當參考）：輸入的權益總值加上之後 App 算的損益變化與出入金。
- * 狀態、可出金、參考動作照舊用輸入的權益總值，不跟著估算值動。
+ * 估算維持率（2026-12-17，只當參考）：維持率那行的權益總值，再加上輸入後 App 算的損益變化。
+ * 狀態、可出金、參考動作用維持率那行，不跟著估算值動。
  */
 @Composable
 private fun MaintenanceEstimateLines(overview: HedgeOverview) {
@@ -127,15 +132,14 @@ private fun MaintenanceEstimateLines(overview: HedgeOverview) {
             }
             HedgeHint(
                 "估算權益總值 ${HedgeFormat.money(estimate.equity)}" +
-                    "（輸入後損益 ${HedgeFormat.signedMoney(estimate.pnlChange)}" +
-                    "、出入金 ${HedgeFormat.signedMoney(estimate.netTransferChange)}）。" +
+                    "（維持率那行再加輸入後損益 ${HedgeFormat.signedMoney(estimate.pnlChange)}）。" +
                     excludedText +
-                    "未平倉的收租不算在內，手續費平倉才扣；可出金和下面的動作還是用輸入的數字。"
+                    "未平倉的收租不算在內，手續費平倉才扣；可出金和下面的動作照維持率那行，不算這段損益。"
             )
         }
 
         record.futuresPnlAtRecord == null ->
-            HedgeHint("估算維持率：下次輸入本週維持率後，這裡會跟著損益和出入金估算。")
+            HedgeHint("估算維持率：下次輸入本週維持率後，這裡會跟著損益估算。")
 
         else -> HedgeHint("估算維持率：有未平倉部位算不出損益（找不到契約設定），暫時不能估算。")
     }

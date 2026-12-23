@@ -1,8 +1,6 @@
 package com.example.stock.core.domain.hedge.usecase
 
-import com.example.stock.core.domain.hedge.calc.TransferMarginPrefill
 import com.example.stock.core.domain.hedge.fake.FakeCoreCashTransferWriter
-import com.example.stock.core.domain.hedge.fake.FakeFuturesCashTransferRepository
 import com.example.stock.core.domain.hedge.fake.FakeOptionIncomeTransferRepository
 import com.example.stock.core.domain.hedge.fake.HedgeTestEnvironment
 import com.example.stock.core.domain.hedge.model.FuturesCashTransferDirection
@@ -27,7 +25,7 @@ class FuturesCashTransferUseCaseTest {
 
     private val env = HedgeTestEnvironment()
     private val writer = FakeCoreCashTransferWriter(env.spot)
-    private val transfers = FakeFuturesCashTransferRepository()
+    private val transfers = env.futuresTransfers
     private val optionTransfers = FakeOptionIncomeTransferRepository()
     private val validator = FuturesCashTransferValidator(env.spot, env.cashAccountConfigs)
     private val record = RecordFuturesCashTransferUseCase(validator, writer, transfers, PreviewShortProfitRewardUseCase(env.rules))
@@ -35,7 +33,6 @@ class FuturesCashTransferUseCaseTest {
     private val delete = DeleteFuturesCashTransferUseCase(writer, transfers, optionTransfers)
     private val observeRows = ObserveFuturesCashTransfersUseCase(transfers, env.spot, writer, optionTransfers)
     private val defaultAccount = GetDefaultTransferAccountUseCase(env.spot, env.cashAccountConfigs, transfers)
-    private val addMarginRecord = AddMarginRecordUseCase(env.marginRecords, env.equityDrivers)
 
     private val day = LocalDate(2026, 12, 10)
 
@@ -183,42 +180,39 @@ class FuturesCashTransferUseCaseTest {
     }
 
     @Test
-    fun `維持率預設值 出金後權益減掉出金金額`() {
-        val latest = MarginRecord(date = LocalDate(2026, 12, 3), equity = 120_000L, originalMarginTotal = 30_000L)
-
-        val prefill = TransferMarginPrefill.prefill(latest, FuturesCashTransferDirection.WITHDRAW, 30_000L, day)!!
-
-        assertEquals(90_000L, prefill.equity)
-        assertEquals(30_000L, prefill.originalMarginTotal)
-        assertEquals(day, prefill.date)
-    }
-
-    @Test
-    fun `維持率預設值 補回後權益加上入金金額`() {
-        val latest = MarginRecord(date = LocalDate(2026, 12, 3), equity = 59_999L, originalMarginTotal = 30_000L)
-
-        assertEquals(90_000L, TransferMarginPrefill.prefill(latest, FuturesCashTransferDirection.DEPOSIT, 30_001L, day)!!.equity)
-    }
-
-    @Test
-    fun `維持率預設值 沒有紀錄時不跳`() {
-        assertNull(TransferMarginPrefill.prefill(null, FuturesCashTransferDirection.WITHDRAW, 30_000L, day))
-    }
-
-    @Test
-    fun `出金並接受更新維持率後 總池不變`() = runTest {
+    fun `記錄出金後維持率權益直接扣 總池不變 刪掉就變回來`() = runTest {
         env.marginRecords.add(MarginRecord(date = LocalDate(2026, 12, 3), equity = 120_000L, originalMarginTotal = 30_000L))
         assertEquals(170_000L, env.observeOverview().first().reservePool!!.pool)
 
-        record(day, FuturesCashTransferDirection.WITHDRAW, 30_000L, 1L)
-        val latest = env.observeOverview().first().latestMargin
-        val prefill = TransferMarginPrefill.prefill(latest, FuturesCashTransferDirection.WITHDRAW, 30_000L, day)!!
-        addMarginRecord(prefill.date, prefill.equity, prefill.originalMarginTotal)
+        val id = record(day, FuturesCashTransferDirection.WITHDRAW, 30_000L, 1L)
 
         val pool = env.observeOverview().first().reservePool!!
         assertEquals(90_000L, pool.equity)
         assertEquals(80_000L, pool.cashTotal)
         assertEquals(170_000L, pool.pool)
+
+        delete(id)
+        assertEquals(120_000L, env.observeOverview().first().reservePool!!.equity)
+    }
+
+    @Test
+    fun `記錄補回後維持率權益直接加`() = runTest {
+        env.marginRecords.add(MarginRecord(date = LocalDate(2026, 12, 3), equity = 59_999L, originalMarginTotal = 30_000L))
+
+        record(day, FuturesCashTransferDirection.DEPOSIT, 30_001L, 1L)
+
+        assertEquals(90_000L, env.observeOverview().first().marginEquity)
+    }
+
+    @Test
+    fun `只記期貨出金的可花 維持率也直接扣 現金帳戶不變`() = runTest {
+        env.marginRecords.add(MarginRecord(date = LocalDate(2026, 12, 3), equity = 90_000L, originalMarginTotal = 30_000L))
+
+        record.withdrawalOnly(day, 5_000L)
+
+        val overview = env.observeOverview().first()
+        assertEquals(85_000L, overview.marginEquity)
+        assertEquals(50_000L, overview.reservePool!!.cashTotal)
     }
 
     @Test

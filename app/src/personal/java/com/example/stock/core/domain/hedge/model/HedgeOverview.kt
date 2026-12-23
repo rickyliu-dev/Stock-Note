@@ -17,7 +17,8 @@ import kotlinx.datetime.LocalDate
  * @param hasPositionWithoutPrice 有部位用進場價代替現價（畫面加註「部分部位無現價」）
  * @param hasMultipleContracts 未平倉的空單有多種契約並存（此時不給建議口數）；多單不算
  * @param latestMargin 最新一筆維持率紀錄；沒有時為 null
- * @param maintenance latestMargin 的維持率計算結果；沒有紀錄時為 null
+ * @param marginTransferChange 輸入維持率之後的期貨淨入金（元，出金是負數，2026-12-23）；沒有紀錄時 0
+ * @param maintenance 用 [marginEquity] 算的維持率；沒有紀錄時為 null
  * @param maintenanceAction 維持率的參考動作（卡 54）：出金／不動／補回；沒有紀錄或原始保證金為 0 時 null
  * @param maintenanceEstimate 估算維持率（2026-12-17，只當參考）：輸入的權益數加上之後的損益變化與淨入金；
  *        沒有紀錄、紀錄是 v23 以前存的（沒有快照）、或現在算不出累計損益時 null
@@ -49,6 +50,7 @@ data class HedgeOverview(
     val hasPositionWithoutPrice: Boolean,
     val hasMultipleContracts: Boolean,
     val latestMargin: MarginRecord?,
+    val marginTransferChange: Long = 0L,
     val maintenance: Maintenance?,
     val maintenanceAction: MaintenanceAction? = null,
     val maintenanceEstimate: MaintenanceEstimate? = null,
@@ -65,4 +67,7 @@ data class HedgeOverview(
     val actualMarketValue: Long = 0L,
     val referenceShortPriceTimes100: Long? = null,
     val checkpointReset: CheckpointReset? = null
-)
+) {
+    /** 現在的權益總值（元）：最後一次輸入的，加減之後記的期貨出入金；維持率、可出金、備用金池都用這個。沒有紀錄時 null */
+    val marginEquity: Long? get() = latestMargin?.let { it.equity + marginTransferChange }
+}

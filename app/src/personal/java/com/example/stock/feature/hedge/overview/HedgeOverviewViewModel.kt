@@ -5,7 +5,6 @@ import androidx.lifecycle.viewModelScope
 import com.example.stock.core.domain.hedge.HedgeSymbolConfig
 import com.example.stock.core.domain.hedge.model.FuturesCashTransferDirection
 import com.example.stock.core.domain.hedge.model.FuturesMarginRefreshResult
-import com.example.stock.core.domain.hedge.model.MarginPrefill
 import com.example.stock.core.domain.hedge.model.FuturesQuoteRefreshResult
 import com.example.stock.core.domain.hedge.model.QuoteRefreshResult
 import com.example.stock.core.domain.hedge.model.RebalanceReason
@@ -13,7 +12,6 @@ import com.example.stock.core.domain.hedge.model.SuffixedSymbolConflict
 import com.example.stock.core.domain.hedge.repository.SpotQuoteRefresher
 import com.example.stock.core.domain.hedge.usecase.AddMarginRecordUseCase
 import com.example.stock.core.domain.hedge.usecase.GetDefaultTransferAccountUseCase
-import com.example.stock.core.domain.hedge.usecase.GetTransferMarginPrefillUseCase
 import com.example.stock.core.domain.hedge.usecase.ObserveHedgeCashAccountsUseCase
 import com.example.stock.core.domain.hedge.usecase.ObserveHedgeOverviewUseCase
 import com.example.stock.core.domain.hedge.usecase.RecordFuturesCashTransferUseCase
@@ -54,7 +52,6 @@ class HedgeOverviewViewModel @Inject constructor(
     observeCashAccounts: ObserveHedgeCashAccountsUseCase,
     private val recordTransfer: RecordFuturesCashTransferUseCase,
     private val getDefaultTransferAccount: GetDefaultTransferAccountUseCase,
-    private val getTransferMarginPrefill: GetTransferMarginPrefillUseCase,
     observeRewardBalance: ObserveShortProfitRewardBalanceUseCase
 ) : ViewModel() {
 
@@ -185,7 +182,7 @@ class HedgeOverviewViewModel @Inject constructor(
 
     /**
      * 卡 56：從維持率區的「記錄出金／記錄補回」記錄一筆期貨出入金（核心現金帳戶那筆一起寫）。
-     * 成功後用 onPrefill 交出「同時更新維持率紀錄？」的預設值（沒有維持率紀錄時 null）。
+     * 維持率由 ObserveHedgeOverviewUseCase 直接加減這筆，不用另外更新（2026-12-23）。
      */
     fun recordTransfer(
         date: LocalDate,
@@ -194,17 +191,11 @@ class HedgeOverviewViewModel @Inject constructor(
         accountId: Long?,
         note: String,
         isShortProfit: Boolean,
-        onResult: (String?) -> Unit,
-        onPrefill: (MarginPrefill?) -> Unit
+        onResult: (String?) -> Unit
     ) {
-        var prefill: MarginPrefill? = null
-        launchHedgeInput({ error ->
-            onResult(error)
-            if (error == null) onPrefill(prefill)
-        }) {
+        launchHedgeInput(onResult) {
             val amount = FuturesCashTransferInput.amount(amountText)
             recordTransfer(date, direction, amount, FuturesCashTransferInput.account(accountId), note, isShortProfit)
-            prefill = getTransferMarginPrefill(direction, amount, date)
         }
     }
 

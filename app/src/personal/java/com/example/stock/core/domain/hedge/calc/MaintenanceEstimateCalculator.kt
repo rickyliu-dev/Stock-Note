@@ -1,7 +1,5 @@
 package com.example.stock.core.domain.hedge.calc
 
-import com.example.stock.core.domain.hedge.model.FuturesCashTransfer
-import com.example.stock.core.domain.hedge.model.FuturesCashTransferDirection
 import com.example.stock.core.domain.hedge.model.FuturesEquityDrivers
 import com.example.stock.core.domain.hedge.model.FuturesPositionValuation
 import com.example.stock.core.domain.hedge.model.HedgeRules
@@ -10,9 +8,10 @@ import com.example.stock.core.domain.hedge.model.MarginRecord
 import com.example.stock.core.domain.hedge.model.OptionSpread
 
 /**
- * 估算維持率（2026-12-17，只當參考，不影響可出金與參考動作）：
+ * 估算維持率（2026-12-17，只當參考，不影響可出金與參考動作）。
+ * 維持率本身已經算進輸入後的出入金（2026-12-23，[MarginTransferCalculator]），這裡再多加損益變化：
  *
- * 估算權益總值 = 輸入的權益總值 + (現在的累計損益 − 已算在輸入數字裡的價差損益 − 輸入時的累計損益) + (現在的淨入金 − 輸入時的淨入金)
+ * 估算權益總值 = 輸入的權益總值 + (現在的累計損益 − 已算在輸入數字裡的價差損益 − 輸入時的累計損益) + 輸入後的淨入金
  * 估算維持率 = 估算權益總值 ÷ 原始保證金合計 × 100
  *
  * 累計損益 = Σ 期貨部位損益（未平倉用現價算未實現、不含手續費；已平倉用已實現）＋ Σ 已平倉收租價差的已實現損益。
@@ -40,15 +39,6 @@ object MaintenanceEstimateCalculator {
         total += spreads.filter { !it.isOpen }.sumOf { it.realizedPnl ?: 0L }
         return total
     }
-
-    /** 期貨淨入金：入金 − 出金（出金金額含空單取利獎勵，整筆都離開期貨帳戶） */
-    fun netTransfers(transfers: List<FuturesCashTransfer>): Long =
-        transfers.sumOf {
-            when (it.direction) {
-                FuturesCashTransferDirection.DEPOSIT -> it.amount
-                FuturesCashTransferDirection.WITHDRAW -> -it.amount
-            }
-        }
 
     /**
      * 已經算在輸入數字裡、現在又平倉了的收租價差：輸入時還開著，現在已平倉。
@@ -78,11 +68,10 @@ object MaintenanceEstimateCalculator {
         rules: HedgeRules
     ): MaintenanceEstimate? {
         val pnlAtRecord = record.futuresPnlAtRecord ?: return null
-        val transfersAtRecord = record.netTransfersAtRecord ?: return null
         val pnlNow = drivers.totalPnl ?: return null
         val alreadyIn = spreadsAlreadyInRecord(record, drivers.spreads).sumOf { it.realizedPnl ?: 0L }
         val pnlChange = pnlNow - alreadyIn - pnlAtRecord
-        val transferChange = drivers.netTransfers - transfersAtRecord
+        val transferChange = MarginTransferCalculator.changeSince(record, drivers.transfers)
         val equity = record.equity + pnlChange + transferChange
         val originalMargin = currentOriginalMarginTotal ?: record.originalMarginTotal
         return MaintenanceEstimate(

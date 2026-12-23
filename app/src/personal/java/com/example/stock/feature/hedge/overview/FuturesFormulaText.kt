@@ -21,7 +21,7 @@ object FuturesFormulaText {
         val rules = overview.rules
         val record = overview.latestMargin
         val ratio = overview.maintenance?.ratioPct
-        val equity = record?.equity
+        val equity = overview.marginEquity
         val margin = record?.originalMarginTotal
         val none = "還沒輸入維持率，輸入一次就會帶你的數字。"
         val base = "${rules.maintenanceBasePct}%"
@@ -40,6 +40,16 @@ object FuturesFormulaText {
                 "權益總值已經扣掉賣出價差現在買回要花的錢，拿來算可出金比較不會多拿。",
             items = listOf(
                 FormulaItem(
+                    "權益總值",
+                    "最後一次輸入的權益總值 + 輸入後的入金 − 輸入後的出金。記錄、修改、刪除期貨出入金都會直接跟著變；" +
+                        "日期比輸入日期早的當作已經在你填的數字裡，不再加減。",
+                    if (record != null && equity != null) {
+                        "${HedgeFormat.money(record.equity)} ${term(overview.marginTransferChange)} = ${HedgeFormat.money(equity)}"
+                    } else {
+                        none
+                    }
+                ),
+                FormulaItem(
                     "維持率",
                     "權益總值 ÷ 原始保證金合計 × 100%",
                     if (equity != null && margin != null && ratio != null) {
@@ -50,11 +60,11 @@ object FuturesFormulaText {
                 ),
                 FormulaItem(
                     "估算維持率（參考）",
-                    "估算權益總值 = 輸入的權益總值 + 輸入後的期貨損益變化 + 輸入後的入金 − 出金；再除以目前部位的原始保證金合計。" +
-                        "損益用 App 的現價算，未平倉的收租不算，手續費平倉才扣，所以只當參考；可出金和動作還是用輸入的權益總值。" +
+                    "估算權益總值 = 上面的權益總值 + 輸入後的期貨損益變化；再除以目前部位的原始保證金合計。" +
+                        "損益用 App 的現價算，未平倉的收租不算，手續費平倉才扣，所以只當參考；可出金和動作還是用上面的權益總值。" +
                         "輸入時還開著的收租價差已經在你填的數字裡，之後平倉不再加它的損益，下次輸入新數字時校正。",
                     overview.maintenanceEstimate?.let { e ->
-                        "${HedgeFormat.money(equity ?: 0L)} ${term(e.pnlChange)} ${term(e.netTransferChange)}" +
+                        "${HedgeFormat.money(equity ?: 0L)} ${term(e.pnlChange)}" +
                             " = ${HedgeFormat.money(e.equity)}；÷ ${HedgeFormat.money(e.originalMarginTotal)} × 100% = " +
                             (e.maintenance.ratioPct?.let { pct(it) } ?: "—")
                     } ?: "下次輸入本週維持率後才開始估算。"

@@ -72,6 +72,26 @@ class HedgeRecordRepositoryImplTest {
     }
 
     @Test
+    fun `維持率紀錄的出入金與價差 id 存成逗號分隔 沒有就是空字串`() = runTest {
+        val dao = mockk<MarginRecordDao>(relaxed = true)
+        val entity = MarginRecordEntity(
+            date = "2026-12-23", equity = 90_000L, originalMarginTotal = 30_000L, note = "",
+            netTransfersAtRecord = -500L, openSpreadIdsAtRecord = "", transferIdsAtRecord = "3,12"
+        )
+        val record = MarginRecord(
+            date = LocalDate(2026, 12, 23), equity = 90_000L, originalMarginTotal = 30_000L,
+            netTransfersAtRecord = -500L, openSpreadIdsAtRecord = emptySet(), transferIdsAtRecord = setOf(12L, 3L)
+        )
+        every { dao.observeAll() } returns flowOf(listOf(entity))
+        val repo = MarginRecordRepositoryImpl(dao)
+
+        repo.add(record)
+
+        coVerify(exactly = 1) { dao.insert(entity) }
+        assertEquals(listOf(record), repo.observeAll().first())
+    }
+
+    @Test
     fun `再平衡紀錄的原因與可為 null 的調整前比例來回轉換`() = runTest {
         val dao = mockk<RebalanceRecordDao>(relaxed = true)
         val entity = RebalanceRecordEntity(

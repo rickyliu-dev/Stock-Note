@@ -15,8 +15,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 
 /**
- * 估算維持率用的期貨累計損益與淨入金（2026-12-17）。
- * 輸入本週維持率時存一份快照，之後週檢視頁用「現在 − 快照」推算權益數變了多少。
+ * 維持率用的期貨累計損益與出入金（2026-12-17）。
+ * 輸入本週維持率時存一份快照，之後週檢視頁用「現在 − 快照」推算權益數變了多少。出入金直接改維持率，損益只進估算維持率。
  * 損益和期貨部位頁一樣用 [FuturesValuationCalculator] 算，兩邊數字一致。
  */
 class ObserveFuturesEquityDriversUseCase @Inject constructor(
@@ -46,7 +46,7 @@ class ObserveFuturesEquityDriversUseCase @Inject constructor(
         ) { valuations, spreads, transfers ->
             FuturesEquityDrivers(
                 totalPnl = MaintenanceEstimateCalculator.totalPnl(valuations, spreads),
-                netTransfers = MaintenanceEstimateCalculator.netTransfers(transfers),
+                transfers = transfers,
                 spreads = spreads
             )
         }

@@ -84,6 +84,7 @@
 | 34 | 貸款利息算法（手寫 `HedgeMigration33To34`，2026-12-22）：debt_record 加 interestMethod（TEXT NOT NULL，MONTHLY 每月固定／ACTUAL_DAYS 實際天數）。為了不用欄位預設值，整張表重建，舊資料都是 MONTHLY，id 不變。`34.json` 第一次編譯時產生，要一起 commit |
 | 35 | 質押公司（手寫 `HedgeMigration34To35`，2026-12-23）：新增 pledge_company（id 自動產生、name、ratioMode COMBINED 整合／SEPARATE 單筆、defaultRatePpm 預設年利率可為 null）；debt_record 加 pledgeCompanyId（INTEGER，可為 null，對應 pledge_company.id 不建外鍵，貸款是 null）。舊質押照名稱建公司：去掉空白（含全形）、不分英文大小寫一樣的算同一家，名稱用最早借的那筆；那家年利率都一樣而且大於 0 才帶成預設，否則留空。負債原本的欄位和 id 都不動。v34 時存在 DataStore 的「單筆」（`pledge_ratio_separate_companies`）由 `PledgeCompanyRepositoryImpl` 第一次讀公司前搬進來，搬完刪掉。還有質押的公司不能刪。`35.json` 第一次編譯時產生，要一起 commit |
 | 36 | 改比例不溯及既往（手寫 `HedgeMigration35To36`，2026-12-23）：欄位都是 INTEGER、可為 null。option_spread 加 takeProfitSpendBp（記錄取利當時的可花比例）、rentKeepBp、rentBuyBackBp、reserveSpendBp（記錄平倉當時的租金留存、租金買回、退回的預留金可花比例）。舊資料：已取利的補 5000，已平倉的補 3333／3333，**不看 option_rent_config 現在的值**（可能已經改過）；reserveSpendBp 一律留 null，代表舊規則（退回的預留金和租金一起分三份）。futures_cash_transfer 加 rewardPct（空單取利當時的 X，0–100），舊的從 獎勵 ÷ 出金 四捨五入推回來，一般出入金是 null。還原舊備份時走同一個遷移。原本的欄位都不動。`36.json` 第一次編譯時產生，要一起 commit |
+| 37 | 維持率直接算進出入金（手寫 `HedgeMigration36To37`，2026-12-23）：margin_record 加 transferIdsAtRecord（TEXT，可為 null）：輸入維持率時已經記在 App 裡的期貨出入金 id，逗號分隔，沒有就是空字串。舊紀錄是 null，改用 netTransfersAtRecord 相減。原本的欄位都不動。`37.json` 第一次編譯時產生，要一起 commit |
 
 - 表與表之間不建外鍵（用代碼對應）：刪除契約設定前由 `DeleteFuturesContractSpecUseCase` 檢查有沒有部位在用。
 - `futures_contract_spec` 的四筆預設契約不是在遷移時寫入，而是 `FuturesContractSpecRepositoryImpl` 開始觀察前「表是空的才寫入」，

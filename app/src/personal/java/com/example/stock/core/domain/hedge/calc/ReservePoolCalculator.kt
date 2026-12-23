@@ -35,7 +35,7 @@ object ReservePoolCalculator {
     /**
      * @param cashTotal 參與避險的現金帳戶現金合計
      * @param baseValue 避險基礎（加權市值，6.1）；T 用它算
-     * @param latestMargin 最新一筆維持率紀錄；沒有時 null（權益、原始保證金當 0）
+     * @param latestMargin 最新一筆維持率紀錄，權益已經加減輸入後的出入金；沒有時 null（權益、原始保證金當 0）
      * @param netShortNotional 淨空單名目（算距下限的漲幅）
      * @param hasCashAccount 有沒有勾選任何現金帳戶
      * @param suggestedAddLots 建議要加的口數；不用加空時 0

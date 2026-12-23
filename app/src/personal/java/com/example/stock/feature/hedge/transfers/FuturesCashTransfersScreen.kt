@@ -30,8 +30,6 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.stock.core.domain.hedge.model.FuturesCashTransferDirection
 import com.example.stock.core.domain.hedge.model.FuturesCashTransferRow
-import com.example.stock.core.domain.hedge.model.MarginPrefill
-import com.example.stock.core.ui.component.jsonSaver
 import com.example.stock.feature.hedge.common.HedgeConfirmDialog
 import com.example.stock.feature.hedge.common.HedgeFormat
 import com.example.stock.feature.hedge.common.HedgeHint
@@ -52,7 +50,6 @@ fun FuturesCashTransfersScreen(
     // 記 id 不記整筆：App 在背景被收掉再回來時，修改中的對話框才開得回來
     var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
     var confirmDelete by remember { mutableStateOf<FuturesCashTransferRow?>(null) }
-    var prefill by rememberSaveable(stateSaver = jsonSaver<MarginPrefill?>()) { mutableStateOf<MarginPrefill?>(null) }
 
     HedgeScaffold(
         title = "期貨出入金",
@@ -82,7 +79,7 @@ fun FuturesCashTransfersScreen(
                 item { RewardBalanceHeader(uiState.rewardBalance, uiState.rewardPct) }
                 item {
                     HedgeHint(
-                        "每一筆都和現金帳戶的入金／出金成對記錄；點一筆可以修改或刪除（現金帳戶那筆會一起改、一起刪）。",
+                        "每一筆都和現金帳戶的入金／出金成對記錄；點一筆可以修改或刪除（現金帳戶那筆會一起改、一起刪）。維持率會直接跟著變；日期比上次輸入維持率早的不會，那些已經在你填的數字裡。",
                         modifier = Modifier.padding(16.dp)
                     )
                 }
@@ -110,9 +107,9 @@ fun FuturesCashTransfersScreen(
             initialShortProfit = true,
             onDismiss = { adding = false },
             onConfirm = { date, direction, amountText, accountId, note, isShortProfit, onResult ->
-                viewModel.record(date, direction, amountText, accountId, note, isShortProfit, onResult) { newPrefill ->
-                    adding = false
-                    prefill = newPrefill
+                viewModel.record(date, direction, amountText, accountId, note, isShortProfit) { error ->
+                    onResult(error)
+                    if (error == null) adding = false
                 }
             }
         )
@@ -162,19 +159,6 @@ fun FuturesCashTransfersScreen(
                 editingId = null
             },
             onDismiss = { confirmDelete = null }
-        )
-    }
-
-    prefill?.let { current ->
-        TransferMarginPrefillDialog(
-            prefill = current,
-            onDismiss = { prefill = null },
-            onConfirm = { date, equityText, marginText, note, onResult ->
-                viewModel.addMargin(date, equityText, marginText, note) { error ->
-                    onResult(error)
-                    if (error == null) prefill = null
-                }
-            }
         )
     }
 }

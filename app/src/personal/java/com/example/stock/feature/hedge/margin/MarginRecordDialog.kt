@@ -27,8 +27,6 @@ import kotlinx.datetime.LocalDate
  *
  * @param defaultOriginalMarginTotal 預設帶入的原始保證金合計（Σ 口數 × 每口原始保證金），可改；null 代表不帶入
  * @param showMarginSetupHint 有部位但每口原始保證金還是 0：提示先去契約設定
- * @param defaultEquity 預設帶入的權益總值（卡 56：記錄出入金後「同時更新維持率紀錄？」）；null 代表空白
- * @param title 對話框標題；@param dismissText 取消鈕的文字（卡 56 用「略過」）
  */
 @Composable
 fun MarginRecordDialog(
@@ -36,10 +34,6 @@ fun MarginRecordDialog(
     defaultOriginalMarginTotal: Long?,
     showMarginSetupHint: Boolean,
     onDismiss: () -> Unit,
-    defaultEquity: Long? = null,
-    title: String = "輸入維持率",
-    dismissText: String = "取消",
-    message: String? = null,
     onConfirm: (
         date: LocalDate,
         equityText: String,
@@ -49,7 +43,7 @@ fun MarginRecordDialog(
     ) -> Unit
 ) {
     var date by rememberSaveable(stateSaver = LocalDateSaver) { mutableStateOf(today) }
-    var equityText by rememberSaveable { mutableStateOf(defaultEquity?.toString().orEmpty()) }
+    var equityText by rememberSaveable { mutableStateOf("") }
     var marginText by rememberSaveable { mutableStateOf(defaultOriginalMarginTotal?.toString().orEmpty()) }
     var note by rememberSaveable { mutableStateOf("") }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
@@ -57,13 +51,12 @@ fun MarginRecordDialog(
     InputDialog(
         onDismiss = onDismiss,
         input = listOf(date, equityText, marginText, note),
-        title = { Text(title) },
+        title = { Text("輸入維持率") },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                message?.let { HedgeHint(it) }
                 HedgeDateField(label = "日期", date = date, onDateChange = { date = it })
                 HedgeNumberField(
                     value = equityText,
@@ -97,7 +90,7 @@ fun MarginRecordDialog(
             TextButton(onClick = { onConfirm(date, equityText, marginText, note) { error = it } }) { Text("儲存") }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(dismissText) }
+            TextButton(onClick = onDismiss) { Text("取消") }
         }
     )
 }

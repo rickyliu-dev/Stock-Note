@@ -87,7 +87,7 @@ fun OptionBuyBackDialog(
                     Text("同時記期貨出金")
                 }
                 if (withFutures) {
-                    HedgeHint("會記一筆同日期、同金額的一般期貨出金（不是空單取利出金），錢進下面選的現金帳戶。")
+                    HedgeHint("會記一筆同日期、同金額的一般期貨出金（不是空單取利出金），錢進下面選的現金帳戶，維持率直接跟著扣。")
                     Text("出金進哪個現金帳戶", style = MaterialTheme.typography.labelLarge)
                     if (cashAccounts.isEmpty()) {
                         HedgeHint("還沒有勾選參與避險的現金帳戶，請先到「現金帳戶」勾選。", isError = true)

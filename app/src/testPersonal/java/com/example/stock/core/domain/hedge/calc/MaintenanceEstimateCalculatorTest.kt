@@ -67,7 +67,15 @@ class MaintenanceEstimateCalculatorTest {
     fun `估算權益數 = 輸入的權益數 + 損益變化 + 淨入金變化`() {
         val estimate = MaintenanceEstimateCalculator.estimate(
             record = record(pnlAt = 5_000L, transfersAt = 0L),
-            drivers = FuturesEquityDrivers(totalPnl = 20_000L, netTransfers = -10_000L),
+            drivers = FuturesEquityDrivers(
+                totalPnl = 20_000L,
+                transfers = listOf(
+                    FuturesCashTransfer(
+                        date = day, direction = FuturesCashTransferDirection.WITHDRAW, amount = 10_000L,
+                        cashAccountId = 1L, coreTransactionId = null
+                    )
+                )
+            ),
             currentOriginalMarginTotal = null,
             rules = rules
         )!!
@@ -82,7 +90,7 @@ class MaintenanceEstimateCalculatorTest {
     fun `有目前部位的原始保證金合計時用目前的`() {
         val estimate = MaintenanceEstimateCalculator.estimate(
             record = record(pnlAt = 0L, transfersAt = 0L),
-            drivers = FuturesEquityDrivers(totalPnl = 0L, netTransfers = 0L),
+            drivers = FuturesEquityDrivers(totalPnl = 0L),
             currentOriginalMarginTotal = 45_000L,
             rules = rules
         )!!
@@ -92,12 +100,11 @@ class MaintenanceEstimateCalculatorTest {
 
     @Test
     fun `舊紀錄沒有快照 或現在算不出損益時不估算`() {
-        val drivers = FuturesEquityDrivers(totalPnl = 0L, netTransfers = 0L)
+        val drivers = FuturesEquityDrivers(totalPnl = 0L)
         assertNull(MaintenanceEstimateCalculator.estimate(record(null, null), drivers, null, rules))
-        assertNull(MaintenanceEstimateCalculator.estimate(record(0L, null), drivers, null, rules))
         assertNull(
             MaintenanceEstimateCalculator.estimate(
-                record(0L, 0L), FuturesEquityDrivers(totalPnl = null, netTransfers = 0L), null, rules
+                record(0L, 0L), FuturesEquityDrivers(totalPnl = null), null, rules
             )
         )
     }
@@ -139,7 +146,7 @@ class MaintenanceEstimateCalculatorTest {
         // 現在的累計損益 = 1,200 + 800（未平倉的 3 不算）
         val estimate = MaintenanceEstimateCalculator.estimate(
             record = record,
-            drivers = FuturesEquityDrivers(totalPnl = 2_000L, netTransfers = 0L, spreads = spreads),
+            drivers = FuturesEquityDrivers(totalPnl = 2_000L, spreads = spreads),
             currentOriginalMarginTotal = null,
             rules = rules
         )!!
@@ -154,7 +161,7 @@ class MaintenanceEstimateCalculatorTest {
         val spreads = listOf(spread(id = 1L, openDate = day, closeDate = day, realized = 500L))
         val estimate = MaintenanceEstimateCalculator.estimate(
             record = record,
-            drivers = FuturesEquityDrivers(totalPnl = 500L, netTransfers = 0L, spreads = spreads),
+            drivers = FuturesEquityDrivers(totalPnl = 500L, spreads = spreads),
             currentOriginalMarginTotal = null,
             rules = rules
         )!!
@@ -190,20 +197,5 @@ class MaintenanceEstimateCalculatorTest {
             record(pnlAt = 0L, transfersAt = 0L).copy(openSpreadIdsAtRecord = setOf(1L)), spreads
         )
         assertEquals(listOf(1L), excluded.map { it.id })
-    }
-
-    @Test
-    fun `淨入金 = 入金 − 出金`() {
-        fun transfer(direction: FuturesCashTransferDirection, amount: Long) = FuturesCashTransfer(
-            date = day, direction = direction, amount = amount, cashAccountId = 1L, coreTransactionId = null
-        )
-        val net = MaintenanceEstimateCalculator.netTransfers(
-            listOf(
-                transfer(FuturesCashTransferDirection.DEPOSIT, 50_000L),
-                transfer(FuturesCashTransferDirection.WITHDRAW, 12_000L),
-                transfer(FuturesCashTransferDirection.WITHDRAW, 3_000L)
-            )
-        )
-        assertEquals(35_000L, net)
     }
 }

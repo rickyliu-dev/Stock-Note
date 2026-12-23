@@ -56,7 +56,6 @@ import com.example.stock.core.domain.hedge.decision.HedgeDecisionKind
 import com.example.stock.core.domain.hedge.decision.HedgeDecisionText
 import com.example.stock.core.domain.hedge.model.HedgeRatioPreset
 import com.example.stock.core.domain.hedge.model.HedgeWithdrawPreset
-import com.example.stock.core.domain.hedge.model.MarginPrefill
 import com.example.stock.core.ui.component.jsonSaver
 import com.example.stock.feature.hedge.common.HedgeFormat
 import com.example.stock.feature.hedge.common.HedgeHint
@@ -75,7 +74,6 @@ import com.example.stock.feature.hedge.options.OptionRentUiState
 import com.example.stock.feature.hedge.options.OptionRentViewModel
 import com.example.stock.feature.hedge.options.rememberOptionRentDialogState
 import com.example.stock.feature.hedge.transfers.FuturesCashTransferDialog
-import com.example.stock.feature.hedge.transfers.TransferMarginPrefillDialog
 import kotlinx.coroutines.launch
 
 /** 避險頁上方的兩個分頁 */
@@ -130,7 +128,6 @@ fun HedgeOverviewScreen(
     var showRebalanceDialog by rememberSaveable { mutableStateOf(false) }
     // 卡 56：從參考動作記錄出入金
     var transferRequest by rememberSaveable(stateSaver = jsonSaver<TransferRequest?>()) { mutableStateOf<TransferRequest?>(null) }
-    var transferPrefill by rememberSaveable(stateSaver = jsonSaver<MarginPrefill?>()) { mutableStateOf<MarginPrefill?>(null) }
     val optionDialogs = rememberOptionRentDialogState()
     // 2026-12-19：切換預設組前問原因（避險決策紀錄）
     var pendingSwitch by rememberSaveable(stateSaver = jsonSaver<PendingPresetSwitch?>()) { mutableStateOf<PendingPresetSwitch?>(null) }
@@ -385,27 +382,16 @@ fun HedgeOverviewScreen(
                 initialShortProfit = true,
                 onDismiss = { transferRequest = null },
                 onConfirm = { date, direction, amountText, accountId, note, isShortProfit, onResult ->
-                    viewModel.recordTransfer(date, direction, amountText, accountId, note, isShortProfit, onResult) { prefill ->
-                        transferRequest = null
-                        transferPrefill = prefill
-                        scope.launch { snackbarHostState.showSnackbar("已記錄${direction.label}，現金帳戶也多了一筆") }
+                    viewModel.recordTransfer(date, direction, amountText, accountId, note, isShortProfit) { error ->
+                        onResult(error)
+                        if (error == null) {
+                            transferRequest = null
+                            scope.launch { snackbarHostState.showSnackbar("已記錄${direction.label}，現金帳戶也多了一筆") }
+                        }
                     }
                 }
             )
         }
-    }
-
-    transferPrefill?.let { prefill ->
-        TransferMarginPrefillDialog(
-            prefill = prefill,
-            onDismiss = { transferPrefill = null },
-            onConfirm = { date, equityText, marginText, note, onResult ->
-                viewModel.addMargin(date, equityText, marginText, note) { error ->
-                    onResult(error)
-                    if (error == null) transferPrefill = null
-                }
-            }
-        )
     }
 
     // 雜項 19：同一檔有多筆帶後綴的舊設定時，問要保留哪一筆（一次問一筆）

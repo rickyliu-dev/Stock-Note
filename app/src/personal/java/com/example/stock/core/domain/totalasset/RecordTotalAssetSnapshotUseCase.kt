@@ -44,8 +44,8 @@ class RecordTotalAssetSnapshotUseCase @Inject constructor(
     }
 
     companion object {
-        /** 用避險頁「估算權益數」那行；估算不出來時用最後一次輸入的權益數；都沒有時 null */
+        /** 用避險頁「估算權益數」那行；估算不出來時用最後一次輸入的權益數加上之後的出入金；都沒有時 null */
         fun futuresEquity(overview: HedgeOverview): Long? =
-            overview.maintenanceEstimate?.equity ?: overview.latestMargin?.equity
+            overview.maintenanceEstimate?.equity ?: overview.marginEquity
     }
 }
