@@ -9,9 +9,10 @@ import com.example.stock.core.domain.alert.MaintenanceAlertScheduler
 import com.example.stock.core.domain.alert.MaintenanceAlertSettings
 import com.example.stock.core.domain.debt.DebtCalculator
 import com.example.stock.core.domain.debt.DebtRepository
-import com.example.stock.core.domain.debt.DebtType
 import com.example.stock.core.domain.debt.PledgeAlertPreferences
 import com.example.stock.core.domain.debt.PledgeAlertThresholds
+import com.example.stock.core.domain.debt.PledgeGroup
+import com.example.stock.core.domain.hedge.repository.HedgeClock
 import com.example.stock.core.domain.hedge.repository.SpotHoldingsSource
 import com.example.stock.core.domain.hedge.usecase.ObserveHedgeOverviewUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -31,7 +32,7 @@ import kotlinx.coroutines.launch
  * @param highPct 期貨的上限線 = 出金門檻
  * @param estimatedRatio 現在的估算維持率；估算不出來時 null
  * @param pledgeThresholds 質押的兩條提醒線（資產頁「負債」右上角齒輪改）
- * @param pledges 有填股票和股數的質押：名稱、代號、現在的維持率（沒有報價時 null）
+ * @param pledges 通知在看的質押維持率：整合的公司一行、單筆的每筆一行（要有填股票和股數）；沒有報價時 null
  * @param message 「現在檢查一次」「送測試通知」的結果
  */
 data class MaintenanceAlertUiState(
@@ -45,7 +46,24 @@ data class MaintenanceAlertUiState(
     val message: String? = null
 )
 
-data class PledgeRatioRow(val name: String, val symbol: String, val ratioPct: Double?)
+data class PledgeRatioRow(val label: String, val ratioPct: Double?)
+
+/** 通知照哪個數字看，就列哪個（2026-12-23）；缺報價的整合公司先照單筆，所以也列單筆 */
+fun pledgeRatioRows(groups: List<PledgeGroup>, quotes: Map<String, BigDecimal>): List<PledgeRatioRow> =
+    groups.flatMap { group ->
+        val combinedCount = group.combined.counted.size
+        if (group.usesCombined && combinedCount > 1) {
+            listOf(PledgeRatioRow("${group.name}（整合 $combinedCount 筆）", group.combined.percent))
+        } else {
+            group.records.filter { it.pledgedSymbol != null }.map { record ->
+                val symbol = record.pledgedSymbol.orEmpty()
+                PledgeRatioRow(
+                    label = "${record.name}（$symbol）",
+                    ratioPct = DebtCalculator.pledgeMaintenancePercent(record, quotes[symbol]?.toDouble())
+                )
+            }
+        }
+    }
 
 @HiltViewModel
 class MaintenanceAlertViewModel @Inject constructor(
@@ -56,20 +74,18 @@ class MaintenanceAlertViewModel @Inject constructor(
     observeHedgeOverview: ObserveHedgeOverviewUseCase,
     debtRepository: DebtRepository,
     spotHoldingsSource: SpotHoldingsSource,
-    pledgeAlertPreferences: PledgeAlertPreferences
+    pledgeAlertPreferences: PledgeAlertPreferences,
+    clock: HedgeClock
 ) : ViewModel() {
 
     private val message = MutableStateFlow<String?>(null)
 
-    private val pledgeRows = combine(debtRepository.observeAll(), spotHoldingsSource.observeQuotePrices()) { debts, quotes ->
-        debts.filter { it.type == DebtType.PLEDGE && it.pledgedSymbol != null }.map { record ->
-            val symbol = record.pledgedSymbol.orEmpty()
-            PledgeRatioRow(
-                name = record.name,
-                symbol = symbol,
-                ratioPct = DebtCalculator.pledgeMaintenancePercent(record, quotes[symbol]?.toDouble())
-            )
-        }
+    private val pledgeRows = combine(
+        debtRepository.observeAll(),
+        spotHoldingsSource.observeQuotePrices(),
+        pledgeAlertPreferences.separateCompaniesFlow
+    ) { debts, quotes, separateCompanies ->
+        pledgeRatioRows(PledgeGroup.groupsOf(debts, quotes, clock.today(), separateCompanies), quotes)
     }
 
     val uiState: StateFlow<MaintenanceAlertUiState> = combine(

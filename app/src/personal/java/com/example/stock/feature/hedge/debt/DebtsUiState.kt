@@ -6,6 +6,9 @@ import com.example.stock.core.domain.debt.DebtRecord
 import com.example.stock.core.domain.debt.DebtType
 import com.example.stock.core.domain.debt.PledgeAlertLevel
 import com.example.stock.core.domain.debt.PledgeAlertThresholds
+import com.example.stock.core.domain.debt.PledgeCombinedRatio
+import com.example.stock.core.domain.debt.PledgeGroup
+import com.example.stock.core.domain.debt.PledgeRatioMode
 import com.example.stock.core.domain.debt.RateChange
 import java.math.BigDecimal
 import kotlinx.datetime.LocalDate
@@ -79,15 +82,82 @@ data class DebtRow(
 }
 
 /**
+ * 同一家公司的質押顯示用的數字（2026-12-23）。
+ *
+ * @param rows 這家的每一筆
+ * @param totalLoan 借款合計（借款日還沒到的不算）
+ * @param combined 整合維持率和算不進去的原因
+ * @param combinedLevel 整合維持率在哪一段；算不出來時 null
+ * @param usesCombined 提醒看整合的數字；false 時看每一筆自己的
+ */
+data class PledgeGroupRow(
+    val key: String,
+    val name: String,
+    val mode: PledgeRatioMode,
+    val rows: List<DebtRow>,
+    val totalLoan: Long,
+    val combined: PledgeCombinedRatio,
+    val combinedLevel: PledgeAlertLevel?,
+    val usesCombined: Boolean
+) {
+    val hasMany: Boolean get() = rows.size > 1
+
+    /** 只有一筆時兩種算法一樣，提醒直接寫在那一筆；多筆而且用整合時寫在公司那邊 */
+    val rowsShowAlert: Boolean get() = !hasMany || !usesCombined
+
+    /** 整合維持率下面的說明：缺了什麼、怎麼算的；沒有要說的就是空的 */
+    fun combinedHints(): List<String> {
+        if (!hasMany || mode != PledgeRatioMode.COMBINED) return emptyList()
+        return buildList {
+            when {
+                combined.missingQuoteSymbols.isNotEmpty() -> add(
+                    "還沒有 ${combined.missingQuoteSymbols.joinToString("、")} 的報價，整合維持率先不算，提醒先照單筆；到首頁更新報價後就會算。"
+                )
+                combined.counted.isNotEmpty() && combined.withStock.isEmpty() -> add("都沒填質押股票，算不出整合維持率。")
+                combined.missingStock.isNotEmpty() -> add(
+                    "有 ${combined.missingStock.size} 筆沒填質押股票：借款照算、股票當 0，實際可能比較高。那筆如果另外有押股票，點進去補上。"
+                )
+            }
+            if (combined.notStarted.isNotEmpty()) add("有 ${combined.notStarted.size} 筆借款日還沒到，借款和股票都先不算。")
+            val lower = lowerAloneCount()
+            if (lower > 0) add("有 $lower 筆單獨看已經低於提醒線。這家如果不能整合計算，改選「單筆」。")
+        }
+    }
+
+    /** 整合看起來沒事，但單獨看落在更低那一段的有幾筆（怕這家其實不能整合） */
+    private fun lowerAloneCount(): Int {
+        val level = combinedLevel ?: return 0
+        return rows.count { row -> !row.notStarted && row.alertLevel != null && row.alertLevel > level }
+    }
+
+    companion object {
+        fun of(group: PledgeGroup, rowsById: Map<Long, DebtRow>, thresholds: PledgeAlertThresholds): PledgeGroupRow {
+            val rows = group.records.mapNotNull { rowsById[it.id] }
+            return PledgeGroupRow(
+                key = group.key,
+                name = group.name,
+                mode = group.mode,
+                rows = rows,
+                totalLoan = rows.sumOf { it.remaining },
+                combined = group.combined,
+                combinedLevel = group.combined.percent?.let { thresholds.levelOf(it) },
+                usesCombined = group.usesCombined
+            )
+        }
+    }
+}
+
+/**
  * 質押和貸款頁（2026-12-18）。
  * @param isLoaded false 時顯示讀取中
+ * @param pledges 質押，同一家公司收成一組（2026-12-23）
  * @param monthlyOutflow 這個月要付：貸款月付金＋質押利息（還清或還沒開始的不算）
  * @param thresholds 質押維持率的兩條提醒線（資產頁右上角齒輪可改）
  */
 data class DebtsUiState(
     val isLoaded: Boolean = false,
     val today: LocalDate? = null,
-    val pledges: List<DebtRow> = emptyList(),
+    val pledges: List<PledgeGroupRow> = emptyList(),
     val loans: List<DebtRow> = emptyList(),
     val totalDebt: Long = 0L,
     val monthlyOutflow: Long = 0L,

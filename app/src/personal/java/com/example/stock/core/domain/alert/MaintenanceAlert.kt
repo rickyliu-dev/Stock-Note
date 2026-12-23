@@ -19,7 +19,11 @@ sealed class MaintenanceAlert {
     ) : MaintenanceAlert()
 
     /**
-     * 一筆質押的維持率變差。
+     * 質押維持率變差：一筆，或整合算的一家公司（2026-12-23）。
+     * @param debtId 那一筆；整合時是有填股票的第一筆
+     * @param symbol 質押股票代號；整合時多檔用「、」隔開
+     * @param combinedCount 整合算了幾筆借款；單筆是 1
+     * @param missingStockCount 整合裡沒填股票、股票當 0 算的有幾筆
      * @param ratioPct 質押維持率（%）= 質押股數 × 現價 ÷ 借款 × 100
      * @param linePct 跌破的那條線（注意線或補錢線，%）
      */
@@ -29,6 +33,8 @@ sealed class MaintenanceAlert {
         val symbol: String,
         val level: PledgeAlertLevel,
         val ratioPct: Double,
-        val linePct: Int
+        val linePct: Int,
+        val combinedCount: Int = 1,
+        val missingStockCount: Int = 0
     ) : MaintenanceAlert()
 }

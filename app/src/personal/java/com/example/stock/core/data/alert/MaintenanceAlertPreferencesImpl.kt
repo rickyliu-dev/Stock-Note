@@ -59,6 +59,13 @@ class MaintenanceAlertPreferencesImpl @Inject constructor(
         dataStore.edit { it[PLEDGE_LEVELS] = PledgeAlertLevelCodec.encode(levels) }
     }
 
+    override suspend fun clearPledgeLevels(debtIds: Set<Long>) {
+        dataStore.edit {
+            val levels = PledgeAlertLevelCodec.decode(it[PLEDGE_LEVELS])
+            it[PLEDGE_LEVELS] = PledgeAlertLevelCodec.encode(levels - debtIds)
+        }
+    }
+
     private companion object {
         val PLEDGE_ENABLED = booleanPreferencesKey("maintenance_alert_pledge_enabled")
         val PLEDGE_LEVELS = stringPreferencesKey("maintenance_alert_pledge_last_levels")

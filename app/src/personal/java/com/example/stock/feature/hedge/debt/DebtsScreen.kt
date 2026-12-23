@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -28,6 +29,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.stock.core.domain.debt.DebtType
 import com.example.stock.core.domain.debt.InterestMethod
 import com.example.stock.core.domain.debt.PledgeAlertLevel
+import com.example.stock.core.domain.debt.PledgeRatioMode
+import com.example.stock.core.ui.component.SelectChip
 import com.example.stock.feature.hedge.common.HedgeConfirmDialog
 import com.example.stock.feature.hedge.common.HedgeFormat
 import com.example.stock.feature.hedge.common.HedgeHint
@@ -79,9 +82,16 @@ fun DebtsContent(
         }
         HedgeSectionCard(title = "質押") {
             if (uiState.pledges.isEmpty()) HedgeHint("還沒有質押紀錄。按右下角新增，選「質押」。")
-            uiState.pledges.forEachIndexed { index, row ->
+            uiState.pledges.forEachIndexed { index, group ->
                 if (index > 0) HorizontalDivider()
-                PledgeItem(row = row, onClick = { editing = row })
+                PledgeCompanySection(
+                    group = group,
+                    onModeChange = { viewModel.setRatioMode(group.key, it) },
+                    onRowClick = { editing = it }
+                )
+            }
+            if (uiState.pledges.isNotEmpty()) {
+                HedgeHint("同名的公司會收成一組。整合 = 全部質押股票市值 ÷ 全部借款；單筆 = 每一筆各自算。提醒和通知照選的算。")
             }
             HedgeHint(
                 "維持率低於 ${uiState.thresholds.watchPercent}% 黃字「注意」，" +
@@ -165,14 +175,90 @@ fun DebtsContent(
     }
 }
 
+/** 一家公司的質押（2026-12-23）：選維持率算法、整合維持率、下面列出每一筆 */
 @Composable
-private fun PledgeItem(row: DebtRow, onClick: () -> Unit) {
+private fun PledgeCompanySection(
+    group: PledgeGroupRow,
+    onModeChange: (PledgeRatioMode) -> Unit,
+    onRowClick: (DebtRow) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(group.name, style = MaterialTheme.typography.titleSmall)
+        if (group.hasMany) HedgeLabelValue("借款合計", HedgeFormat.money(group.totalLoan), emphasized = true)
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "維持率算法",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f)
+            )
+            PledgeRatioMode.entries.forEach { option ->
+                SelectChip(
+                    selected = group.mode == option,
+                    onClick = { onModeChange(option) },
+                    label = { Text(option.label) }
+                )
+            }
+        }
+        if (!group.hasMany) HedgeHint("現在只有一筆，兩種算出來一樣。")
+        if (group.hasMany && group.usesCombined) {
+            group.combined.percent?.let { percent ->
+                MaintenanceValue("整合維持率（參考）", percent, group.combinedLevel)
+                AlertLevelHint(group.combinedLevel)
+            }
+        }
+        group.combinedHints().forEach { HedgeHint(it) }
+        group.rows.forEachIndexed { index, row ->
+            PledgeItem(
+                row = row,
+                title = if (group.hasMany) "第 ${index + 1} 筆" else null,
+                showAlert = group.rowsShowAlert,
+                onClick = { onRowClick(row) }
+            )
+        }
+    }
+}
+
+/** 維持率數字；[level] 是 null 時不上色（提醒看別的地方） */
+@Composable
+private fun MaintenanceValue(label: String, percent: Double, level: PledgeAlertLevel?) {
+    HedgeLabelValue(
+        label = label,
+        value = String.format(Locale.US, "%.1f%%", percent),
+        valueColor = when (level) {
+            PledgeAlertLevel.TOP_UP -> TopUpColor
+            PledgeAlertLevel.WATCH -> WatchColor
+            else -> Color.Unspecified
+        }
+    )
+}
+
+/** 不能只靠顏色：低於提醒線時多一行字 */
+@Composable
+private fun AlertLevelHint(level: PledgeAlertLevel?) {
+    when (level) {
+        PledgeAlertLevel.TOP_UP -> HedgeHint("低於補錢線：要先補錢或還一部分，免得到券商追繳線。", isError = true)
+        PledgeAlertLevel.WATCH -> HedgeHint("低於注意線：留意股價，準備好補錢的錢。")
+        else -> Unit
+    }
+}
+
+/**
+ * 一筆質押。
+ * @param title 同一家有好幾筆時的「第幾筆」；只有一筆時 null（公司名稱已經寫在上面）
+ * @param showAlert false 時維持率只給數字，不上色也不寫提醒（提醒看整合的）
+ */
+@Composable
+private fun PledgeItem(row: DebtRow, title: String?, showAlert: Boolean, onClick: () -> Unit) {
     val record = row.record
     Column(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 6.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-        Text(record.name, style = MaterialTheme.typography.titleSmall)
+        title?.let { Text(it, style = MaterialTheme.typography.titleSmall) }
         HedgeLabelValue("借款", HedgeFormat.money(record.principal), emphasized = true)
         HedgeLabelValue("年利率", ratePercent(record.annualRatePpm))
         HedgeLabelValue("每月利息約", HedgeFormat.money(row.monthly ?: 0L))
@@ -185,23 +271,13 @@ private fun PledgeItem(row: DebtRow, onClick: () -> Unit) {
             if (percent == null) {
                 HedgeHint("還沒有 $symbol 的報價，到首頁更新報價後就會算維持率。")
             } else {
-                HedgeLabelValue(
-                    label = "維持率（參考）",
-                    value = String.format(Locale.US, "%.1f%%", percent),
-                    valueColor = when (row.alertLevel) {
-                        PledgeAlertLevel.TOP_UP -> TopUpColor
-                        PledgeAlertLevel.WATCH -> WatchColor
-                        else -> Color.Unspecified
-                    }
-                )
-                // 不能只靠顏色：低於提醒線時多一行字
-                when (row.alertLevel) {
-                    PledgeAlertLevel.TOP_UP -> HedgeHint("低於補錢線：要先補錢或還一部分，免得到券商追繳線。", isError = true)
-                    PledgeAlertLevel.WATCH -> HedgeHint("低於注意線：留意股價，準備好補錢的錢。")
-                    else -> Unit
-                }
+                val level = row.alertLevel.takeIf { showAlert }
+                MaintenanceValue(if (showAlert) "維持率（參考）" else "單筆維持率（參考）", percent, level)
+                AlertLevelHint(level)
                 row.price?.let { HedgeHint("用現價 ${HedgeFormat.spotPrice(it)} 算；追繳線以你的券商為準。") }
             }
+        } else if (title != null) {
+            HedgeHint("沒填質押股票，這筆算不出單筆維持率。")
         }
         if (row.notStarted) HedgeHint("借款日還沒到，今天先不算進負債。")
         if (record.note.isNotBlank()) HedgeHint(record.note)

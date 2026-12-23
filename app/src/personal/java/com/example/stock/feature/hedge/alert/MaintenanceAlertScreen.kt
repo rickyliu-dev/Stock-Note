@@ -108,12 +108,12 @@ fun MaintenanceAlertScreen(
                 } else {
                     uiState.pledges.forEach { row ->
                         HedgeLabelValue(
-                            "${row.name}（${row.symbol}）",
+                            row.label,
                             row.ratioPct?.let { String.format(Locale.US, "%.1f%%", it) } ?: "沒有報價"
                         )
                     }
                 }
-                HedgeHint("質押維持率 = 質押股數 × 現價 ÷ 借款。兩條線在資產頁「負債」右上角的齒輪改；一般券商 130% 追繳，實際以券商為準。")
+                HedgeHint("質押維持率 = 質押股數 × 現價 ÷ 借款；同一家公司要整合算還是單筆看，在資產頁「負債」選。兩條線在資產頁「負債」右上角的齒輪改；一般券商 130% 追繳，實際以券商為準。")
             }
 
             HedgeSectionCard(title = "什麼時候檢查") {

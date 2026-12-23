@@ -1,10 +1,11 @@
 package com.example.stock.core.domain.alert
 
 import com.example.stock.core.domain.debt.DebtCalculator
+import com.example.stock.core.domain.debt.DebtRecord
 import com.example.stock.core.domain.debt.DebtRepository
-import com.example.stock.core.domain.debt.DebtType
 import com.example.stock.core.domain.debt.PledgeAlertLevel
 import com.example.stock.core.domain.debt.PledgeAlertPreferences
+import com.example.stock.core.domain.debt.PledgeGroup
 import com.example.stock.core.domain.hedge.repository.HedgeClock
 import com.example.stock.core.domain.hedge.repository.SpotHoldingsSource
 import com.example.stock.core.domain.hedge.usecase.ObserveHedgeOverviewUseCase
@@ -17,7 +18,9 @@ import kotlinx.coroutines.flow.first
  * 期貨：用避險頁的「估算維持率」，低於維持率下限、或達到出金門檻時通知；兩條線就是規則參數（或出金門檻預設組）裡的數字。
  * 估算不出來時（沒有維持率紀錄、舊紀錄、有部位算不出損益）不通知，也不改上一次的狀態。
  *
- * 質押：每筆有填股票和股數的質押，用快取的現價算維持率，照資產頁的兩條提醒線（注意、要先補錢），變差時通知。
+ * 質押：用快取的現價算維持率，照資產頁的兩條提醒線（注意、要先補錢），變差時通知。
+ * 同一家公司照選的算法（2026-12-23）：整合 = 整家一個維持率、一則通知；單筆 = 有填股票和股數的每筆各自看。
+ * 選整合但缺報價算不出來時，先照單筆看。
  * 沒有報價、還沒開始的質押跳過（保留上一次的狀態）；刪掉的質押狀態一起清掉。
  *
  * @return 這次推出去的通知（測試和「現在檢查一次」用）
@@ -59,26 +62,60 @@ class CheckMaintenanceAlertsUseCase @Inject constructor(
 
     private suspend fun checkPledges(): List<MaintenanceAlert.Pledge> {
         val today = clock.today()
-        val pledges = debtRepository.observeAll().first().filter { it.type == DebtType.PLEDGE }
         val quotes = spotHoldingsSource.observeQuotePrices().first()
+        val groups = PledgeGroup.groupsOf(
+            records = debtRepository.observeAll().first(),
+            quotes = quotes,
+            today = today,
+            separateCompanies = pledgeAlertPreferences.separateCompaniesFlow.first()
+        )
         val thresholds = pledgeAlertPreferences.thresholdsFlow.first()
         val previousLevels = preferences.lastPledgeLevels()
         val nextLevels = mutableMapOf<Long, PledgeAlertLevel>()
         val alerts = mutableListOf<MaintenanceAlert.Pledge>()
-        for (record in pledges) {
+        fun lineOf(level: PledgeAlertLevel) =
+            if (level == PledgeAlertLevel.TOP_UP) thresholds.topUpPercent else thresholds.watchPercent
+
+        fun checkCombined(group: PledgeGroup, ratio: Double) {
+            val combined = group.combined
+            combined.notStarted.forEach { record -> previousLevels[record.id]?.let { nextLevels[record.id] = it } }
+            val withStock = combined.withStock
+            // 上一次的狀態不一樣時（例如剛改成同一家）用比較好的那個：寧可多通知一次，不要漏掉
+            val previous = withStock.mapNotNull { previousLevels[it.id] }.minByOrNull { it.ordinal }
+            val level = MaintenanceAlertRules.pledgeLevel(ratio, thresholds, previous)
+            withStock.forEach { nextLevels[it.id] = level }
+            if (MaintenanceAlertRules.shouldNotifyPledge(previous, level)) {
+                alerts += MaintenanceAlert.Pledge(
+                    debtId = withStock.first().id,
+                    name = group.name,
+                    symbol = withStock.mapNotNull { it.pledgedSymbol }.distinct().joinToString("、"),
+                    level = level,
+                    ratioPct = ratio,
+                    linePct = lineOf(level),
+                    combinedCount = combined.counted.size,
+                    missingStockCount = combined.missingStock.size
+                )
+            }
+        }
+
+        fun checkSingle(record: DebtRecord) {
             val previous = previousLevels[record.id]
             val symbol = record.pledgedSymbol
             val ratio = symbol?.let { quotes[it] }?.let { DebtCalculator.pledgeMaintenancePercent(record, it.toDouble()) }
             if (symbol == null || ratio == null || today < record.startDate) {
                 previous?.let { nextLevels[record.id] = it }
-                continue
+                return
             }
             val level = MaintenanceAlertRules.pledgeLevel(ratio, thresholds, previous)
             nextLevels[record.id] = level
             if (MaintenanceAlertRules.shouldNotifyPledge(previous, level)) {
-                val line = if (level == PledgeAlertLevel.TOP_UP) thresholds.topUpPercent else thresholds.watchPercent
-                alerts += MaintenanceAlert.Pledge(record.id, record.name, symbol, level, ratio, line)
+                alerts += MaintenanceAlert.Pledge(record.id, record.name, symbol, level, ratio, lineOf(level))
             }
+        }
+
+        for (group in groups) {
+            val combinedRatio = group.combined.percent.takeIf { group.usesCombined }
+            if (combinedRatio != null) checkCombined(group, combinedRatio) else group.records.forEach { checkSingle(it) }
         }
         if (nextLevels != previousLevels) preferences.setLastPledgeLevels(nextLevels)
         return alerts

@@ -7,6 +7,9 @@ import com.example.stock.core.domain.debt.DebtRepository
 import com.example.stock.core.domain.debt.DebtType
 import com.example.stock.core.domain.debt.DeleteDebtRecordUseCase
 import com.example.stock.core.domain.debt.PledgeAlertPreferences
+import com.example.stock.core.domain.debt.PledgeCompanySettings
+import com.example.stock.core.domain.debt.PledgeGroup
+import com.example.stock.core.domain.debt.PledgeRatioMode
 import com.example.stock.core.domain.debt.SaveDebtRecordUseCase
 import com.example.stock.core.domain.hedge.repository.HedgeClock
 import com.example.stock.core.domain.hedge.repository.SpotHoldingsSource
@@ -28,20 +31,24 @@ class DebtsViewModel @Inject constructor(
     private val saveDebt: SaveDebtRecordUseCase,
     private val deleteDebt: DeleteDebtRecordUseCase,
     private val alertPreferences: PledgeAlertPreferences,
+    private val pledgeCompanySettings: PledgeCompanySettings,
     private val clock: HedgeClock
 ) : ViewModel() {
 
     val uiState: StateFlow<DebtsUiState> = combine(
         repository.observeAll(),
         spotHoldingsSource.observeQuotePrices(),
-        alertPreferences.thresholdsFlow
-    ) { records, quotes, thresholds ->
+        alertPreferences.thresholdsFlow,
+        alertPreferences.separateCompaniesFlow
+    ) { records, quotes, thresholds, separateCompanies ->
         val today = clock.today()
         val rows = records.map { DebtRow.of(it, today, quotes, thresholds) }
+        val rowsById = rows.associateBy { it.record.id }
         DebtsUiState(
             isLoaded = true,
             today = today,
-            pledges = rows.filter { it.record.type == DebtType.PLEDGE },
+            pledges = PledgeGroup.groupsOf(records, quotes, today, separateCompanies)
+                .map { PledgeGroupRow.of(it, rowsById, thresholds) },
             loans = rows.filter { it.record.type == DebtType.LOAN },
             totalDebt = DebtCalculator.totalDebt(records, today),
             monthlyOutflow = DebtCalculator.monthlyOutflow(records, today),
@@ -61,6 +68,11 @@ class DebtsViewModel @Inject constructor(
         launchHedgeInput(onResult) {
             alertPreferences.setThresholds(parseThresholds(watchText, topUpText))
         }
+    }
+
+    /** 這家公司的維持率要整合算還是單筆看（2026-12-23） */
+    fun setRatioMode(companyKey: String, mode: PledgeRatioMode) {
+        viewModelScope.launch { pledgeCompanySettings.setMode(companyKey, mode) }
     }
 
     fun delete(id: Long) {

@@ -22,7 +22,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * 維持率通知（2026-12-19）：一個「維持率提醒」頻道，期貨一則、每筆質押各一則（同一則會被新的取代）。
+ * 維持率通知（2026-12-19）：一個「維持率提醒」頻道，期貨一則、每筆質押（整合算的是每家公司）各一則（同一則會被新的取代）。
  * 點通知打開 App。沒有通知權限時（Android 13 以上）不推，也不報錯。
  */
 @Singleton
@@ -93,16 +93,26 @@ class MaintenanceAlertNotifierImpl @Inject constructor(
         is MaintenanceAlert.Pledge -> {
             val ratio = percent(alert.ratioPct)
             val id = PLEDGE_NOTIFICATION_BASE + (alert.debtId % PLEDGE_NOTIFICATION_RANGE).toInt()
+            val subject = if (alert.combinedCount > 1) {
+                "${alert.combinedCount} 筆整合（${alert.symbol}）質押維持率"
+            } else {
+                "${alert.symbol} 質押維持率"
+            }
+            val missing = if (alert.missingStockCount > 0) {
+                "有 ${alert.missingStockCount} 筆沒填質押股票，股票當 0 算，實際可能比較高。"
+            } else {
+                ""
+            }
             when (alert.level) {
                 PledgeAlertLevel.TOP_UP -> Triple(
                     id,
                     "質押「${alert.name}」維持率 $ratio，要先補錢",
-                    "${alert.symbol} 質押維持率 $ratio，低於補錢線 ${alert.linePct}%。一般券商 130% 追繳，實際以券商為準。"
+                    "$subject $ratio，低於補錢線 ${alert.linePct}%。${missing}一般券商 130% 追繳，實際以券商為準。"
                 )
                 else -> Triple(
                     id,
                     "質押「${alert.name}」維持率 $ratio，注意",
-                    "${alert.symbol} 質押維持率 $ratio，低於注意線 ${alert.linePct}%。實際以券商為準。"
+                    "$subject $ratio，低於注意線 ${alert.linePct}%。${missing}實際以券商為準。"
                 )
             }
         }

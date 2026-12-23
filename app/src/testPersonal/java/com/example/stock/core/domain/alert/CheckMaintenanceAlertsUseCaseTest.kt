@@ -6,6 +6,7 @@ import com.example.stock.core.domain.debt.DebtType
 import com.example.stock.core.domain.debt.PledgeAlertLevel
 import com.example.stock.core.domain.debt.PledgeAlertPreferences
 import com.example.stock.core.domain.debt.PledgeAlertThresholds
+import com.example.stock.core.domain.debt.PledgeRatioMode
 import com.example.stock.core.domain.hedge.model.HedgeOverview
 import com.example.stock.core.domain.hedge.model.HedgeRules
 import com.example.stock.core.domain.hedge.model.Maintenance
@@ -50,19 +51,22 @@ class CheckMaintenanceAlertsUseCaseTest {
         override suspend fun setLastPledgeLevels(levels: Map<Long, PledgeAlertLevel>) {
             pledgeLevels = levels
         }
+        override suspend fun clearPledgeLevels(debtIds: Set<Long>) {
+            pledgeLevels = pledgeLevels - debtIds
+        }
     }
 
     private val today = LocalDate(2026, 12, 19)
 
-    private fun pledge(id: Long, shares: Long, principal: Long, symbol: String = "0050") = DebtRecord(
+    private fun pledge(id: Long, shares: Long, principal: Long, symbol: String? = "0050", name: String = "質押$id") = DebtRecord(
         id = id,
         type = DebtType.PLEDGE,
-        name = "質押$id",
+        name = name,
         principal = principal,
         annualRatePpm = 39_800L,
         startDate = LocalDate(2026, 1, 1),
         pledgedSymbol = symbol,
-        pledgedShares = shares
+        pledgedShares = shares.takeIf { symbol != null }
     )
 
     private class FakeNotifier : MaintenanceAlertNotifier {
@@ -93,7 +97,8 @@ class CheckMaintenanceAlertsUseCaseTest {
         notifier: FakeNotifier,
         ratio: String?,
         debts: List<DebtRecord> = emptyList(),
-        quotes: Map<String, BigDecimal> = emptyMap()
+        quotes: Map<String, BigDecimal> = emptyMap(),
+        separateCompanies: Set<String> = emptySet()
     ) = CheckMaintenanceAlertsUseCase(
         preferences = prefs,
         observeHedgeOverview = mockk<ObserveHedgeOverviewUseCase>().also {
@@ -105,6 +110,8 @@ class CheckMaintenanceAlertsUseCaseTest {
         pledgeAlertPreferences = object : PledgeAlertPreferences {
             override val thresholdsFlow = flowOf(PledgeAlertThresholds.DEFAULT)
             override suspend fun setThresholds(thresholds: PledgeAlertThresholds) = Unit
+            override val separateCompaniesFlow = flowOf(separateCompanies)
+            override suspend fun setRatioMode(companyKey: String, mode: PledgeRatioMode) = Unit
         },
         clock = object : HedgeClock {
             override fun today(): LocalDate = today
@@ -177,5 +184,81 @@ class CheckMaintenanceAlertsUseCaseTest {
         useCase(prefs, notifier, null, listOf(pledge(id = 7, shares = 1000, principal = 100_000))).invoke()
         assertTrue(notifier.sent.isEmpty())
         assertEquals(mapOf(7L to PledgeAlertLevel.WATCH), prefs.pledgeLevels)
+    }
+
+    // ---- 同一家公司（2026-12-23） ----
+
+    /** A 單獨 300%、B 單獨 140%（低於補錢線），兩筆整合 220%（正常） */
+    private val sameCompany = listOf(
+        pledge(id = 1, shares = 3000, principal = 100_000, name = "測試證金"),
+        pledge(id = 2, shares = 1400, principal = 100_000, symbol = "0056", name = "測試 證金")
+    )
+    private val at100 = mapOf("0050" to BigDecimal("100"), "0056" to BigDecimal("100"))
+
+    @Test
+    fun combined_looksAtWholeCompany_separate_looksAtEach() = runTest {
+        val on = MaintenanceAlertSettings(pledgeEnabled = true)
+        assertTrue(useCase(FakePreferences(on), FakeNotifier(), null, sameCompany, at100).invoke().isEmpty())
+
+        val alert = useCase(FakePreferences(on), FakeNotifier(), null, sameCompany, at100, setOf("測試證金")).invoke()
+            .single() as MaintenanceAlert.Pledge
+        assertEquals(2L, alert.debtId)
+        assertEquals(PledgeAlertLevel.TOP_UP, alert.level)
+        assertEquals(140.0, alert.ratioPct, 1e-9)
+        assertEquals(1, alert.combinedCount)
+    }
+
+    @Test
+    fun combined_notifiesOncePerCompany_andStoresLevelForEachRecord() = runTest {
+        val prefs = FakePreferences(MaintenanceAlertSettings(pledgeEnabled = true))
+        val notifier = FakeNotifier()
+        // 價 80 → 整合 176%
+        val quotes = at100.mapValues { BigDecimal("80") }
+        repeat(2) { useCase(prefs, notifier, null, sameCompany, quotes).invoke() }
+        val alert = notifier.sent.single() as MaintenanceAlert.Pledge
+        assertEquals("測試證金", alert.name)
+        assertEquals("0050、0056", alert.symbol)
+        assertEquals(PledgeAlertLevel.WATCH, alert.level)
+        assertEquals(176.0, alert.ratioPct, 1e-9)
+        assertEquals(2, alert.combinedCount)
+        assertEquals(mapOf(1L to PledgeAlertLevel.WATCH, 2L to PledgeAlertLevel.WATCH), prefs.pledgeLevels)
+    }
+
+    @Test
+    fun combined_missingQuote_fallsBackToEachRecord() = runTest {
+        val prefs = FakePreferences(MaintenanceAlertSettings(pledgeEnabled = true))
+        val quotes = mapOf("0056" to BigDecimal("100"))
+        val alert = useCase(prefs, FakeNotifier(), null, sameCompany, quotes).invoke().single() as MaintenanceAlert.Pledge
+        assertEquals(2L, alert.debtId)
+        assertEquals(PledgeAlertLevel.TOP_UP, alert.level)
+    }
+
+    @Test
+    fun combined_loanWithoutStock_lowersRatio() = runTest {
+        val prefs = FakePreferences(MaintenanceAlertSettings(pledgeEnabled = true))
+        // 300,000 ÷ (100,000 + 100,000) = 150%
+        val debts = listOf(sameCompany[0], pledge(id = 3, shares = 0, principal = 100_000, symbol = null, name = "測試證金"))
+        val alert = useCase(prefs, FakeNotifier(), null, debts, at100).invoke().single() as MaintenanceAlert.Pledge
+        assertEquals(150.0, alert.ratioPct, 1e-9)
+        assertEquals(PledgeAlertLevel.TOP_UP, alert.level)
+        assertEquals(1, alert.missingStockCount)
+        assertEquals(mapOf(1L to PledgeAlertLevel.TOP_UP), prefs.pledgeLevels)
+    }
+
+    @Test
+    fun combined_differentPreviousLevels_usesBetterOne_soItNotifies() = runTest {
+        val prefs = FakePreferences(MaintenanceAlertSettings(pledgeEnabled = true))
+        prefs.pledgeLevels = mapOf(1L to PledgeAlertLevel.OK, 2L to PledgeAlertLevel.TOP_UP)
+        val quotes = at100.mapValues { BigDecimal("80") }
+        assertEquals(1, useCase(prefs, FakeNotifier(), null, sameCompany, quotes).invoke().size)
+    }
+
+    @Test
+    fun combined_notStarted_keepsState_andIsLeftOut() = runTest {
+        val prefs = FakePreferences(MaintenanceAlertSettings(pledgeEnabled = true))
+        prefs.pledgeLevels = mapOf(2L to PledgeAlertLevel.WATCH)
+        val debts = listOf(sameCompany[0], sameCompany[1].copy(startDate = LocalDate(2026, 12, 20)))
+        assertTrue(useCase(prefs, FakeNotifier(), null, debts, at100).invoke().isEmpty())
+        assertEquals(mapOf(1L to PledgeAlertLevel.OK, 2L to PledgeAlertLevel.WATCH), prefs.pledgeLevels)
     }
 }
