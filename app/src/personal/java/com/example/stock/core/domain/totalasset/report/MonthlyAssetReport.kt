@@ -12,6 +12,9 @@ import com.example.stock.core.domain.totalasset.TotalAssetSnapshot
  * @param end 終點那天的整體資產；這個月還沒過完時是今天以前最新的一筆
  * @param isComplete 這個月已經過完（今天在下個月以後）
  * @param netFlow 起點之後到終點（含）的入出金合計（元，正數 = 放進來），同整體資產頁「扣掉入出金」的算法
+ * @param netChangeExcludingFlows 扣掉入出金的淨值變化：真正賺或賠的部分。借錢、還款造成的負債變化也當成入出金
+ *   （2026-12-23），和整體資產頁的淨值模式同一個數字
+ * @param includesManual 起點到終點之間有手動補的紀錄（2026-12-23）；碰到手動紀錄的那段不扣入出金，同整體資產頁
  * @param optionRealizedPnl 這個月平倉或結算的收租價差淨已實現損益合計（元）
  * @param optionClosedCount 這個月平倉或結算幾筆
  * @param takeProfitAmount 這個月取利實收合計（元）
@@ -24,6 +27,8 @@ data class MonthlyAssetReport(
     val startsMidMonth: Boolean,
     val isComplete: Boolean,
     val netFlow: Long,
+    val netChangeExcludingFlows: Long,
+    val includesManual: Boolean,
     val optionRealizedPnl: Long,
     val optionClosedCount: Int,
     val takeProfitAmount: Long,
@@ -32,14 +37,14 @@ data class MonthlyAssetReport(
     /** 淨值變化 = 終點淨值 − 起點淨值 */
     val netChange: Long get() = end.net - start.net
 
-    /** 扣掉入出金的淨值變化：真正賺或賠的部分 */
-    val netChangeExcludingFlows: Long get() = netChange - netFlow
-
     /** 淨值變化 %（相對起點淨值）；起點淨值 ≤ 0 時 null */
     val netChangePercent: Double? get() = percentOf(netChange)
 
     /** 扣掉入出金的淨值變化 % */
     val netChangeExcludingFlowsPercent: Double? get() = percentOf(netChangeExcludingFlows)
+
+    /** 有入出金或借錢、還款要扣時，才另外顯示扣掉後的數字 */
+    val hasFlowAdjustment: Boolean get() = netFlow != 0L || netChangeExcludingFlows != netChange
 
     /** 資產合計（不扣負債）的變化 */
     val assetChange: Long get() = end.total - start.total
@@ -50,6 +55,9 @@ data class MonthlyAssetReport(
     val stockChange: Long get() = end.stockValue - start.stockValue
     val cashChange: Long get() = end.cash - start.cash
     val futuresChange: Long get() = end.futuresEquity - start.futuresEquity
+
+    /** 手動補的紀錄只有資產合計和負債：起點或終點是手動的，就沒有股票、現金、期貨的變化可看 */
+    val hasBreakdown: Boolean get() = !start.manual && !end.manual
 
     /** 起點或終點那天沒有期貨權益數可用（當 0 算） */
     val missingFuturesEquity: Boolean get() = !start.hasFuturesEquity || !end.hasFuturesEquity

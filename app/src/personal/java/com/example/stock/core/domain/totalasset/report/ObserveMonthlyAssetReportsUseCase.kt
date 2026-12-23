@@ -7,6 +7,7 @@ import com.example.stock.core.domain.hedge.repository.OptionSpreadRepository
 import com.example.stock.core.domain.hedge.repository.SpotHoldingsSource
 import com.example.stock.core.domain.totalasset.TotalAssetCalculator
 import com.example.stock.core.domain.totalasset.TotalAssetFlowSource
+import com.example.stock.core.domain.totalasset.TotalAssetHistory
 import com.example.stock.core.domain.totalasset.TotalAssetRepository
 import com.example.stock.core.domain.totalasset.TotalAssetReturnCalculator
 import javax.inject.Inject
@@ -15,7 +16,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 /**
- * 每個月的資產月報（2026-12-19）：用整體資產頁同一份資料（真實紀錄、同一個帳戶選擇、同一套入出金），
+ * 每個月的資產月報（2026-12-19）：用整體資產頁同一份資料（真實紀錄＋手動補的紀錄、同一個帳戶選擇、同一套入出金），
  * 所以月報的數字和整體資產頁對得起來。算法見 [MonthlyAssetReportCalculator]。
  */
 class ObserveMonthlyAssetReportsUseCase @Inject constructor(
@@ -37,8 +38,11 @@ class ObserveMonthlyAssetReportsUseCase @Inject constructor(
 
         val snapshots = combine(
             repository.observeSnapshots(),
+            repository.observeManualEntries(),
             debtRepository.observeAll()
-        ) { real, debts -> TotalAssetCalculator.fillMissingDebt(real.sortedBy { it.date }, debts) }
+        ) { recorded, manual, debts ->
+            TotalAssetCalculator.fillMissingDebt(TotalAssetHistory.merge(recorded, manual), debts)
+        }
 
         val flows = combine(
             totalAssetFlowSource.observeAccountFlows(),

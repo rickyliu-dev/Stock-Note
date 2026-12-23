@@ -124,7 +124,7 @@ fun MonthlyReportScreen(
             }
             if (uiState.reports.isEmpty()) {
                 item(key = "empty") {
-                    HedgeHint("還沒有月報。打開資產頁的整體資產或首頁更新報價時會存當天一筆，有紀錄的月份就會出現在這裡。")
+                    HedgeHint("還沒有月報。打開資產頁的整體資產或首頁更新報價時會存當天一筆，有紀錄的月份就會出現在這裡；在整體資產手動補的也算。")
                 }
             }
             items(uiState.reports, key = { it.month.toString() }) { report ->
@@ -197,20 +197,30 @@ private fun MonthCard(report: MonthlyAssetReport, highlighted: Boolean) {
                 valueColor = changeColor(report.netChange),
                 emphasized = true
             )
-            if (report.netFlow != 0L) {
-                HedgeLabelValue(label = "入出金", value = MonthlyReportText.signed(report.netFlow))
+            if (report.hasFlowAdjustment) {
+                if (report.netFlow != 0L) {
+                    HedgeLabelValue(label = "入出金", value = MonthlyReportText.signed(report.netFlow))
+                }
                 HedgeLabelValue(
                     label = "扣掉入出金",
                     value = changeText(report.netChangeExcludingFlows, report.netChangeExcludingFlowsPercent),
                     valueColor = changeColor(report.netChangeExcludingFlows)
                 )
+                if (report.debtChange != 0L) HedgeHint("借錢、還款也當入出金扣掉，不算賺賠。")
+            }
+            if (report.includesManual) {
+                HedgeHint("有用到手動補的紀錄，碰到它的那段沒有扣入出金。")
             }
 
             HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
             HedgeLabelValue(label = "資產合計", value = MonthlyReportText.signed(report.assetChange), valueColor = changeColor(report.assetChange))
-            HedgeLabelValue(label = "　股票現值", value = MonthlyReportText.signed(report.stockChange))
-            HedgeLabelValue(label = "　現金", value = MonthlyReportText.signed(report.cashChange))
-            HedgeLabelValue(label = "　期貨權益", value = MonthlyReportText.signed(report.futuresChange))
+            if (report.hasBreakdown) {
+                HedgeLabelValue(label = "　股票現值", value = MonthlyReportText.signed(report.stockChange))
+                HedgeLabelValue(label = "　現金", value = MonthlyReportText.signed(report.cashChange))
+                HedgeLabelValue(label = "　期貨權益", value = MonthlyReportText.signed(report.futuresChange))
+            } else {
+                HedgeHint("起點或終點是手動補的紀錄，只有合計，不分股票、現金、期貨。")
+            }
             HedgeLabelValue(
                 label = "負債",
                 value = "${MonthlyReportText.money(report.start.debt ?: 0L)} → ${MonthlyReportText.money(report.end.debt ?: 0L)}" +

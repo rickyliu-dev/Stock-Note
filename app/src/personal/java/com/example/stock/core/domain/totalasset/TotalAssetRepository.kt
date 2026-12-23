@@ -6,7 +6,7 @@ import kotlinx.datetime.LocalDate
 /** 整體資產每日紀錄與帳戶選擇（2026-12-18），存在避險資料庫 */
 interface TotalAssetRepository {
 
-    /** App 自動存的全部紀錄，由舊到新（不含手動補的；月報只用這些） */
+    /** App 自動存的全部紀錄，由舊到新（不含手動補的） */
     fun observeSnapshots(): Flow<List<TotalAssetSnapshot>>
 
     /** 同一天再存就覆蓋 */

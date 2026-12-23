@@ -52,6 +52,8 @@ class MonthlyReportNotificationTest {
             startsMidMonth = false,
             isComplete = complete,
             netFlow = netFlow,
+            netChangeExcludingFlows = netChange - (netFlow - debtChange),
+            includesManual = false,
             optionRealizedPnl = realized,
             optionClosedCount = closed,
             takeProfitAmount = takeProfit,
@@ -145,7 +147,7 @@ class MonthlyReportNotificationTest {
             dec,
             netChange = 12_345L,
             netFlow = 4_345L,
-            debtChange = -8_809L,
+            debtChange = -5_000L,
             realized = 3_000L,
             closed = 2,
             takeProfit = 20_000L,
@@ -154,8 +156,14 @@ class MonthlyReportNotificationTest {
         assertEquals("12 月資產月報", MonthlyReportText.title(full))
         // 起點淨值 900,000：+12,345 是 +1.4%
         assertEquals(
-            "淨值 +12,345（+1.4%），扣掉入出金 +8,000。負債 −8,809。收租 +3,000、取利 +20,000。",
+            "淨值 +12,345（+1.4%），扣掉入出金 +3,000。負債 −5,000。收租 +3,000、取利 +20,000。",
             MonthlyReportText.body(full)
+        )
+
+        // 沒有記入出金，但還了貸款：一樣要顯示扣掉後的數字
+        assertEquals(
+            "淨值 +5,000（+0.6%），扣掉入出金 0。負債 −5,000。",
+            MonthlyReportText.body(report(nov, netChange = 5_000L, debtChange = -5_000L))
         )
 
         val plain = report(nov, netChange = -5_000L)

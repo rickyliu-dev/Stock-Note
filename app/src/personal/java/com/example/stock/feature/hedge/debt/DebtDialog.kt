@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.stock.core.domain.debt.BalanceCorrection
 import com.example.stock.core.domain.debt.DebtCalculator
+import com.example.stock.core.domain.debt.DebtRecord
 import com.example.stock.core.domain.debt.DebtType
 import com.example.stock.core.domain.debt.DebtValidator
 import com.example.stock.core.domain.debt.InterestMethod
@@ -160,13 +161,17 @@ fun DebtDialog(
                         changes = form.rateChanges,
                         startDate = form.startDate,
                         today = today,
-                        onChange = { update(form.copy(rateChanges = it)) }
+                        draft = form.rateChangeDraft,
+                        onChange = { changes, draft -> update(form.copy(rateChanges = changes, rateChangeDraft = draft)) }
                     )
                     CorrectionsSection(
                         corrections = form.balanceCorrections,
                         startDate = form.startDate,
                         today = today,
-                        onChange = { update(form.copy(balanceCorrections = it)) }
+                        draft = form.correctionDraft,
+                        onChange = { corrections, draft ->
+                            update(form.copy(balanceCorrections = corrections, correctionDraft = draft))
+                        }
                     )
                 }
                 OutlinedTextField(
@@ -191,15 +196,10 @@ fun DebtDialog(
     )
 }
 
-/** 填到一半就先算給你看，方便和銀行的數字對；還沒填好時不顯示 */
+/** 填到一半就先算給你看，方便和銀行的數字對；還沒填好時不顯示。利率調整、本金校正填到一半時先不算那筆 */
 @Composable
 private fun DebtPreview(form: DebtForm, today: LocalDate) {
-    val record = try {
-        DebtValidator.normalize(form.parse())
-    } catch (e: IllegalArgumentException) {
-        // HedgeInputException 也是 IllegalArgumentException
-        null
-    } ?: return
+    val record = previewRecord(form) ?: previewRecord(form.withoutDrafts()) ?: return
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         when (record.type) {
             DebtType.PLEDGE -> Text(
@@ -230,18 +230,27 @@ private fun DebtPreview(form: DebtForm, today: LocalDate) {
     }
 }
 
+private fun previewRecord(form: DebtForm): DebtRecord? = try {
+    DebtValidator.normalize(form.parse())
+} catch (e: IllegalArgumentException) {
+    // HedgeInputException 也是 IllegalArgumentException
+    null
+}
+
 /**
  * 貸款的利率調整清單（2026-12-20）：每筆可以刪，按「新增利率調整」填生效日、新利率、月付金（選填）。
  * 只改對話框裡的表單，按「儲存」才存。
+ *
+ * @param draft 正在填的那筆，放在表單裡（2026-12-23）：沒按「加入」就按「儲存」也會一起存
  */
 @Composable
 private fun RateChangesSection(
     changes: List<RateChange>,
     startDate: LocalDate,
     today: LocalDate,
-    onChange: (List<RateChange>) -> Unit
+    draft: RateChangeForm?,
+    onChange: (changes: List<RateChange>, draft: RateChangeForm?) -> Unit
 ) {
-    var draft by remember { mutableStateOf<RateChangeForm?>(null) }
     var draftError by remember { mutableStateOf<String?>(null) }
 
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -260,37 +269,36 @@ private fun RateChangesSection(
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.weight(1f)
                 )
-                TextButton(onClick = { onChange(changes - change) }) { Text("刪除") }
+                TextButton(onClick = { onChange(changes - change, draft) }) { Text("刪除") }
             }
         }
-        val current = draft
-        if (current == null) {
+        if (draft == null) {
             OutlinedButton(
                 onClick = {
-                    draft = RateChangeForm(effectiveDate = maxOf(today, startDate.plus(DatePeriod(days = 1))))
+                    onChange(changes, RateChangeForm(effectiveDate = maxOf(today, startDate.plus(DatePeriod(days = 1)))))
                     draftError = null
                 },
                 modifier = Modifier.fillMaxWidth()
             ) { Text("新增利率調整") }
         } else {
             fun updateDraft(next: RateChangeForm) {
-                draft = next
+                onChange(changes, next)
                 draftError = null
             }
             HedgeDateField(
                 label = "生效日",
-                date = current.effectiveDate,
-                onDateChange = { updateDraft(current.copy(effectiveDate = it)) }
+                date = draft.effectiveDate,
+                onDateChange = { updateDraft(draft.copy(effectiveDate = it)) }
             )
             HedgeNumberField(
-                value = current.rateText,
-                onValueChange = { updateDraft(current.copy(rateText = it)) },
+                value = draft.rateText,
+                onValueChange = { updateDraft(draft.copy(rateText = it)) },
                 label = "新的年利率（%）",
                 decimal = true
             )
             HedgeNumberField(
-                value = current.paymentText,
-                onValueChange = { updateDraft(current.copy(paymentText = it)) },
+                value = draft.paymentText,
+                onValueChange = { updateDraft(draft.copy(paymentText = it)) },
                 label = "調整後的月付金（元，選填）",
                 supportingText = "留空就用剩餘本金和剩下的期數重算；和銀行通知單不同時填銀行的數字"
             )
@@ -300,15 +308,14 @@ private fun RateChangesSection(
                 TextButton(
                     onClick = {
                         try {
-                            onChange(changes.withRateChange(current.parse(startDate)))
-                            draft = null
+                            onChange(changes.withRateChange(draft.parse(startDate)), null)
                         } catch (e: IllegalArgumentException) {
                             // HedgeInputException 也是 IllegalArgumentException
                             draftError = e.message
                         }
                     }
                 ) { Text("加入") }
-                TextButton(onClick = { draft = null }) { Text("取消") }
+                TextButton(onClick = { onChange(changes, null) }) { Text("取消") }
             }
         }
     }
@@ -317,15 +324,17 @@ private fun RateChangesSection(
 /**
  * 貸款的剩餘本金校正清單（2026-12-22）：銀行顯示的剩餘本金，每一期都可以填一筆。
  * 那天以前到期的期數算已繳，從校正的數字接著往下算。只改對話框裡的表單，按「儲存」才存。
+ *
+ * @param draft 正在填的那筆，放在表單裡（2026-12-23）：沒按「加入」就按「儲存」也會一起存
  */
 @Composable
 private fun CorrectionsSection(
     corrections: List<BalanceCorrection>,
     startDate: LocalDate,
     today: LocalDate,
-    onChange: (List<BalanceCorrection>) -> Unit
+    draft: CorrectionForm?,
+    onChange: (corrections: List<BalanceCorrection>, draft: CorrectionForm?) -> Unit
 ) {
-    var draft by remember { mutableStateOf<CorrectionForm?>(null) }
     var draftError by remember { mutableStateOf<String?>(null) }
 
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -343,31 +352,30 @@ private fun CorrectionsSection(
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.weight(1f)
                 )
-                TextButton(onClick = { onChange(corrections - correction) }) { Text("刪除") }
+                TextButton(onClick = { onChange(corrections - correction, draft) }) { Text("刪除") }
             }
         }
-        val current = draft
-        if (current == null) {
+        if (draft == null) {
             OutlinedButton(
                 onClick = {
-                    draft = CorrectionForm(date = maxOf(today, startDate))
+                    onChange(corrections, CorrectionForm(date = maxOf(today, startDate)))
                     draftError = null
                 },
                 modifier = Modifier.fillMaxWidth()
             ) { Text("新增剩餘本金校正") }
         } else {
             fun updateDraft(next: CorrectionForm) {
-                draft = next
+                onChange(corrections, next)
                 draftError = null
             }
             HedgeDateField(
                 label = "日期",
-                date = current.date,
-                onDateChange = { updateDraft(current.copy(date = it)) }
+                date = draft.date,
+                onDateChange = { updateDraft(draft.copy(date = it)) }
             )
             HedgeNumberField(
-                value = current.balanceText,
-                onValueChange = { updateDraft(current.copy(balanceText = it)) },
+                value = draft.balanceText,
+                onValueChange = { updateDraft(draft.copy(balanceText = it)) },
                 label = "銀行顯示的剩餘本金（元）"
             )
             HedgeHint("這天以前（含當天）到期的期數算已繳，之後從這個數字接著算。")
@@ -376,15 +384,14 @@ private fun CorrectionsSection(
                 TextButton(
                     onClick = {
                         try {
-                            onChange(corrections.withCorrection(current.parse(startDate)))
-                            draft = null
+                            onChange(corrections.withCorrection(draft.parse(startDate)), null)
                         } catch (e: IllegalArgumentException) {
                             // HedgeInputException 也是 IllegalArgumentException
                             draftError = e.message
                         }
                     }
                 ) { Text("加入") }
-                TextButton(onClick = { draft = null }) { Text("取消") }
+                TextButton(onClick = { onChange(corrections, null) }) { Text("取消") }
             }
         }
     }

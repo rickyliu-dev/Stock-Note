@@ -4,6 +4,9 @@ import com.example.stock.core.domain.hedge.model.OptionSpread
 import com.example.stock.core.domain.hedge.model.OptionSpreadType
 import com.example.stock.core.domain.totalasset.TotalAssetFlow
 import com.example.stock.core.domain.totalasset.TotalAssetFlowKind
+import com.example.stock.core.domain.totalasset.TotalAssetManualEntry
+import com.example.stock.core.domain.totalasset.TotalAssetReturnCalculator
+import com.example.stock.core.domain.totalasset.TotalAssetChartValue
 import com.example.stock.core.domain.totalasset.TotalAssetSnapshot
 import kotlinx.datetime.LocalDate
 import org.junit.Assert.assertEquals
@@ -128,6 +131,83 @@ class MonthlyAssetReportCalculatorTest {
         assertEquals(80_000L, dec.netFlow)
         assertEquals(20_000L, dec.netChangeExcludingFlows)
         assertEquals(2.0, dec.netChangeExcludingFlowsPercent!!, 1e-9)
+    }
+
+    @Test
+    fun `從帳戶拿錢還貸款：負債變少不算賺`() {
+        // 還 10,000：現金少 10,000、負債少 10,000，股票漲 2,000 才是賺的
+        val points = listOf(
+            point(LocalDate(2026, 11, 30), stock = 1_000_000, cash = 50_000, debt = 200_000),
+            point(LocalDate(2026, 12, 18), stock = 1_002_000, cash = 40_000, debt = 190_000)
+        )
+        val flows = listOf(TotalAssetFlow(LocalDate(2026, 12, 10), -10_000, TotalAssetFlowKind.CASH, 1L))
+
+        val dec = MonthlyAssetReportCalculator.build(points, flows, emptyList(), today).first()
+
+        assertEquals(2_000L, dec.netChange)
+        assertEquals(-10_000L, dec.netFlow)
+        assertEquals(-10_000L, dec.debtChange)
+        assertEquals(2_000L, dec.netChangeExcludingFlows)
+        assertTrue(dec.hasFlowAdjustment)
+    }
+
+    @Test
+    fun `用沒記在 App 的錢還貸款：淨值變多，扣掉後是 0`() {
+        val points = listOf(
+            point(LocalDate(2026, 11, 30), stock = 1_000_000, debt = 200_000),
+            point(LocalDate(2026, 12, 18), stock = 1_000_000, debt = 190_000)
+        )
+
+        val dec = MonthlyAssetReportCalculator.build(points, emptyList(), emptyList(), today).first()
+
+        assertEquals(10_000L, dec.netChange)
+        assertEquals(0L, dec.netFlow)
+        assertEquals(0L, dec.netChangeExcludingFlows)
+        assertTrue(dec.hasFlowAdjustment)
+    }
+
+    @Test
+    fun `質押借錢放進帳戶：不算虧，和整體資產頁淨值模式同一個數字`() {
+        val points = listOf(
+            point(LocalDate(2026, 11, 30), stock = 1_000_000, debt = 100_000),
+            point(LocalDate(2026, 12, 5), stock = 1_000_000, cash = 200_000, debt = 300_000),
+            point(LocalDate(2026, 12, 18), stock = 1_207_000, debt = 300_000)
+        )
+        val flows = listOf(TotalAssetFlow(LocalDate(2026, 12, 5), 200_000, TotalAssetFlowKind.CASH, 1L))
+
+        val dec = MonthlyAssetReportCalculator.build(points, flows, emptyList(), today).first()
+        val page = TotalAssetReturnCalculator.adjust(points, flows, TotalAssetChartValue.NET).change!!
+
+        assertEquals(7_000L, dec.netChangeExcludingFlows)
+        assertEquals(page.gain, dec.netChangeExcludingFlows)
+        assertEquals(page.flows, dec.netFlow)
+        assertFalse(dec.includesManual)
+        assertTrue(dec.hasBreakdown)
+    }
+
+    @Test
+    fun `手動補的紀錄：碰到的那段不扣入出金，沒有股票現金期貨的明細`() {
+        val points = listOf(
+            TotalAssetManualEntry(LocalDate(2026, 10, 31), total = 900_000, debt = 100_000).toSnapshot(),
+            point(LocalDate(2026, 11, 10), stock = 950_000, debt = 100_000),
+            point(LocalDate(2026, 11, 28), stock = 1_000_000, debt = 90_000)
+        )
+        val flows = listOf(
+            // 手動那段：不扣
+            TotalAssetFlow(LocalDate(2026, 11, 5), 30_000, TotalAssetFlowKind.CASH, 1L),
+            // 自動存的那段：扣
+            TotalAssetFlow(LocalDate(2026, 11, 20), 20_000, TotalAssetFlowKind.CASH, 1L)
+        )
+
+        val nov = MonthlyAssetReportCalculator.build(points, flows, emptyList(), today)
+            .single { it.month == ReportMonth(2026, 11) }
+
+        assertEquals(110_000L, nov.netChange)
+        assertEquals(20_000L, nov.netFlow)
+        // 50,000（手動那段的淨值變化）＋ 60,000 − 20,000 − 還款 10,000
+        assertEquals(80_000L, nov.netChangeExcludingFlows)
+        assertTrue(nov.includesManual)
+        assertFalse(nov.hasBreakdown)
     }
 
     @Test

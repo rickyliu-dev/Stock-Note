@@ -52,7 +52,7 @@ object MonthlyReportText {
     fun body(report: MonthlyAssetReport): String = buildString {
         append("淨值 ${signed(report.netChange)}")
         report.netChangePercent?.let { append("（${signedPercent(it)}）") }
-        if (report.netFlow != 0L) append("，扣掉入出金 ${signed(report.netChangeExcludingFlows)}")
+        if (report.hasFlowAdjustment) append("，扣掉入出金 ${signed(report.netChangeExcludingFlows)}")
         append("。")
         if (report.debtChange != 0L) append("負債 ${signed(report.debtChange)}。")
         val option = listOfNotNull(

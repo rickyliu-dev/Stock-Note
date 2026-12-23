@@ -27,9 +27,19 @@ data class DebtForm(
     /** 貸款的剩餘本金校正（已經檢查過的），照日期排（2026-12-22） */
     val balanceCorrections: List<BalanceCorrection> = emptyList(),
     /** 貸款利息算法（2026-12-22） */
-    val interestMethod: InterestMethod = InterestMethod.MONTHLY
+    val interestMethod: InterestMethod = InterestMethod.MONTHLY,
+    /** 正在填、還沒按「加入」的利率調整；存檔時一起加入（2026-12-23） */
+    val rateChangeDraft: RateChangeForm? = null,
+    /** 正在填、還沒按「加入」的剩餘本金校正；存檔時一起加入（2026-12-23） */
+    val correctionDraft: CorrectionForm? = null
 ) {
-    /** 只讀這個種類用得到的欄位；切換種類時另一種的欄位留著也不影響 */
+    /** 還沒按「加入」的先不算（預覽用：填到一半時照已經加入的算） */
+    fun withoutDrafts(): DebtForm = copy(rateChangeDraft = null, correctionDraft = null)
+
+    /**
+     * 只讀這個種類用得到的欄位；切換種類時另一種的欄位留著也不影響。
+     * 填了還沒按「加入」的利率調整、本金校正也會算進去；格式不對一樣丟 HedgeInputException，不會默默丟掉。
+     */
     fun parse(id: Long = 0L): DebtRecord {
         val isPledge = type == DebtType.PLEDGE
         return DebtRecord(
@@ -44,10 +54,20 @@ data class DebtForm(
             pledgedSymbol = if (isPledge) symbolText.trim().takeIf { it.isNotEmpty() } else null,
             pledgedShares = if (isPledge) optional(sharesText, "質押股數") else null,
             note = note,
-            rateChanges = if (isPledge) emptyList() else rateChanges,
-            balanceCorrections = if (isPledge) emptyList() else balanceCorrections,
+            rateChanges = if (isPledge) emptyList() else rateChangesWithDraft(),
+            balanceCorrections = if (isPledge) emptyList() else correctionsWithDraft(),
             interestMethod = if (isPledge) InterestMethod.MONTHLY else interestMethod
         )
+    }
+
+    private fun rateChangesWithDraft(): List<RateChange> {
+        val draft = rateChangeDraft?.takeUnless { it.isBlank } ?: return rateChanges
+        return rateChanges.withRateChange(draft.parse(startDate))
+    }
+
+    private fun correctionsWithDraft(): List<BalanceCorrection> {
+        val draft = correctionDraft?.takeUnless { it.isBlank } ?: return balanceCorrections
+        return balanceCorrections.withCorrection(draft.parse(startDate))
     }
 
     private fun optional(text: String, label: String): Long? =
@@ -80,6 +100,9 @@ data class RateChangeForm(
     val rateText: String = "",
     val paymentText: String = ""
 ) {
+    /** 打開了但還沒填任何數字 */
+    val isBlank: Boolean get() = rateText.isBlank() && paymentText.isBlank()
+
     fun parse(startDate: LocalDate): RateChange {
         val change = RateChange(
             effectiveDate = effectiveDate,
@@ -101,6 +124,9 @@ data class CorrectionForm(
     val date: LocalDate,
     val balanceText: String = ""
 ) {
+    /** 打開了但還沒填金額 */
+    val isBlank: Boolean get() = balanceText.isBlank()
+
     fun parse(startDate: LocalDate): BalanceCorrection {
         val correction = BalanceCorrection(
             date = date,

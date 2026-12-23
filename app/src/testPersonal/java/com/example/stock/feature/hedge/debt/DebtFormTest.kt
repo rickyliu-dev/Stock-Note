@@ -131,6 +131,53 @@ class DebtFormTest {
     }
 
     @Test
+    fun `填了利率調整和本金校正但沒按加入：存檔時一起加入`() {
+        val start = LocalDate(2026, 1, 15)
+        val earlier = RateChange(LocalDate(2026, 6, 1), 20_000L)
+        val loan = DebtForm(
+            type = DebtType.LOAN,
+            name = "測試貸款",
+            principalText = "100000",
+            rateText = "1.5",
+            startDate = start,
+            rateChanges = listOf(earlier),
+            rateChangeDraft = RateChangeForm(LocalDate(2027, 1, 1), rateText = "2.5", paymentText = "3,000"),
+            correctionDraft = CorrectionForm(LocalDate(2026, 12, 1), balanceText = "88,000")
+        )
+
+        val record = loan.parse()
+
+        assertEquals(listOf(earlier, RateChange(LocalDate(2027, 1, 1), 25_000L, 3_000L)), record.rateChanges)
+        assertEquals(listOf(BalanceCorrection(LocalDate(2026, 12, 1), 88_000L)), record.balanceCorrections)
+        assertEquals(listOf(earlier), loan.withoutDrafts().parse().rateChanges)
+        // 質押不看這兩欄，填到一半也不擋
+        val pledge = loan.copy(type = DebtType.PLEDGE, correctionDraft = CorrectionForm(start, balanceText = "abc")).parse()
+        assertEquals(emptyList<Any>(), pledge.rateChanges)
+        assertEquals(emptyList<Any>(), pledge.balanceCorrections)
+    }
+
+    @Test
+    fun `沒按加入的那筆格式不對會擋下來，什麼都沒填就略過`() {
+        val start = LocalDate(2026, 1, 15)
+        val loan = DebtForm(
+            type = DebtType.LOAN,
+            name = "測試貸款",
+            principalText = "100000",
+            rateText = "1.5",
+            startDate = start
+        )
+        val later = LocalDate(2026, 12, 1)
+        // 只填了月付金、利率格式不對、日期早於撥款日、金額不是數字
+        assertThrows(HedgeInputException::class.java) { loan.copy(rateChangeDraft = RateChangeForm(later, paymentText = "3000")).parse() }
+        assertThrows(HedgeInputException::class.java) { loan.copy(rateChangeDraft = RateChangeForm(later, rateText = "abc")).parse() }
+        assertThrows(HedgeInputException::class.java) { loan.copy(rateChangeDraft = RateChangeForm(start, rateText = "2")).parse() }
+        assertThrows(HedgeInputException::class.java) { loan.copy(correctionDraft = CorrectionForm(later, balanceText = "8x")).parse() }
+
+        val untouched = loan.copy(rateChangeDraft = RateChangeForm(later), correctionDraft = CorrectionForm(later)).parse()
+        assertEquals(loan.parse(), untouched)
+    }
+
+    @Test
     fun `利息算法：貸款會帶，質押固定每月`() {
         val loan = DebtForm(
             type = DebtType.LOAN,
