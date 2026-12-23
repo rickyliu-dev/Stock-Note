@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
@@ -55,7 +56,6 @@ private data class BottomTab(
     val selectedRoutes: Set<String> = setOf(rootRoute)
 )
 
-private val TabSelectedColor = Color(0xFFEF4444)
 private const val TAB_FADE_MILLIS = 200
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -98,6 +98,7 @@ fun MainNavGraph(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
             if (selectedTab != null) {
+                val accent = MaterialTheme.colorScheme.secondary // 選中的顏色跟主題（2026-12-23）
                 NavigationBar(containerColor = Color.White) {
                     tabs.forEach { tab ->
                         NavigationBarItem(
@@ -108,9 +109,9 @@ fun MainNavGraph(
                             icon = { Icon(tab.icon, contentDescription = null) },
                             label = { Text(tab.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                             colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = TabSelectedColor,
-                                selectedTextColor = TabSelectedColor,
-                                indicatorColor = TabSelectedColor.copy(alpha = 0.12f)
+                                selectedIconColor = accent,
+                                selectedTextColor = accent,
+                                indicatorColor = accent.copy(alpha = 0.12f)
                             )
                         )
                     }

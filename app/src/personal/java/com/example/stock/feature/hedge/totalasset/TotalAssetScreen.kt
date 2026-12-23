@@ -54,6 +54,7 @@ import com.example.stock.core.domain.totalasset.TotalAssetChartCalculator
 import com.example.stock.core.domain.totalasset.TotalAssetChartValue
 import com.example.stock.core.domain.totalasset.TotalAssetRange
 import com.example.stock.core.domain.totalasset.TotalAssetSnapshot
+import com.example.stock.core.ui.theme.themedColor
 import com.example.stock.feature.hedge.common.HedgeFormat
 import com.example.stock.feature.hedge.common.HedgeHint
 import com.example.stock.feature.hedge.common.HedgeLabelValue
@@ -63,7 +64,8 @@ import java.util.Locale
 
 private val UpColor = Color(0xFFE53935)
 private val DownColor = Color(0xFF43A047)
-private val LineColor = Color(0xFF2196F3)
+/** 折線的顏色：跟主題，紫（原本）維持藍色 */
+private val OriginalLineColor = Color(0xFF2196F3)
 
 /**
  * 資產頁的「整體資產」分頁內容（2026-12-18，只有 Pro）：期貨權益數＋現金＋選的帳戶股票現值，
@@ -304,6 +306,7 @@ private fun TotalAssetLineChart(
     // 2026-12-22：橫軸照日期排（手動補的點一個月一筆，不能和一天一筆的自動紀錄一樣寬）
     val xFractions = remember(points) { TotalAssetChartCalculator.xFractions(points) }
     var selected by remember(points, value) { mutableStateOf<Int?>(null) }
+    val lineColor = themedColor(OriginalLineColor, MaterialTheme.colorScheme.primary)
     fun nearest(x: Float, width: Float): Int? =
         TotalAssetChartCalculator.nearestIndex(xFractions, if (width > 0f) (x / width).toDouble() else 0.0)
 
@@ -369,7 +372,7 @@ private fun TotalAssetLineChart(
             }
             drawPath(
                 path = path,
-                color = LineColor,
+                color = lineColor,
                 style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
             )
 
@@ -381,7 +384,7 @@ private fun TotalAssetLineChart(
                     end = Offset(point.x, size.height),
                     strokeWidth = 1.dp.toPx()
                 )
-                drawCircle(color = LineColor, radius = 5.dp.toPx(), center = point)
+                drawCircle(color = lineColor, radius = 5.dp.toPx(), center = point)
             }
         }
     }

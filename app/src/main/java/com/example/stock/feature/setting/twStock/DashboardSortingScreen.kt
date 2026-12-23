@@ -46,6 +46,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.stock.feature.setting.SettingsViewModel
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
+import com.example.stock.core.ui.theme.themedColor
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -87,10 +88,10 @@ fun DashboardSortingScreen(
                         Icon(Icons.Default.Visibility, contentDescription = "預覽")
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.White)
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
             )
         },
-        containerColor = Color(0xFFF1F5F9)
+        containerColor = themedColor(Color(0xFFF1F5F9), MaterialTheme.colorScheme.background)
     ) { padding ->
         Column(
             modifier = Modifier

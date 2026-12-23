@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.example.stock.core.ui.component.SelectChip
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -41,8 +42,10 @@ import com.example.stock.core.domain.asset.AssetChartCalculator
 import com.example.stock.core.domain.asset.AssetChartMode
 import com.example.stock.core.domain.asset.AssetHistoryPoint
 import com.example.stock.core.ui.component.toCurrencyString
+import com.example.stock.core.ui.theme.themedColor
 
-private val LineColor = Color(0xFF2196F3)
+/** 折線的顏色：跟主題，紫（原本）維持藍色 */
+private val OriginalLineColor = Color(0xFF2196F3)
 
 @Composable
 fun AssetLineChartPage(
@@ -84,7 +87,7 @@ fun AssetLineChartPage(
                     text = item.label,
                     fontSize = 12.sp,
                     fontWeight = if (item == mode) FontWeight.Bold else FontWeight.Normal,
-                    color = if (item == mode) Color(0xFFEF4444) else Color.Gray,
+                    color = if (item == mode) MaterialTheme.colorScheme.secondary else Color.Gray,
                     modifier = Modifier.clickable { onModeSelected(item) }
                 )
             }
@@ -120,7 +123,10 @@ fun AssetLineChartPage(
                 .fillMaxWidth()
                 .weight(1f)
                 .padding(top = 4.dp)
-                .background(Color(0xFFF8F8F8), RoundedCornerShape(8.dp)),
+                .background(
+                    themedColor(Color(0xFFF8F8F8), MaterialTheme.colorScheme.background),
+                    RoundedCornerShape(8.dp)
+                ),
             contentAlignment = Alignment.Center
         ) {
             if (values.size < 2) {
@@ -160,6 +166,7 @@ private fun profitColor(value: Double): Color =
 @Composable
 private fun AssetLineChart(points: List<AssetHistoryPoint>, values: List<Double>, mode: AssetChartMode) {
     var selected by remember(values) { mutableStateOf<Int?>(null) }
+    val lineColor = themedColor(OriginalLineColor, MaterialTheme.colorScheme.primary)
 
     Box(modifier = Modifier.fillMaxSize()) {
         Canvas(
@@ -207,11 +214,11 @@ private fun AssetLineChart(points: List<AssetHistoryPoint>, values: List<Double>
 
             drawPath(
                 path = fillPath,
-                brush = Brush.verticalGradient(listOf(LineColor.copy(alpha = 0.25f), Color.Transparent))
+                brush = Brush.verticalGradient(listOf(lineColor.copy(alpha = 0.25f), Color.Transparent))
             )
             drawPath(
                 path = linePath,
-                color = LineColor,
+                color = lineColor,
                 style = Stroke(width = 4f, cap = StrokeCap.Round, join = StrokeJoin.Round)
             )
             val selectedOffset = selected?.let { offsets.getOrNull(it) }
@@ -223,9 +230,9 @@ private fun AssetLineChart(points: List<AssetHistoryPoint>, values: List<Double>
                     strokeWidth = 2f
                 )
                 drawCircle(Color.White, radius = 9f, center = selectedOffset)
-                drawCircle(LineColor, radius = 6f, center = selectedOffset)
+                drawCircle(lineColor, radius = 6f, center = selectedOffset)
             } else {
-                drawCircle(LineColor, radius = 6f, center = offsets.last())
+                drawCircle(lineColor, radius = 6f, center = offsets.last())
             }
         }
 

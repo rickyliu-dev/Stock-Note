@@ -48,6 +48,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.stock.feature.detail.component.MainProfitCard
 import com.example.stock.feature.detail.component.DashboardGrid
 import com.example.stock.feature.detail.component.TransactionItemCard
+import com.example.stock.core.ui.theme.themedColor
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -126,11 +127,11 @@ fun HoldingsDetailScreen(
                             Icon(Icons.Default.Add, contentDescription = "Add Transaction")
                         }
                     },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.White)
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
                 )
             }
         },
-        containerColor = Color(0xFFF0F4F8)
+        containerColor = themedColor(Color(0xFFF0F4F8), MaterialTheme.colorScheme.background)
     ) { innerPadding ->
 
         LazyColumn(

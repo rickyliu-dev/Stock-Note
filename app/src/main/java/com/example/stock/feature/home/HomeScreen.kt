@@ -83,6 +83,7 @@ import com.example.stock.feature.home.dividend.HomeDividendReminderCard
 import com.example.stock.core.domain.model.Account
 import com.example.stock.core.domain.model.HomeSortOrder
 import com.example.stock.core.domain.model.TransactionItem
+import com.example.stock.core.ui.theme.themedColor
 import com.example.stock.feature.home.component.PortfolioSummary
 import com.example.stock.feature.home.component.StockDisplayItem
 import kotlinx.coroutines.flow.collectLatest
@@ -258,7 +259,7 @@ fun HomeScreen(
                                 Icon(
                                     Icons.AutoMirrored.Filled.TrendingUp,
                                     null,
-                                    tint = Color.Red,
+                                    tint = themedColor(Color.Red, MaterialTheme.colorScheme.secondary),
                                     modifier = Modifier.padding(end = 8.dp)
                                 )
                                 Column {
@@ -294,7 +295,7 @@ fun HomeScreen(
                                                 Icon(
                                                     imageVector = Icons.Default.Check,
                                                     contentDescription = null,
-                                                    tint = Color(0xFFEF4444)
+                                                    tint = MaterialTheme.colorScheme.secondary
                                                 )
                                             }
                                         }
@@ -319,15 +320,15 @@ fun HomeScreen(
                         }
                         // 統計、波段、避險、設定移到底部分頁列（2026-12-16），右上只留帳戶切換和重新整理
                     },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.White)
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
                 )
             }
         },
         floatingActionButton = {
             FloatingActionButton(
                 onClick = { onNavigateToAdd() },
-                containerColor = Color(0xFFEF4444),
-                contentColor = Color.White
+                containerColor = MaterialTheme.colorScheme.secondary,
+                contentColor = MaterialTheme.colorScheme.onSecondary
             ) { Icon(Icons.Default.Add, contentDescription = "新增交易") }
         }
     ) { innerPadding ->
@@ -341,7 +342,7 @@ fun HomeScreen(
             modifier = Modifier.fillMaxSize().padding(innerPadding)
         ) {
             LazyColumn(
-                modifier = Modifier.fillMaxSize().background(Color(0xFFF5F5F5)),
+                modifier = Modifier.fillMaxSize().background(themedColor(Color(0xFFF5F5F5), MaterialTheme.colorScheme.background)),
                 // 底部留白，讓最後一筆紀錄不被右下角的「＋」按鈕擋住（與 personal 的期貨部位、維持率紀錄頁一致）
                 contentPadding = PaddingValues(bottom = 88.dp)
             ) {
@@ -380,10 +381,11 @@ fun HomeScreen(
 
                 // 🔍 搜尋欄位
                 item {
+                    val searchFieldColor = themedColor(Color(0xFFF3F4F6), MaterialTheme.colorScheme.surfaceContainerHigh)
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(Color.White)
+                            .background(MaterialTheme.colorScheme.surface)
                             .padding(horizontal = 16.dp, vertical = 8.dp)
                     ) {
                         TextField(
@@ -400,8 +402,8 @@ fun HomeScreen(
                                 }
                             },
                             colors = TextFieldDefaults.colors(
-                                focusedContainerColor = Color(0xFFF3F4F6),
-                                unfocusedContainerColor = Color(0xFFF3F4F6),
+                                focusedContainerColor = searchFieldColor,
+                                unfocusedContainerColor = searchFieldColor,
                                 focusedIndicatorColor = Color.Transparent,
                                 unfocusedIndicatorColor = Color.Transparent
                             ),
@@ -413,7 +415,7 @@ fun HomeScreen(
 
                 // 🟢 3. 加入分頁標籤列 (TabRow)
                 item {
-                    Column(modifier = Modifier.background(Color.White)) {
+                    Column(modifier = Modifier.background(MaterialTheme.colorScheme.surface)) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -452,7 +454,7 @@ fun HomeScreen(
                                                     Icon(
                                                         imageVector = Icons.Default.Check,
                                                         contentDescription = null,
-                                                        tint = Color(0xFFEF4444)
+                                                        tint = MaterialTheme.colorScheme.secondary
                                                     )
                                                 }
                                             }
@@ -484,12 +486,12 @@ fun HomeScreen(
                         }
                         SecondaryTabRow(
                             selectedTabIndex = selectedTabIndex,
-                            containerColor = Color.White,
-                            contentColor = Color(0xFFEF4444),
+                            containerColor = MaterialTheme.colorScheme.surface,
+                            contentColor = MaterialTheme.colorScheme.secondary,
                             indicator = {
                                 TabRowDefaults.SecondaryIndicator(
                                     Modifier.tabIndicatorOffset(selectedTabIndex),
-                                    color = Color(0xFFEF4444) // 紅色底線
+                                    color = MaterialTheme.colorScheme.secondary
                                 )
                             }
                         ) {
@@ -512,7 +514,7 @@ fun HomeScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(Color(0xFFF8F8F8))
+                            .background(themedColor(Color(0xFFF8F8F8), MaterialTheme.colorScheme.surfaceContainer))
                             .padding(vertical = 8.dp, horizontal = 16.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {

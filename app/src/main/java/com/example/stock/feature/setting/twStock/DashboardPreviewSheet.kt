@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.example.stock.feature.detail.component.DashboardGrid
 import com.example.stock.core.ui.component.item.DashboardMetric
+import com.example.stock.core.ui.theme.themedColor
 
 /**
  * 「自訂儀表板版面」的預覽：只畫詳情頁下方的看板格子 (示範數字)
@@ -27,7 +28,7 @@ fun DashboardPreviewSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = Color(0xFFF0F4F8) // 與詳情頁背景相同
+        containerColor = themedColor(Color(0xFFF0F4F8), MaterialTheme.colorScheme.background) // 與詳情頁背景相同
     ) {
         Column(
             modifier = Modifier

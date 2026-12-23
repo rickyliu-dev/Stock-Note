@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.stock.core.domain.model.AutoBackupInterval
 import com.example.stock.core.ui.component.SelectChip
+import com.example.stock.core.ui.theme.Red500
 import com.example.stock.core.util.DriveAuthResult
 import java.text.SimpleDateFormat
 import java.util.*
@@ -124,7 +125,7 @@ fun CloudBackupScreen(
             modifier = Modifier
                 .padding(padding)
                 .fillMaxSize()
-                .background(Color(0xFFF8FAFC))
+                .background(MaterialTheme.colorScheme.background)
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -280,7 +281,7 @@ fun CloudBackupScreen(
                     onClick = { startDriveAction(GoogleDriveAction.RESTORE) },
                     modifier = Modifier.fillMaxWidth().height(56.dp),
                     shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.secondary)
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Red500) // 還原會蓋掉手機上的紀錄，紅色不跟主題
                 ) {
                     Text("從雲端還原舊版本", fontSize = 16.sp)
                 }

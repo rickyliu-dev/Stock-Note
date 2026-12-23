@@ -49,6 +49,7 @@ import com.example.stock.core.domain.dataimport.ImportFormat
 import com.example.stock.core.domain.dataimport.ImportSymbolSummary
 import com.example.stock.core.domain.dataimport.ImportedRow
 import com.example.stock.core.ui.component.toCurrencyString
+import com.example.stock.core.ui.theme.Pink40
 import kotlinx.coroutines.launch
 
 /**
@@ -235,7 +236,7 @@ private fun RowItem(row: ImportedRow, included: Boolean, isDuplicate: Boolean, o
                             Text(notes.joinToString("、"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         if (isDuplicate) {
-                            Text("疑似重複（預設不匯入）", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
+                            Text("疑似重複（預設不匯入）", style = MaterialTheme.typography.bodySmall, color = Pink40) // 提醒色，不跟主題
                         }
                     }
                 }

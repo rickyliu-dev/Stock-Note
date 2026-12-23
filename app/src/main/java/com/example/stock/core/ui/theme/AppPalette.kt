@@ -1,8 +1,13 @@
 package com.example.stock.core.ui.theme
 
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import com.example.stock.core.domain.model.AppThemeColor
 
 /**
@@ -32,6 +37,61 @@ fun AppThemeColor.palette(): AppPalette? = when (this) {
 fun AppThemeColor.swatch(): Color = palette()?.primary ?: Color(0xFF5B4B9E)
 
 /**
+ * 把色票套進 Material 配色（2026-12-23 補齊）。沒列在這裡的角色會留著 Material 3 預設的淺紫，
+ * 所以彈出視窗、選單、日期選擇、預設卡片、框線和次要文字用到的都要設。
+ *
+ * [ColorScheme.secondary] 當「選中的強調色」用（底部分頁、首頁和統計的分頁、選單打勾、首頁的 +）：
+ * 有色票的主題就是主色，紫（原本）沿用 Theme.kt 的紅色。
+ * error 不動：刪除、警示維持紅色。
+ */
+fun ColorScheme.withPalette(palette: AppPalette): ColorScheme {
+    // 灰字與框線：中性灰帶一點主題色
+    val mutedText = lerp(palette.dark, Color(0xFF5A5A5A), 0.6f)
+    return copy(
+        primary = palette.primary,
+        onPrimary = Color.White,
+        primaryContainer = palette.soft,
+        onPrimaryContainer = palette.dark,
+        inversePrimary = palette.soft,
+        secondary = palette.primary,
+        onSecondary = Color.White,
+        secondaryContainer = palette.soft,
+        onSecondaryContainer = palette.dark,
+        tertiary = palette.dark,
+        onTertiary = Color.White,
+        tertiaryContainer = palette.soft,
+        onTertiaryContainer = palette.dark,
+        background = palette.background,
+        surface = palette.background,
+        surfaceVariant = palette.soft,
+        onSurfaceVariant = mutedText,
+        surfaceTint = palette.primary,
+        inverseSurface = palette.dark,
+        inverseOnSurface = Color.White,
+        outline = lerp(mutedText, Color.White, 0.3f),
+        outlineVariant = lerp(palette.soft, mutedText, 0.15f),
+        surfaceContainerLowest = Color.White,
+        surfaceContainerLow = Color.White,
+        // 選單 → 彈出視窗、日期選擇 → 預設卡片，一階比一階深
+        surfaceContainer = lerp(palette.background, palette.soft, 0.4f),
+        surfaceContainerHigh = lerp(palette.background, palette.soft, 0.6f),
+        surfaceContainerHighest = palette.soft
+    )
+}
+
+/** 目前主題的色票；null＝紫（原本），畫面用原來的配色 */
+val LocalAppPalette = staticCompositionLocalOf<AppPalette?> { null }
+
+/**
+ * 畫面上自己寫死、不在配色表裡的底色與線條：有色票的主題用 [themed]，紫（原本）維持 [original]。
+ * 賺賠、刪除、狀態警示的顏色不要用這個，那些不跟主題。
+ */
+@Composable
+@ReadOnlyComposable
+fun themedColor(original: Color, themed: Color): Color =
+    if (LocalAppPalette.current == null) original else themed
+
+/**
  * 整個 App 外面包一層：照選的主題換主色與底色（MainActivity 用）。
  * 狀態色（賺賠紅綠、維持率綠、比例橘、缺口紅）是寫死的顏色或 error，不會跟著換。
  * 四種主題都走同一個 MaterialTheme，換主題時畫面狀態不會被重建。
@@ -40,23 +100,12 @@ fun AppThemeColor.swatch(): Color = palette()?.primary ?: Color(0xFF5B4B9E)
 fun AppThemed(theme: AppThemeColor, content: @Composable () -> Unit) {
     val palette = theme.palette()
     val base = MaterialTheme.colorScheme
-    val colors = if (palette == null) base else base.copy(
-        primary = palette.primary,
-        onPrimary = Color.White,
-        primaryContainer = palette.soft,
-        onPrimaryContainer = palette.dark,
-        secondaryContainer = palette.soft,
-        onSecondaryContainer = palette.dark,
-        surfaceVariant = palette.soft,
-        background = palette.background,
-        surface = palette.background,
-        surfaceContainerLowest = Color.White,
-        surfaceContainerLow = Color.White
-    )
-    MaterialTheme(
-        colorScheme = colors,
-        typography = MaterialTheme.typography,
-        shapes = MaterialTheme.shapes,
-        content = content
-    )
+    CompositionLocalProvider(LocalAppPalette provides palette) {
+        MaterialTheme(
+            colorScheme = if (palette == null) base else base.withPalette(palette),
+            typography = MaterialTheme.typography,
+            shapes = MaterialTheme.shapes,
+            content = content
+        )
+    }
 }

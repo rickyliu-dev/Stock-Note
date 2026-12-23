@@ -20,6 +20,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import com.example.stock.core.ui.component.SelectChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.Tab
@@ -45,7 +46,6 @@ import com.example.stock.core.domain.DividendStatistics
 import com.example.stock.core.ui.component.toCurrencyString
 
 private val DividendColor = Color(0xFFFFA000) // 與交易類型「現金股息」同色
-private val AccentRed = Color(0xFFEF4444)     // 與首頁分頁同色
 private val ProfitRed = Color(0xFFE53935)     // 與首頁股票列的損益同色
 private val LossGreen = Color(0xFF43A047)
 
@@ -72,16 +72,16 @@ fun ReportScreen(
             modifier = Modifier
                 .padding(padding)
                 .fillMaxSize()
-                .background(Color(0xFFF8FAFC))
+                .background(MaterialTheme.colorScheme.background)
         ) {
             SecondaryTabRow(
                 selectedTabIndex = selectedTab,
-                containerColor = Color.White,
-                contentColor = AccentRed,
+                containerColor = MaterialTheme.colorScheme.surface,
+                contentColor = MaterialTheme.colorScheme.secondary,
                 indicator = {
                     TabRowDefaults.SecondaryIndicator(
                         Modifier.tabIndicatorOffset(selectedTab),
-                        color = AccentRed
+                        color = MaterialTheme.colorScheme.secondary
                     )
                 }
             ) {

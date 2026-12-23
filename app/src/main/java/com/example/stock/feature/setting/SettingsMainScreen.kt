@@ -64,6 +64,7 @@ import com.example.stock.core.domain.dataimport.ImportFormat
 import com.example.stock.core.data.LicenseManager
 import com.example.stock.core.ui.theme.SettingHeader
 import com.example.stock.core.domain.model.AppThemeColor
+import com.example.stock.core.ui.theme.themedColor
 import com.example.stock.feature.setting.theme.AppThemeViewModel
 import com.example.stock.feature.setting.theme.ThemePickerDialog
 import kotlinx.coroutines.delay
@@ -231,7 +232,7 @@ fun SettingsMainScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(Color(0xFFF8FAFC)) // 給子選單一點點淺灰色背景做區隔
+                                .background(themedColor(Color(0xFFF8FAFC), MaterialTheme.colorScheme.surfaceContainer)) // 給子選單一點點淺灰色背景做區隔
                         ) {
                             category.subItems.forEachIndexed { subIndex, subItem ->
                                 ListItem(
@@ -257,7 +258,7 @@ fun SettingsMainScreen(
                                     HorizontalDivider(
                                         modifier = Modifier.padding(start = 72.dp),
                                         thickness = 0.5.dp,
-                                        color = Color(0xFFE2E8F0)
+                                        color = themedColor(Color(0xFFE2E8F0), MaterialTheme.colorScheme.outlineVariant)
                                     )
                                 }
                             }
