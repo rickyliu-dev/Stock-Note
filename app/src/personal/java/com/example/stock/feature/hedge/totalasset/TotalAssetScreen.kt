@@ -40,6 +40,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.stock.core.domain.asset.AssetChartMode
 import com.example.stock.core.domain.model.AssetHistoryRange
+import com.example.stock.core.domain.totalasset.DebtRecalculation
 import com.example.stock.core.domain.totalasset.TotalAssetChartValue
 import com.example.stock.core.domain.totalasset.TotalAssetRange
 import com.example.stock.core.domain.totalasset.TotalAssetSnapshot
@@ -72,6 +73,7 @@ fun TotalAssetContent(
     var showingHistory by rememberSaveable { mutableStateOf(false) }
     var addingManual by rememberSaveable { mutableStateOf(false) }
     var editingManualDate by rememberSaveable { mutableStateOf<String?>(null) }
+    var recalculatingDebt by rememberSaveable { mutableStateOf(false) }
 
     if (!uiState.isLoaded) {
         Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
@@ -135,6 +137,9 @@ fun TotalAssetContent(
         )
     }
 
+    val today = uiState.today
+    val manualDates = uiState.history.filter { it.manual }.map { it.date }.toSet()
+    val recalculationStart = today?.let { DebtRecalculation.defaultStart(uiState.recordedDates, it) }
     if (showingHistory) {
         TotalAssetHistoryDialog(
             history = uiState.history,
@@ -144,16 +149,27 @@ fun TotalAssetContent(
             onEdit = { editingManualDate = it.date.toString() },
             onDelete = viewModel::deleteManualEntry,
             onAdd = { addingManual = true },
+            onRecalculateDebt = { recalculatingDebt = true }.takeIf { recalculationStart != null },
             onDismiss = { showingHistory = false }
         )
     }
-    val today = uiState.today
+    if (recalculatingDebt && today != null && recalculationStart != null) {
+        DebtRecalculationDialog(
+            recorded = uiState.recorded,
+            manualDates = manualDates,
+            debtRecords = uiState.debtRecords,
+            defaultStart = recalculationStart,
+            today = today,
+            onDismiss = { recalculatingDebt = false },
+            onConfirm = viewModel::recalculateDebts
+        )
+    }
     val editingManual = uiState.history.firstOrNull { it.manual && it.date.toString() == editingManualDate }
     if (today != null && (addingManual || editingManual != null)) {
         ManualTotalAssetDialog(
             today = today,
             editing = editingManual,
-            manualDates = uiState.history.filter { it.manual }.map { it.date }.toSet(),
+            manualDates = manualDates,
             recordedDates = uiState.recordedDates,
             debtRecords = uiState.debtRecords,
             onDismiss = {

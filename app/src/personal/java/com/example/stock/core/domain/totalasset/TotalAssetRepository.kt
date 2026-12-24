@@ -12,6 +12,12 @@ interface TotalAssetRepository {
     /** 同一天再存就覆蓋 */
     suspend fun save(snapshot: TotalAssetSnapshot)
 
+    /**
+     * 「重算負債」確認後把那幾天的負債換成新的數字（2026-12-24），一次全改或全不改。
+     * 只改 App 自動存的紀錄的負債；期貨、現金、股票和手動紀錄都不動。存的負債已經不是 before 的那天跳過。
+     */
+    suspend fun updateRecordedDebts(days: List<DebtRecalculationDay>)
+
     /** 手動補的過去紀錄（2026-12-22），由舊到新 */
     fun observeManualEntries(): Flow<List<TotalAssetManualEntry>>
 

@@ -238,6 +238,7 @@ class OtherAssetChartTest {
     ) : TotalAssetRepository {
         override fun observeSnapshots(): Flow<List<TotalAssetSnapshot>> = flowOf(recorded)
         override suspend fun save(snapshot: TotalAssetSnapshot) = Unit
+        override suspend fun updateRecordedDebts(days: List<DebtRecalculationDay>) = Unit
         override fun observeManualEntries(): Flow<List<TotalAssetManualEntry>> = flowOf(manual)
         override suspend fun saveManualEntry(entry: TotalAssetManualEntry, previousDate: LocalDate?) = Unit
         override suspend fun deleteManualEntry(date: LocalDate) = Unit

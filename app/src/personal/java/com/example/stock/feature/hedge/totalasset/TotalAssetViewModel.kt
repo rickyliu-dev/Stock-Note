@@ -12,6 +12,7 @@ import com.example.stock.core.domain.hedge.repository.HedgeClock
 import com.example.stock.core.domain.hedge.repository.SpotHoldingsSource
 import com.example.stock.core.domain.model.AssetHistoryRange
 import com.example.stock.core.domain.model.AssetSnapshot
+import com.example.stock.core.domain.totalasset.DebtRecalculationDay
 import com.example.stock.core.domain.totalasset.DeleteOtherAssetUseCase
 import com.example.stock.core.domain.totalasset.NetWorthGoalCalculator
 import com.example.stock.core.domain.totalasset.ObserveMultiAccountTrendUseCase
@@ -159,7 +160,7 @@ class TotalAssetViewModel @Inject constructor(
             // 「今天」區塊看組成，只用 App 自動存的（手動紀錄沒有期貨、現金、股票的組成）
             latest = TotalAssetCalculator.fillMissingDebt(all.recorded, debts).maxByOrNull { it.date },
             history = filled.sortedByDescending { it.date },
-            recordedDates = all.recorded.map { it.date }.toSet(),
+            recorded = all.recorded,
             accounts = TotalAssetCalculator.selectableAccounts(accounts).map {
                 TotalAssetAccountRow(
                     accountId = it.id,
@@ -302,6 +303,14 @@ class TotalAssetViewModel @Inject constructor(
         viewModelScope.launch {
             deleteOtherAssetUseCase(id, includePast)
             updateWidget()
+        }
+    }
+
+    /** 重算負債（2026-12-24）：把確認過的那幾天換成預覽上的數字，存好才呼叫 onSaved */
+    fun recalculateDebts(days: List<DebtRecalculationDay>, onSaved: () -> Unit) {
+        viewModelScope.launch {
+            repository.updateRecordedDebts(days)
+            onSaved()
         }
     }
 

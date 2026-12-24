@@ -1,5 +1,6 @@
 package com.example.stock.core.data.hedge
 
+import com.example.stock.core.domain.totalasset.DebtRecalculationDay
 import com.example.stock.core.domain.totalasset.TotalAssetManualEntry
 import com.example.stock.core.domain.totalasset.TotalAssetRepository
 import com.example.stock.core.domain.totalasset.TotalAssetSnapshot
@@ -19,6 +20,10 @@ class TotalAssetRepositoryImpl @Inject constructor(
 
     override suspend fun save(snapshot: TotalAssetSnapshot) {
         dao.upsertSnapshot(snapshot.toEntity())
+    }
+
+    override suspend fun updateRecordedDebts(days: List<DebtRecalculationDay>) {
+        dao.updateSnapshotDebts(days)
     }
 
     override fun observeManualEntries(): Flow<List<TotalAssetManualEntry>> =

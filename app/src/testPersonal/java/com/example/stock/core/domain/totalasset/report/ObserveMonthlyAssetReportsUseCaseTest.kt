@@ -6,6 +6,7 @@ import com.example.stock.core.domain.hedge.fake.FakeFuturesCashTransferRepositor
 import com.example.stock.core.domain.hedge.fake.FakeHedgeClock
 import com.example.stock.core.domain.hedge.fake.FakeOptionSpreadRepository
 import com.example.stock.core.domain.hedge.fake.FakeSpotHoldingsSource
+import com.example.stock.core.domain.totalasset.DebtRecalculationDay
 import com.example.stock.core.domain.totalasset.FakeOtherAssetRepository
 import com.example.stock.core.domain.totalasset.TotalAssetFlow
 import com.example.stock.core.domain.totalasset.TotalAssetFlowSource
@@ -31,6 +32,7 @@ class ObserveMonthlyAssetReportsUseCaseTest {
     ) : TotalAssetRepository {
         override fun observeSnapshots(): Flow<List<TotalAssetSnapshot>> = flowOf(recorded)
         override suspend fun save(snapshot: TotalAssetSnapshot) = Unit
+        override suspend fun updateRecordedDebts(days: List<DebtRecalculationDay>) = Unit
         override fun observeManualEntries(): Flow<List<TotalAssetManualEntry>> = flowOf(manual)
         override suspend fun saveManualEntry(entry: TotalAssetManualEntry, previousDate: LocalDate?) = Unit
         override suspend fun deleteManualEntry(date: LocalDate) = Unit

@@ -35,7 +35,7 @@ data class TotalAssetAccountRow(
  * @param latest App 自動存的最新一筆（通常是今天），看組成用；不含手動紀錄
  * @param today 今天（新增手動紀錄的預設日期）
  * @param history 全部紀錄（自動＋手動，同一天用手動那筆），由新到舊，負債補好；右上時鐘的歷史清單用
- * @param recordedDates App 自動存過的日子（補手動紀錄時提示「這天 App 有記，會改用你填的」）
+ * @param recorded App 自動存的紀錄，負債是存下來的原值；重算負債用（2026-12-24）
  * @param historyFilter 歷史清單上次選的篩選（2026-12-22，預設全部）
  * @param followsAllAccounts 還沒選過帳戶：預設全部新台幣帳戶，之後新增的帳戶也自動算
  * @param chartValue 圖畫資產合計或淨值（2026-12-18）
@@ -56,7 +56,7 @@ data class TotalAssetUiState(
     val latest: TotalAssetSnapshot? = null,
     val today: LocalDate? = null,
     val history: List<TotalAssetSnapshot> = emptyList(),
-    val recordedDates: Set<LocalDate> = emptySet(),
+    val recorded: List<TotalAssetSnapshot> = emptyList(),
     val historyFilter: TotalAssetHistoryFilter = TotalAssetHistoryFilter.ALL,
     val accounts: List<TotalAssetAccountRow> = emptyList(),
     val followsAllAccounts: Boolean = true,
@@ -72,6 +72,9 @@ data class TotalAssetUiState(
     val netWorthGoal: Long? = null,
     val goalProgress: NetWorthGoalProgress? = null
 ) {
+    /** App 自動存過的日子（補手動紀錄時提示「這天 App 有記，會改用你填的」） */
+    val recordedDates: Set<LocalDate> = recorded.map { it.date }.toSet()
+
     val hasDebtRecords: Boolean get() = debtRecords.isNotEmpty()
 
     /** 新增其他資產時預設從哪天開始算：App 第一筆自動紀錄那天，還沒有紀錄時用今天 */

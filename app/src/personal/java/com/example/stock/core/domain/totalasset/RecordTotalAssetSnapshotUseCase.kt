@@ -39,7 +39,7 @@ class RecordTotalAssetSnapshotUseCase @Inject constructor(
             cashBalances = spotHoldingsSource.observeCashBalances().first(),
             selected = repository.observeSelectedAccountIds().first(),
             futuresEquity = futuresEquity(hedge),
-            // 2026-12-18：質押＋貸款今天的剩餘，一起存，之後改負債紀錄不會改到過去的點
+            // 2026-12-18：質押＋貸款今天的剩餘，一起存，之後改負債紀錄不會改到過去的點（要改用過去紀錄的「重算負債」）
             debt = DebtCalculator.totalDebt(debtRepository.observeAll().first(), today),
             // 2026-12-24：自己新增的其他資產；只在讀的時候算，不存進每日紀錄
             otherAssets = OtherAssetCalculator.amountOn(otherAssetRepository.observeAll().first(), today)

@@ -136,6 +136,7 @@ fun ManualTotalAssetDialog(
  *
  * @param history 全部紀錄（同一天有手動時只有手動那筆），由新到舊
  * @param recordedDates App 自動存過的日子（刪手動紀錄時提示會改用自動那筆）
+ * @param onRecalculateDebt 重算自動紀錄的負債（2026-12-24）；今天以前沒有自動紀錄時 null，不顯示按鈕
  */
 @Composable
 fun TotalAssetHistoryDialog(
@@ -146,6 +147,7 @@ fun TotalAssetHistoryDialog(
     onEdit: (TotalAssetSnapshot) -> Unit,
     onDelete: (LocalDate) -> Unit,
     onAdd: () -> Unit,
+    onRecalculateDebt: (() -> Unit)?,
     onDismiss: () -> Unit
 ) {
     var deleting by remember { mutableStateOf<TotalAssetSnapshot?>(null) }
@@ -206,6 +208,7 @@ fun TotalAssetHistoryDialog(
             TextButton(onClick = onAdd) { Text("記一筆") }
         },
         dismissButton = {
+            if (onRecalculateDebt != null) TextButton(onClick = onRecalculateDebt) { Text("重算負債") }
             TextButton(onClick = onDismiss) { Text("關閉") }
         }
     )
