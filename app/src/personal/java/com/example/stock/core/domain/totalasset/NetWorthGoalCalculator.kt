@@ -57,9 +57,10 @@ object NetWorthGoalCalculator {
 
     /**
      * @param snapshots 整體資產的紀錄（負債已經補好），順序不拘
+     * @param removals 刪掉的其他資產（2026-12-24）：不是虧損，算速度時加回來
      * @return 沒有目標、目標 ≤ 0 或沒有任何紀錄時 null
      */
-    fun progress(goal: Long?, snapshots: List<TotalAssetSnapshot>): NetWorthGoalProgress? {
+    fun progress(goal: Long?, snapshots: List<TotalAssetSnapshot>, removals: List<OtherAssetRemoval> = emptyList()): NetWorthGoalProgress? {
         if (goal == null || goal <= 0L) return null
         val sorted = snapshots.sortedBy { it.date }
         val latest = sorted.lastOrNull() ?: return null
@@ -70,18 +71,24 @@ object NetWorthGoalCalculator {
             currentDate = latest.date,
             fraction = current.toDouble() / goal,
             remaining = (goal - current).coerceAtLeast(0L),
-            pace = pace(goal, sorted, latest)
+            pace = pace(goal, sorted, latest, removals)
         )
     }
 
-    private fun pace(goal: Long, sorted: List<TotalAssetSnapshot>, latest: TotalAssetSnapshot): NetWorthPace? {
+    private fun pace(
+        goal: Long,
+        sorted: List<TotalAssetSnapshot>,
+        latest: TotalAssetSnapshot,
+        removals: List<OtherAssetRemoval>
+    ): NetWorthPace? {
         val windowStart = latest.date.minus(DatePeriod(days = LOOKBACK_DAYS))
         val window = sorted.filter { it.date >= windowStart }
         val first = window.first()
         val days = first.date.daysUntil(latest.date)
         if (days < MIN_DAYS) return null
         val months = days / DAYS_PER_MONTH
-        val monthlyGain = ((latest.net - first.net) / months).roundToLong()
+        val removed = OtherAssetCalculator.removedBetween(removals, first.date, latest.date)
+        val monthlyGain = ((latest.net - first.net + removed) / months).roundToLong()
         val remaining = goal - latest.net
         val projected = when {
             remaining <= 0L || monthlyGain <= 0L -> null

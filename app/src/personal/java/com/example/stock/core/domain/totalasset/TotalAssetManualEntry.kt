@@ -9,16 +9,15 @@ import kotlinx.datetime.LocalDate
  * 只填資產合計和負債（質押＋貸款），淨值 = 資產合計 − 負債；不拆期貨、現金、股票。
  * App 每天自動存的紀錄不會蓋掉它；同一天兩邊都有時，圖和淨值目標用這筆。
  *
- * @param total 資產合計（元，不扣負債）
- * @param debt 負債合計（元），沒有負債填 0
+ * @param total 資產合計（元，不扣負債）；自己填的總數已經包含全部資產，其他資產不會再加上去
+ * @param debt 負債合計（元），沒有負債填 0；null = 沒填（2026-12-24），用負債紀錄推回那天的剩餘
+ *   （[TotalAssetCalculator.fillMissingDebt]，和 v26 以前的自動紀錄同一個做法）
  */
 data class TotalAssetManualEntry(
     val date: LocalDate,
     val total: Long,
-    val debt: Long
+    val debt: Long?
 ) {
-    val net: Long get() = total - debt
-
     /** 放進圖裡用的點：資產合計整筆放 stockValue，標成手動 */
     fun toSnapshot(): TotalAssetSnapshot = TotalAssetSnapshot(
         date = date,
@@ -61,8 +60,8 @@ object TotalAssetHistory {
     fun validate(entry: TotalAssetManualEntry, today: LocalDate) {
         if (entry.date > today) throw HedgeInputException("不能記今天以後的日期")
         if (entry.total < 0L) throw HedgeInputException("資產合計不能是負的")
-        if (entry.debt < 0L) throw HedgeInputException("負債不能是負的")
-        if (entry.total > MAX_AMOUNT || entry.debt > MAX_AMOUNT) throw HedgeInputException("金額太大，請確認有沒有多打 0")
+        if (entry.debt != null && entry.debt < 0L) throw HedgeInputException("負債不能是負的")
+        if (entry.total > MAX_AMOUNT || (entry.debt ?: 0L) > MAX_AMOUNT) throw HedgeInputException("金額太大，請確認有沒有多打 0")
     }
 }
 

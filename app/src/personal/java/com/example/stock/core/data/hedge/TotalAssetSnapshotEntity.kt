@@ -5,7 +5,7 @@ import androidx.room.PrimaryKey
 
 /**
  * total_asset_snapshot 表（v25，2026-12-18）：整體資產每天一筆，主鍵 date（同一天再存就覆蓋）。
- * 三項分開存，之後想看組成或改算法時還查得到。
+ * 三項分開存，之後想看組成或改算法時還查得到。自己新增的其他資產不存在這裡，讀的時候照 other_asset_value 加上去。
  */
 @Entity(tableName = "total_asset_snapshot")
 data class TotalAssetSnapshotEntity(
@@ -50,6 +50,6 @@ data class TotalAssetManualEntity(
     val date: String,
     /** 資產合計（元，不扣負債） */
     val total: Long,
-    /** 負債（質押＋貸款）合計（元） */
-    val debt: Long
+    /** 負債（質押＋貸款）合計（元）；沒填是 null（v38 起），用負債紀錄推回那天 */
+    val debt: Long?
 )

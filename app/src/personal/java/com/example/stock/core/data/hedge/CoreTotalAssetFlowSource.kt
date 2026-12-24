@@ -17,7 +17,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 
 /**
- * 從核心的交易紀錄整理出各帳戶的入出金（2026-12-18，整體資產「扣掉入出金」用），不改核心。
+ * 從核心的交易紀錄整理出各帳戶的出入金（2026-12-18，整體資產「扣掉出入金」用），不改核心。
  * 算法見 [CoreTotalAssetFlowMapper]。
  */
 @Singleton
@@ -44,7 +44,7 @@ class CoreTotalAssetFlowSource @Inject constructor(
 }
 
 /**
- * 一個帳戶的入出金（2026-12-18）。
+ * 一個帳戶的出入金（2026-12-18）。
  *
  * - 有開現金管理：入金 +、出金 −；「調整」把餘額直接改掉，改掉的差額也算（例如沒記入金、直接把餘額調成實際數字）。
  *   買賣股、股息只是帳戶裡現金和股票互換，不算。

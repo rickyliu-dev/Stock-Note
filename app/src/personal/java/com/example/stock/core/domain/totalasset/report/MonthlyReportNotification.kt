@@ -48,11 +48,11 @@ object MonthlyReportText {
         return if (report.isComplete) base else "$base（到 ${report.end.date.monthNumber}/${report.end.date.dayOfMonth}）"
     }
 
-    /** 「淨值 +12,345（+1.2%），扣掉入出金 +8,000。負債 −8,809。收租 +3,000、取利 +20,000」 */
+    /** 「淨值 +12,345（+1.2%），扣掉出入金 +8,000。負債 −8,809。收租 +3,000、取利 +20,000」 */
     fun body(report: MonthlyAssetReport): String = buildString {
         append("淨值 ${signed(report.netChange)}")
         report.netChangePercent?.let { append("（${signedPercent(it)}）") }
-        if (report.hasFlowAdjustment) append("，扣掉入出金 ${signed(report.netChangeExcludingFlows)}")
+        if (report.hasFlowAdjustment) append("，扣掉出入金 ${signed(report.netChangeExcludingFlows)}")
         append("。")
         if (report.debtChange != 0L) append("負債 ${signed(report.debtChange)}。")
         val option = listOfNotNull(

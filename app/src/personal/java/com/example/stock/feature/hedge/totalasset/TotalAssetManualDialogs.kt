@@ -23,6 +23,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.example.stock.core.domain.debt.DebtCalculator
+import com.example.stock.core.domain.debt.DebtRecord
 import com.example.stock.core.domain.hedge.calc.HedgeMonthPaging
 import com.example.stock.core.domain.totalasset.TotalAssetHistory
 import com.example.stock.core.domain.totalasset.TotalAssetHistoryFilter
@@ -41,11 +43,12 @@ import kotlinx.datetime.LocalDate
 
 /**
  * 新增或修改一筆手動整體資產紀錄（2026-12-22，區間漲跌右上「＋」、歷史清單的「修改」）。
- * 只填資產合計和負債，淨值自己算。
+ * 只填資產合計和負債，淨值自己算；負債空白時用負債紀錄推回那天（2026-12-24）。
  *
  * @param editing 修改時原本那筆（手動紀錄）；新增時 null
  * @param manualDates 已經有手動紀錄的日子（選到時提示會覆蓋）
  * @param recordedDates App 自動存過的日子（選到時提示圖會改用你填的）
+ * @param debtRecords 質押和貸款紀錄，負債空白時推回那天用
  */
 @Composable
 fun ManualTotalAssetDialog(
@@ -53,6 +56,7 @@ fun ManualTotalAssetDialog(
     editing: TotalAssetSnapshot?,
     manualDates: Set<LocalDate>,
     recordedDates: Set<LocalDate>,
+    debtRecords: List<DebtRecord>,
     onDismiss: () -> Unit,
     onConfirm: (
         date: LocalDate,
@@ -64,11 +68,15 @@ fun ManualTotalAssetDialog(
 ) {
     var date by rememberSaveable(stateSaver = LocalDateSaver) { mutableStateOf(editing?.date ?: today) }
     var totalText by rememberSaveable { mutableStateOf(editing?.total?.toString().orEmpty()) }
-    var debtText by rememberSaveable { mutableStateOf(editing?.debt?.takeIf { it != 0L }?.toString().orEmpty()) }
+    var debtText by rememberSaveable {
+        // 沒填負債的那筆再打開時還是空白；填 0 的顯示 0
+        mutableStateOf(editing?.takeIf { !it.debtEstimated }?.debt?.toString().orEmpty())
+    }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
 
     val total = totalText.trim().replace(",", "").toLongOrNull()
-    val debt = debtText.trim().replace(",", "").ifEmpty { "0" }.toLongOrNull()
+    val estimatedDebt = remember(date, debtRecords) { DebtCalculator.totalDebt(debtRecords, date) }
+    val debt = if (debtText.isBlank()) estimatedDebt else debtText.trim().replace(",", "").toLongOrNull()
 
     InputDialog(
         onDismiss = onDismiss,
@@ -84,14 +92,17 @@ fun ManualTotalAssetDialog(
                     value = totalText,
                     onValueChange = { totalText = it; error = null },
                     label = "資產合計（元）",
-                    supportingText = "不扣負債的總資產"
+                    supportingText = "不扣負債的總資產，要包含其他資產；這裡填多少就是多少，不會再加"
                 )
                 HedgeNumberField(
                     value = debtText,
                     onValueChange = { debtText = it; error = null },
                     label = "負債（元）",
-                    supportingText = "質押＋貸款，沒有就空白"
+                    supportingText = "質押＋貸款；空白就用負債紀錄推回那天，沒有負債填 0"
                 )
+                if (debtText.isBlank()) {
+                    HedgeHint("推估這天的負債：${HedgeFormat.money(estimatedDebt)}。貸款在撥款日以前算 0，質押用現在的借款金額推，和實際不一樣時自己填比較準。")
+                }
                 if (total != null && debt != null) {
                     HedgeLabelValue("淨值", HedgeFormat.money(total - debt), emphasized = true)
                 }
@@ -228,6 +239,7 @@ private fun HistoryRow(row: TotalAssetSnapshot, onEdit: () -> Unit, onDelete: ()
             "資產 ${HedgeFormat.money(row.total)}　淨值 ${HedgeFormat.money(row.net)}",
             style = MaterialTheme.typography.bodyMedium
         )
+        if (row.manual && row.debtEstimated) HedgeHint("負債 ${HedgeFormat.money(row.debt ?: 0L)}（推估）")
         if (row.manual) {
             Row {
                 TextButton(onClick = onEdit) { Text("修改") }

@@ -29,15 +29,17 @@ enum class TotalAssetChartValue(val label: String) {
 /**
  * 區間內的變化：以區間第一天為基準。
  * @param percent 第一天合計是 0 或負數時算不出百分比，為 null
+ * @param removed 區間內刪掉的其他資產金額（2026-12-24）：只是不再算，不是虧損，所以加回變化裡
  */
 data class TotalAssetPeriodChange(
     val startDate: LocalDate,
     val endDate: LocalDate,
     val startTotal: Long,
     val endTotal: Long,
-    val percent: Double?
+    val percent: Double?,
+    val removed: Long = 0L
 ) {
-    val change: Long get() = endTotal - startTotal
+    val change: Long get() = endTotal - startTotal + removed
 }
 
 /** 整體資產圖的純計算（2026-12-18）：只看總資產的上下幅度 */
@@ -52,31 +54,46 @@ object TotalAssetChartCalculator {
     /**
      * 每一天相對區間第一天的漲跌 %：(當天 ÷ 第一天 − 1) × 100；value 選資產合計或淨值。
      * 第一天 ≤ 0 時算不出來，回傳空清單（畫面改顯示金額）。
+     * @param removals 刪掉的其他資產（2026-12-24）：刪除那天起把少掉的金額加回來，線不會因為刪除往下掉
      */
     fun percentSeries(
         points: List<TotalAssetSnapshot>,
-        value: TotalAssetChartValue = TotalAssetChartValue.ASSET
+        value: TotalAssetChartValue = TotalAssetChartValue.ASSET,
+        removals: List<OtherAssetRemoval> = emptyList()
     ): List<Double> {
         val base = points.firstOrNull()?.let(value::of) ?: return emptyList()
         if (base <= 0L) return emptyList()
-        return points.map { (value.of(it).toDouble() / base - 1.0) * 100.0 }
+        return comparableValues(points, value, removals).map { (it.toDouble() / base - 1.0) * 100.0 }
+    }
+
+    /** 每一天和區間第一天比得起來的金額：當天的值，加回第一天以後刪掉的其他資產（2026-12-24） */
+    fun comparableValues(
+        points: List<TotalAssetSnapshot>,
+        value: TotalAssetChartValue,
+        removals: List<OtherAssetRemoval>
+    ): List<Long> {
+        val first = points.firstOrNull() ?: return emptyList()
+        return points.map { value.of(it) + OtherAssetCalculator.removedBetween(removals, first.date, it.date) }
     }
 
     fun periodChange(
         points: List<TotalAssetSnapshot>,
-        value: TotalAssetChartValue = TotalAssetChartValue.ASSET
+        value: TotalAssetChartValue = TotalAssetChartValue.ASSET,
+        removals: List<OtherAssetRemoval> = emptyList()
     ): TotalAssetPeriodChange? {
         if (points.size < 2) return null
         val first = points.first()
         val last = points.last()
         val startTotal = value.of(first)
         val endTotal = value.of(last)
+        val removed = OtherAssetCalculator.removedBetween(removals, first.date, last.date)
         return TotalAssetPeriodChange(
             startDate = first.date,
             endDate = last.date,
             startTotal = startTotal,
             endTotal = endTotal,
-            percent = if (startTotal > 0L) (endTotal.toDouble() / startTotal - 1.0) * 100.0 else null
+            percent = if (startTotal > 0L) ((endTotal + removed).toDouble() / startTotal - 1.0) * 100.0 else null,
+            removed = removed
         )
     }
 

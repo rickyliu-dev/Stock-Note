@@ -7,7 +7,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** 整體資產「扣掉入出金」（2026-12-18）：轉薪水進來不算上漲，報酬用時間加權 */
+/** 整體資產「扣掉出入金」（2026-12-18）：轉薪水進來不算上漲，報酬用時間加權 */
 class TotalAssetReturnCalculatorTest {
 
     private fun day(d: Int) = LocalDate(2026, 12, d)
@@ -29,7 +29,7 @@ class TotalAssetReturnCalculatorTest {
     }
 
     @Test
-    fun `沒有入出金時和一般漲跌一樣`() {
+    fun `沒有出入金時和一般漲跌一樣`() {
         val points = listOf(point(1, 100_000), point(2, 110_000), point(3, 99_000))
         val result = TotalAssetReturnCalculator.adjust(points, emptyList())
 
@@ -53,7 +53,7 @@ class TotalAssetReturnCalculatorTest {
     }
 
     @Test
-    fun `只算兩天之間的入出金，第一天當天的不算`() {
+    fun `只算兩天之間的出入金，第一天當天的不算`() {
         val points = listOf(point(5, 100_000), point(6, 100_000))
         val flows = listOf(flow(5, 30_000), flow(6, -20_000), flow(7, 999))
         val result = TotalAssetReturnCalculator.adjust(points, flows)
@@ -129,7 +129,7 @@ class TotalAssetReturnCalculatorTest {
     }
 
     @Test
-    fun `碰到手動點的那段不扣入出金，其他段照扣`() {
+    fun `碰到手動點的那段不扣出入金，其他段照扣`() {
         val manual = TotalAssetManualEntry(day(1), total = 100_000L, debt = 0L).toSnapshot()
         val points = listOf(manual, point(5, 200_000), point(6, 250_000))
         // 12/3 那筆（例如剛開始用時的調整）落在手動點到第一個自動點之間，不扣；12/6 的入金照扣

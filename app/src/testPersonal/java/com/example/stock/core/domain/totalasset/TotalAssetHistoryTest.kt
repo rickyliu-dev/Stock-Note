@@ -1,5 +1,7 @@
 package com.example.stock.core.domain.totalasset
 
+import com.example.stock.core.domain.debt.DebtRecord
+import com.example.stock.core.domain.debt.DebtType
 import com.example.stock.core.domain.hedge.model.HedgeInputException
 import kotlinx.datetime.LocalDate
 import org.junit.Assert.assertEquals
@@ -79,9 +81,28 @@ class TotalAssetHistoryTest {
     }
 
     @Test
+    fun `沒填負債用負債紀錄推回那天，填 0 就是 0`() {
+        val loan = DebtRecord(type = DebtType.PLEDGE, name = "測試", principal = 300_000L, annualRatePpm = 30_000L, startDate = day(5))
+        val points = TotalAssetCalculator.fillMissingDebt(
+            TotalAssetHistory.merge(
+                emptyList(),
+                listOf(
+                    TotalAssetManualEntry(day(1), 1_000_000L, null),
+                    TotalAssetManualEntry(day(10), 1_000_000L, null),
+                    TotalAssetManualEntry(day(11), 1_000_000L, 0L)
+                )
+            ),
+            listOf(loan)
+        )
+        assertEquals(listOf(0L, 300_000L, 0L), points.map { it.debt })
+        assertEquals(listOf(true, true, false), points.map { it.debtEstimated })
+        assertEquals(700_000L, points[1].net)
+    }
+
+    @Test
     fun `負債 0 時淨值等於資產合計`() {
         val entry = TotalAssetManualEntry(day(1), 1_000L, 0L)
-        assertEquals(1_000L, entry.net)
+        assertEquals(1_000L, entry.toSnapshot().net)
         assertFalse(recorded(5, 100L).manual)
     }
 }

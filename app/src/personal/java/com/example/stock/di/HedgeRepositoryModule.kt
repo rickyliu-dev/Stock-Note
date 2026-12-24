@@ -20,9 +20,11 @@ import com.example.stock.core.data.hedge.TotalAssetRepositoryImpl
 import com.example.stock.core.data.hedge.DebtRepositoryImpl
 import com.example.stock.core.data.hedge.PledgeAlertPreferencesImpl
 import com.example.stock.core.data.hedge.PledgeCompanyRepositoryImpl
+import com.example.stock.core.data.hedge.OtherAssetRepositoryImpl
 import com.example.stock.core.domain.debt.DebtRepository
 import com.example.stock.core.domain.debt.PledgeAlertPreferences
 import com.example.stock.core.domain.debt.PledgeCompanyRepository
+import com.example.stock.core.domain.totalasset.OtherAssetRepository
 import com.example.stock.core.domain.totalasset.TotalAssetDisplayPreferences
 import com.example.stock.core.domain.totalasset.TotalAssetFlowSource
 import com.example.stock.core.domain.totalasset.TotalAssetRepository
@@ -180,6 +182,10 @@ abstract class HedgeRepositoryModule {
     @Binds
     abstract fun bindTotalAssetRepository(impl: TotalAssetRepositoryImpl): TotalAssetRepository
 
+    // 2026-12-24：自己新增的其他資產
+    @Binds
+    abstract fun bindOtherAssetRepository(impl: OtherAssetRepositoryImpl): OtherAssetRepository
+
     // 2026-12-18：質押和貸款
     @Binds
     abstract fun bindDebtRepository(impl: DebtRepositoryImpl): DebtRepository
@@ -191,7 +197,7 @@ abstract class HedgeRepositoryModule {
     @Binds
     abstract fun bindPledgeAlertPreferences(impl: PledgeAlertPreferencesImpl): PledgeAlertPreferences
 
-    // 2026-12-18：整體資產「扣掉入出金」與資產頁顯示設定
+    // 2026-12-18：整體資產「扣掉出入金」與資產頁顯示設定
     @Binds
     abstract fun bindTotalAssetFlowSource(impl: CoreTotalAssetFlowSource): TotalAssetFlowSource
 

@@ -6,6 +6,7 @@ import com.example.stock.core.domain.hedge.fake.FakeFuturesCashTransferRepositor
 import com.example.stock.core.domain.hedge.fake.FakeHedgeClock
 import com.example.stock.core.domain.hedge.fake.FakeOptionSpreadRepository
 import com.example.stock.core.domain.hedge.fake.FakeSpotHoldingsSource
+import com.example.stock.core.domain.totalasset.FakeOtherAssetRepository
 import com.example.stock.core.domain.totalasset.TotalAssetFlow
 import com.example.stock.core.domain.totalasset.TotalAssetFlowSource
 import com.example.stock.core.domain.totalasset.TotalAssetManualEntry
@@ -68,6 +69,7 @@ class ObserveMonthlyAssetReportsUseCaseTest {
             futuresCashTransferRepository = FakeFuturesCashTransferRepository(),
             totalAssetFlowSource = NoFlows,
             optionSpreadRepository = FakeOptionSpreadRepository(),
+            otherAssetRepository = FakeOtherAssetRepository(),
             clock = FakeHedgeClock(LocalDate(2026, 12, 19))
         )().first()
 

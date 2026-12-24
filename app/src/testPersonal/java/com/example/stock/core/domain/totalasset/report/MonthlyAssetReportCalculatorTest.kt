@@ -114,7 +114,7 @@ class MonthlyAssetReportCalculatorTest {
     }
 
     @Test
-    fun `入出金只算起點之後到終點（含），扣掉後是真正的賺賠`() {
+    fun `出入金只算起點之後到終點（含），扣掉後是真正的賺賠`() {
         val points = listOf(
             point(LocalDate(2026, 11, 30), stock = 1_000_000),
             point(LocalDate(2026, 12, 18), stock = 1_100_000)
@@ -186,7 +186,7 @@ class MonthlyAssetReportCalculatorTest {
     }
 
     @Test
-    fun `手動補的紀錄：碰到的那段不扣入出金，沒有股票現金期貨的明細`() {
+    fun `手動補的紀錄：碰到的那段不扣出入金，沒有股票現金期貨的明細`() {
         val points = listOf(
             TotalAssetManualEntry(LocalDate(2026, 10, 31), total = 900_000, debt = 100_000).toSnapshot(),
             point(LocalDate(2026, 11, 10), stock = 950_000, debt = 100_000),

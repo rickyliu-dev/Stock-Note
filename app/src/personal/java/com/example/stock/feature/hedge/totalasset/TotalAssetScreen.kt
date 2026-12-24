@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -61,6 +62,7 @@ import com.example.stock.feature.hedge.common.HedgeLabelValue
 import com.example.stock.feature.hedge.common.HedgeSectionCard
 import com.example.stock.feature.home.component.AssetLineChartPage
 import java.util.Locale
+import kotlinx.datetime.LocalDate
 
 private val UpColor = Color(0xFFE53935)
 private val DownColor = Color(0xFF43A047)
@@ -105,6 +107,17 @@ fun TotalAssetContent(
             hasDebtRecords = uiState.hasDebtRecords,
             onManageDebts = onManageDebts
         )
+        val currentDay = uiState.today
+        val firstDay = uiState.firstRecordedDate
+        if (currentDay != null && firstDay != null) {
+            OtherAssetSection(
+                assets = uiState.otherAssets,
+                today = currentDay,
+                defaultStartDate = firstDay,
+                onSave = viewModel::saveOtherAsset,
+                onDelete = viewModel::deleteOtherAsset
+            )
+        }
         NetWorthGoalSection(
             goal = uiState.netWorthGoal,
             progress = uiState.goalProgress,
@@ -131,8 +144,8 @@ fun TotalAssetContent(
         )
         HedgeHint(
             "每天打開首頁更新報價、或打開這頁時存一筆，同一天只留最後一筆；期貨權益不回補，從開始用這頁那天算起。" +
-                (if (uiState.flowAdjusted) "" else "沒扣掉入出金時，轉薪水等入金進選的帳戶也會算成上漲；") +
-                "改帳戶選擇只影響今天以後的點（扣掉入出金用的是現在勾選的帳戶）。" +
+                (if (uiState.flowAdjusted) "" else "沒扣掉出入金時，轉薪水等入金進選的帳戶也會算成上漲；") +
+                "改帳戶選擇只影響今天以後的點（扣掉出入金用的是現在勾選的帳戶）。" +
                 "區間漲跌右上「＋」可以自己記一筆（補以前的也可以），時鐘看過去紀錄。"
         )
     }
@@ -157,6 +170,7 @@ fun TotalAssetContent(
             editing = editingManual,
             manualDates = uiState.history.filter { it.manual }.map { it.date }.toSet(),
             recordedDates = uiState.recordedDates,
+            debtRecords = uiState.debtRecords,
             onDismiss = {
                 addingManual = false
                 editingManualDate = null
@@ -180,6 +194,7 @@ private fun LatestSection(latest: TotalAssetSnapshot?, hasDebtRecords: Boolean, 
         }
         HedgeLabelValue("現金", HedgeFormat.money(latest.cash))
         HedgeLabelValue("股票現值", HedgeFormat.money(latest.stockValue))
+        if (latest.otherAssets != 0L) HedgeLabelValue("其他資產", HedgeFormat.money(latest.otherAssets))
         HedgeLabelValue("資產合計", HedgeFormat.money(latest.total), emphasized = true)
         HedgeLabelValue("負債（質押＋貸款）", HedgeFormat.money(-(latest.debt ?: 0L)))
         HedgeLabelValue("淨值", HedgeFormat.money(latest.net), emphasized = true)
@@ -232,33 +247,25 @@ private fun ChartSection(
             SelectChip(
                 selected = uiState.flowAdjusted,
                 onClick = { onFlowAdjustedChange(!uiState.flowAdjusted) },
-                label = { Text("扣掉入出金") }
+                label = { Text("扣掉出入金") }
             )
         }
         val change = uiState.periodChange
         val adjusted = uiState.adjustedChange
         if (uiState.flowAdjusted && adjusted != null) {
             val percentText = adjusted.percent?.let { " (${signedPercent(it)})" } ?: ""
-            HedgeLabelValue(
-                label = "${adjusted.startDate} ~ ${adjusted.endDate} 真正賺賠",
-                value = HedgeFormat.signedMoney(adjusted.gain) + percentText,
-                valueColor = if (adjusted.gain >= 0) UpColor else DownColor,
-                emphasized = true
-            )
+            PeriodChangeRow(adjusted.startDate, adjusted.endDate, adjusted.gain, percentText)
             if (change != null) HedgeLabelValue("帳面變化", HedgeFormat.signedMoney(change.change))
-            HedgeLabelValue("期間入出金（放進 +、拿出 −）", HedgeFormat.signedMoney(adjusted.flows))
+            HedgeLabelValue("期間出入金（放進 +、拿出 −）", HedgeFormat.signedMoney(adjusted.flows))
             if (uiState.chartValue == TotalAssetChartValue.NET && adjusted.debtChange != 0L) {
                 HedgeLabelValue("期間借款 +／還款 −", HedgeFormat.signedMoney(adjusted.debtChange))
             }
         } else if (change != null) {
             val percentText = change.percent?.let { " (${signedPercent(it)})" } ?: ""
-            HedgeLabelValue(
-                label = "${change.startDate} ~ ${change.endDate}",
-                value = HedgeFormat.signedMoney(change.change) + percentText,
-                valueColor = if (change.change >= 0) UpColor else DownColor,
-                emphasized = true
-            )
+            PeriodChangeRow(change.startDate, change.endDate, change.change, percentText)
         }
+        val removed = if (uiState.flowAdjusted && adjusted != null) adjusted.removed else change?.removed ?: 0L
+        if (removed != 0L) HedgeHint("期間刪掉的其他資產 ${HedgeFormat.money(removed)} 不算虧損，已經從漲跌裡排除。")
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -273,16 +280,21 @@ private fun ChartSection(
                     textAlign = TextAlign.Center
                 )
             } else {
-                TotalAssetLineChart(points = uiState.points, percents = uiState.percents, value = uiState.chartValue)
+                TotalAssetLineChart(
+                    points = uiState.points,
+                    percents = uiState.percents,
+                    amounts = uiState.comparableAmounts,
+                    value = uiState.chartValue
+                )
             }
         }
         HedgeHint(
             if (uiState.flowAdjusted) {
-                "扣掉入出金：每兩天之間的漲跌先扣掉那段的入金、出金，剩下的才算賺賠，再一段段連乘成報酬 %（時間加權）。" +
-                    "轉薪水進來不算上漲，本金變大也不會把 % 稀釋。入出金算：選的帳戶的入金、出金、調整的差額、" +
-                    "沒開現金管理帳戶的買賣和股息、期貨出入金；帳戶之間互轉兩邊抵掉。" +
-                    "淨值模式另外把借款、還款也當入出金，% 用淨值當分母，看自己的錢的報酬。點一下或按住拖動看每天的數字。" +
-                    (if (uiState.points.any { it.manual }) "手動記的點前後那段不扣入出金：資產模式那段入金會算成上漲，淨值模式看淨值變化。" else "")
+                "扣掉出入金：每兩天之間的漲跌先扣掉那段的入金、出金，剩下的才算賺賠，再一段段連乘成報酬 %（時間加權）。" +
+                    "轉薪水進來不算上漲，本金變大也不會把 % 稀釋。出入金算：選的帳戶的入金、出金、調整的差額、" +
+                    "沒開現金管理帳戶的買賣和股息、期貨出入金、其他資產開始算或改成 0 的金額；帳戶之間互轉兩邊抵掉。" +
+                    "淨值模式另外把借款、還款也當出入金，% 用淨值當分母，看自己的錢的報酬。點一下或按住拖動看每天的數字。" +
+                    (if (uiState.points.any { it.manual }) "手動記的點前後那段不扣出入金：資產模式那段入金會算成上漲，淨值模式看淨值變化。" else "")
             } else {
                 "以區間第一天為 0%，看${uiState.chartValue.label}往上或往下多少，入金也會算成上漲。點一下或按住拖動看每天的數字。" +
                     "淨值 = 資產合計 − 質押和貸款；用質押借錢買股票時，資產會變多，淨值不會。"
@@ -291,18 +303,45 @@ private fun ChartSection(
     }
 }
 
+/** 區間日期和漲跌（2026-12-24）：金額和 % 一定在同一行靠右，金額很大放不下時換行的是日期 */
+@Composable
+private fun PeriodChangeRow(start: LocalDate, end: LocalDate, change: Long, percentText: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = "$start ~ $end",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            text = HedgeFormat.signedMoney(change) + percentText,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = if (change >= 0) UpColor else DownColor,
+            maxLines = 1,
+            softWrap = false
+        )
+    }
+}
+
 /**
  * 折線圖：有百分比時畫百分比並加一條 0% 虛線；第一天 ≤ 0 算不出百分比時改畫金額（淨值可能是負的）。
+ * @param amounts 算不出百分比時畫的金額，和 points 一一對應
  * 點一下選最近的點，按住後拖動可沿線移動，再點同一點取消（同首頁資產走勢）。
  */
 @Composable
 private fun TotalAssetLineChart(
     points: List<TotalAssetSnapshot>,
     percents: List<Double>,
+    amounts: List<Long>,
     value: TotalAssetChartValue
 ) {
     val usePercent = percents.size == points.size
-    val values = if (usePercent) percents else points.map { value.of(it).toDouble() }
+    val values = if (usePercent) percents else amounts.map { it.toDouble() }
     // 2026-12-22：橫軸照日期排（手動補的點一個月一筆，不能和一天一筆的自動紀錄一樣寬）
     val xFractions = remember(points) { TotalAssetChartCalculator.xFractions(points) }
     var selected by remember(points, value) { mutableStateOf<Int?>(null) }
@@ -420,7 +459,7 @@ private fun MultiAccountTrendSection(
         }
         HedgeHint(
             "把下面勾選帳戶在首頁的資產走勢（股票＋現金，不含期貨和負債）每天加起來，有以前的紀錄。" +
-                "累積損益模式的 % 和首頁一樣扣掉入出金（時間加權）。某帳戶那天沒紀錄時用它前一天的值，還沒開始的帳戶算 0。"
+                "累積損益模式的 % 和首頁一樣扣掉出入金（時間加權）。某帳戶那天沒紀錄時用它前一天的值，還沒開始的帳戶算 0。"
         )
     }
 }

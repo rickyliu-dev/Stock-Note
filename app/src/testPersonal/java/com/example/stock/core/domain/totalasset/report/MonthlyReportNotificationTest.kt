@@ -156,13 +156,13 @@ class MonthlyReportNotificationTest {
         assertEquals("12 月資產月報", MonthlyReportText.title(full))
         // 起點淨值 900,000：+12,345 是 +1.4%
         assertEquals(
-            "淨值 +12,345（+1.4%），扣掉入出金 +3,000。負債 −5,000。收租 +3,000、取利 +20,000。",
+            "淨值 +12,345（+1.4%），扣掉出入金 +3,000。負債 −5,000。收租 +3,000、取利 +20,000。",
             MonthlyReportText.body(full)
         )
 
-        // 沒有記入出金，但還了貸款：一樣要顯示扣掉後的數字
+        // 沒有記出入金，但還了貸款：一樣要顯示扣掉後的數字
         assertEquals(
-            "淨值 +5,000（+0.6%），扣掉入出金 0。負債 −5,000。",
+            "淨值 +5,000（+0.6%），扣掉出入金 0。負債 −5,000。",
             MonthlyReportText.body(report(nov, netChange = 5_000L, debtChange = -5_000L))
         )
 

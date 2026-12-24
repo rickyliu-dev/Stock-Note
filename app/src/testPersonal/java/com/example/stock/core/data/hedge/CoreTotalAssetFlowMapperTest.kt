@@ -9,7 +9,7 @@ import kotlinx.datetime.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** 從核心交易整理各帳戶的入出金（2026-12-18） */
+/** 從核心交易整理各帳戶的出入金（2026-12-18） */
 class CoreTotalAssetFlowMapperTest {
 
     private val useCase = GetStockInventoryUseCase(TaiwanFinancialCalculator())
