@@ -39,6 +39,11 @@ object OptionAllocationStepsText {
     private fun lossStep(a: OptionIncomeAllocation): String {
         val m = HedgeFormat::money
         return when {
+            a.lossReserveCleared > 0L ->
+                "留存 ${m(a.rentKeep)}，減掉超過預留金的虧損 ${m(a.lossBeyondReserve)}、已歸零 ${m(a.lossReserveCleared)}，" +
+                    "虧損準備餘額 ${HedgeFormat.signedMoney(a.lossReserveBalance)}" +
+                    (if (a.lossReserveBalance < 0L) "，差的要從現貨取利補。" else "。") +
+                    "歸零只清掉帳面數字，可花、買回和期貨帳戶都不變。"
             a.lossBeyondReserve == 0L ->
                 "留存是下次虧損的準備：目前沒有哪組虧得比預留金多，虧損準備餘額就是留存 ${HedgeFormat.signedMoney(a.lossReserveBalance)}。"
             a.lossReserveBalance < 0L ->

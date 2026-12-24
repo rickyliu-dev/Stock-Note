@@ -35,12 +35,12 @@ import com.example.stock.core.domain.hedge.calc.OptionStrikeSuggestionCalculator
 import com.example.stock.core.domain.hedge.calc.OptionTakeProfitCalculator
 import com.example.stock.core.domain.hedge.calc.Times100Parser
 import com.example.stock.core.domain.hedge.model.OptionBudgetStatus
-import com.example.stock.core.domain.hedge.model.OptionIncomeAllocation
 import com.example.stock.core.domain.hedge.model.OptionIncomeTransfer
 import com.example.stock.core.domain.hedge.model.OptionIncomeTransferKind
 import com.example.stock.core.domain.hedge.model.OptionIndexZone
 import com.example.stock.core.domain.hedge.model.OptionRentConfig
 import com.example.stock.core.domain.hedge.model.OptionRentOverview
+import com.example.stock.core.domain.hedge.model.OptionReserveClear
 import com.example.stock.core.domain.hedge.model.OptionRiskBudget
 import com.example.stock.core.domain.hedge.model.OptionSideBudget
 import com.example.stock.core.domain.hedge.model.OptionSpread
@@ -154,10 +154,10 @@ fun OptionCashDetail(
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // 2026-12-18：「記錄取利」按鈕拿掉，取利從持有部位每組價差的「取利」按鈕記
         AllocationSection(
-            allocation = overview.allocation,
-            config = overview.config,
-            cumulativeNetRent = overview.cumulativeNetRent,
-            onRecord = { dialogs.transferKind = it }
+            overview = overview,
+            onRecord = { dialogs.transferKind = it },
+            onClearReserve = { dialogs.confirmClearReserve = true },
+            onUndoClear = { dialogs.confirmUndoClear = it }
         )
         HedgeSectionCard(title = "可花／買回紀錄") {
             if (transfers.isEmpty()) {
@@ -313,27 +313,36 @@ private fun TrialSection(budget: OptionRiskBudget, config: OptionRentConfig, ind
  * 租金分留存、買回、可花。每筆照記錄當時的比例，改設定不影響以前的。捐款從可花出。
  * 2026-12-18 精簡：最上面只放可花欠額、買回現貨欠額（各配一個記錄按鈕）和虧損準備餘額；
  * 取利、退回的預留金、租金、應得／已花等數字收進「怎麼算的」，點開才看到（OptionAllocationStepsText）。計算不變。
+ * 2026-12-24：虧損準備餘額可以歸零（只清帳面）；設定不留存、餘額又是 0 時那行藏起來。
+ * 歸零紀錄和還原放在「怎麼算的」裡，那行藏起來後也找得到。
  */
 @Composable
 private fun AllocationSection(
-    allocation: OptionIncomeAllocation,
-    config: OptionRentConfig,
-    cumulativeNetRent: Long,
-    onRecord: (OptionIncomeTransferKind) -> Unit
+    overview: OptionRentOverview,
+    onRecord: (OptionIncomeTransferKind) -> Unit,
+    onClearReserve: () -> Unit,
+    onUndoClear: (OptionReserveClear) -> Unit
 ) {
+    val allocation = overview.allocation
     val error = MaterialTheme.colorScheme.error
     var showingSteps by rememberSaveable { mutableStateOf(false) }
-    HedgeSectionCard(title = "資金分配", info = OptionFormulaText.allocation(allocation, config)) {
+    HedgeSectionCard(title = "資金分配", info = OptionFormulaText.allocation(allocation, overview.config)) {
         OwedRow("可花欠額", allocation.spendOwed, "記錄可花") { onRecord(OptionIncomeTransferKind.SPEND) }
         if (allocation.spendOwed < 0L) {
             HedgeHint("可花多花了 ${HedgeFormat.money(-allocation.spendOwed)}。", isError = true)
         }
         OwedRow("買回現貨欠額", allocation.buyBackOwed, "記錄買回") { onRecord(OptionIncomeTransferKind.BUY_BACK) }
-        HedgeLabelValue(
-            "虧損準備餘額",
-            HedgeFormat.signedMoney(allocation.lossReserveBalance),
-            valueColor = if (allocation.lossReserveBalance < 0L) error else Color.Unspecified
-        )
+        if (overview.showsLossReserve) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                HedgeLabelValue(
+                    "虧損準備餘額",
+                    HedgeFormat.signedMoney(allocation.lossReserveBalance),
+                    modifier = Modifier.weight(1f),
+                    valueColor = if (allocation.lossReserveBalance < 0L) error else Color.Unspecified
+                )
+                if (allocation.lossReserveBalance > 0L) TextButton(onClick = onClearReserve) { Text("歸零") }
+            }
+        }
         if (allocation.lossReserveBalance < 0L) {
             HedgeHint(
                 "留存不夠付超過預留金的虧損，差 ${HedgeFormat.money(-allocation.lossReserveBalance)}，要從現貨取利補。",
@@ -349,11 +358,21 @@ private fun AllocationSection(
             )
         }
         if (showingSteps) {
-            val text = OptionAllocationStepsText.of(allocation, cumulativeNetRent)
+            val text = OptionAllocationStepsText.of(allocation, overview.cumulativeNetRent)
             text.steps.forEachIndexed { i, step ->
                 Text("${i + 1}. $step", style = MaterialTheme.typography.bodyMedium)
             }
             text.notes.forEach { HedgeHint(it) }
+            overview.reserveClears.forEach { clear ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "${clear.date}　虧損準備歸零 ${HedgeFormat.money(clear.amount)}",
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    TextButton(onClick = { onUndoClear(clear) }) { Text("還原") }
+                }
+            }
         }
     }
 }

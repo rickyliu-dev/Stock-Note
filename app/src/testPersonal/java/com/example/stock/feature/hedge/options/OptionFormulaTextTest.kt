@@ -155,5 +155,9 @@ class OptionFormulaTextTest {
         assertTrue(text.items.first { it.name == "取利的可花／買回" }.formula.contains("現在設定 30%"))
         assertTrue(text.mine("租金").startsWith("2,000，其中 1,500 是改版前"))
         assertEquals("(2,250 ＋ 1,500 ＋ 667) − 0 = 4,417", text.mine("買回現貨欠額"))
+        assertEquals("667 − 0 − 0 = 667", text.mine("虧損準備餘額"))
+        val cleared = OptionFormulaText.allocation(allocation.copy(lossReserveCleared = 667L), config)
+        assertEquals("667 − 0 − 667 = 0", cleared.mine("虧損準備餘額"))
+        assertEquals(text.mine("買回現貨欠額"), cleared.mine("買回現貨欠額"))
     }
 }

@@ -10,9 +10,11 @@ import com.example.stock.core.domain.hedge.model.HedgeInputException
 import com.example.stock.core.domain.hedge.repository.FuturesDisplayPreferences
 import com.example.stock.core.domain.hedge.repository.HedgeClock
 import com.example.stock.core.domain.hedge.repository.OptionRentConfigRepository
+import com.example.stock.core.domain.hedge.repository.OptionReserveClearRepository
 import com.example.stock.core.domain.hedge.repository.OptionSpreadRepository
 import com.example.stock.core.domain.hedge.repository.TaiexIndexRepository
 import com.example.stock.core.domain.hedge.usecase.AddOptionIncomeTransferUseCase
+import com.example.stock.core.domain.hedge.usecase.ClearOptionLossReserveUseCase
 import com.example.stock.core.domain.hedge.usecase.DeleteOptionIncomeTransferUseCase
 import com.example.stock.core.domain.hedge.usecase.GetDefaultBuyBackAccountUseCase
 import com.example.stock.core.domain.hedge.usecase.ObserveHedgeCashAccountsUseCase
@@ -43,6 +45,8 @@ class OptionRentViewModel @Inject constructor(
     private val addTransfer: AddOptionIncomeTransferUseCase,
     private val recordBuyBackUseCase: RecordOptionBuyBackUseCase,
     private val deleteTransferUseCase: DeleteOptionIncomeTransferUseCase,
+    private val clearLossReserveUseCase: ClearOptionLossReserveUseCase,
+    private val reserveClearRepository: OptionReserveClearRepository,
     private val spreadRepository: OptionSpreadRepository,
     private val configRepository: OptionRentConfigRepository,
     private val clock: HedgeClock,
@@ -217,5 +221,15 @@ class OptionRentViewModel @Inject constructor(
     /** 刪除可花／買回／捐款紀錄；連動的期貨出金一起刪，舊的買回會連同核心那筆現貨買進一起刪 */
     fun deleteTransfer(id: Long) {
         viewModelScope.launch { deleteTransferUseCase(id) }
+    }
+
+    /** 虧損準備歸零：記一筆歸零紀錄，只清帳面數字 */
+    fun clearLossReserve() {
+        viewModelScope.launch { clearLossReserveUseCase() }
+    }
+
+    /** 還原一次歸零：刪掉那筆紀錄，餘額加回來 */
+    fun undoReserveClear(id: Long) {
+        viewModelScope.launch { reserveClearRepository.delete(id) }
     }
 }

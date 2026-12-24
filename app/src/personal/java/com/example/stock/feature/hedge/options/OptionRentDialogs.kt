@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import com.example.stock.core.domain.hedge.model.OptionIncomeTransfer
 import com.example.stock.core.domain.hedge.model.OptionIncomeTransferKind
 import com.example.stock.core.domain.hedge.model.OptionRentConfig
+import com.example.stock.core.domain.hedge.model.OptionReserveClear
 import com.example.stock.core.domain.hedge.model.OptionSpread
 import com.example.stock.core.domain.hedge.model.OptionSpreadRow
 import com.example.stock.core.ui.component.dialog.InputDialog
@@ -50,6 +51,10 @@ class OptionRentDialogState {
     var transferKind by mutableStateOf<OptionIncomeTransferKind?>(null)
     var confirmDeleteTransfer by mutableStateOf<OptionIncomeTransfer?>(null)
     var takingProfitId by mutableStateOf<Long?>(null)
+
+    /** 虧損準備歸零前、還原前的確認 */
+    var confirmClearReserve by mutableStateOf(false)
+    var confirmUndoClear by mutableStateOf<OptionReserveClear?>(null)
 
     /** 可用資金詳細頁的「記錄取利」：有好幾組未平倉時先選哪一組 */
     var pickingTakeProfit by mutableStateOf(false)
@@ -258,6 +263,33 @@ fun OptionRentDialogs(
                 state.confirmDeleteTransfer = null
             },
             onDismiss = { state.confirmDeleteTransfer = null }
+        )
+    }
+
+    if (state.confirmClearReserve && overview != null) {
+        HedgeConfirmDialog(
+            title = "虧損準備歸零？",
+            message = "帳上的虧損準備 ${HedgeFormat.money(overview.allocation.lossReserveBalance)} 清成 0。" +
+                "只清這個數字，可花欠額、買回欠額、維持率和期貨出入金都不變。要還原時點「怎麼算的」，最下面有歸零紀錄。",
+            confirmText = "歸零",
+            onConfirm = {
+                viewModel.clearLossReserve()
+                state.confirmClearReserve = false
+            },
+            onDismiss = { state.confirmClearReserve = false }
+        )
+    }
+
+    state.confirmUndoClear?.let { clear ->
+        HedgeConfirmDialog(
+            title = "還原這次歸零？",
+            message = "${clear.date} 歸零的 ${HedgeFormat.money(clear.amount)} 會加回虧損準備餘額，這筆紀錄會刪掉。",
+            confirmText = "還原",
+            onConfirm = {
+                viewModel.undoReserveClear(clear.id)
+                state.confirmUndoClear = null
+            },
+            onDismiss = { state.confirmUndoClear = null }
         )
     }
 }

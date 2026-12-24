@@ -34,6 +34,7 @@ import com.example.stock.core.data.hedge.HedgeRulesRepositoryImpl
 import com.example.stock.core.data.hedge.HedgeSnapshotRepositoryImpl
 import com.example.stock.core.data.hedge.MarginRecordRepositoryImpl
 import com.example.stock.core.data.hedge.OptionIncomeTransferRepositoryImpl
+import com.example.stock.core.data.hedge.OptionReserveClearRepositoryImpl
 import com.example.stock.core.data.hedge.OptionRentConfigRepositoryImpl
 import com.example.stock.core.data.hedge.OptionSpreadRepositoryImpl
 import com.example.stock.core.data.hedge.RebalanceRecordRepositoryImpl
@@ -64,6 +65,7 @@ import com.example.stock.core.domain.hedge.repository.HedgeRulesRepository
 import com.example.stock.core.domain.hedge.repository.HedgeSnapshotRepository
 import com.example.stock.core.domain.hedge.repository.MarginRecordRepository
 import com.example.stock.core.domain.hedge.repository.OptionIncomeTransferRepository
+import com.example.stock.core.domain.hedge.repository.OptionReserveClearRepository
 import com.example.stock.core.domain.hedge.repository.OptionRentConfigRepository
 import com.example.stock.core.domain.hedge.repository.OptionSpreadRepository
 import com.example.stock.core.domain.hedge.repository.RebalanceRecordRepository
@@ -161,6 +163,9 @@ abstract class HedgeRepositoryModule {
 
     @Binds
     abstract fun bindOptionIncomeTransferRepository(impl: OptionIncomeTransferRepositoryImpl): OptionIncomeTransferRepository
+
+    @Binds
+    abstract fun bindOptionReserveClearRepository(impl: OptionReserveClearRepositoryImpl): OptionReserveClearRepository
 
     // 加進核心宣告的 Set<AccountDeletionHook>（見 src/main 的 AccountDeletionHookModule）
     @Binds

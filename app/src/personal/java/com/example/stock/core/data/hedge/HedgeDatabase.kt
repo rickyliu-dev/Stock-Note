@@ -56,9 +56,10 @@ import com.example.stock.core.data.swing.SwingWithdrawalMarkEntity
         TotalAssetManualEntity::class,
         PledgeCompanyEntity::class,
         OtherAssetEntity::class,
-        OtherAssetValueEntity::class
+        OtherAssetValueEntity::class,
+        OptionReserveClearEntity::class
     ],
-    version = 39,
+    version = 40,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -104,6 +105,7 @@ import com.example.stock.core.data.swing.SwingWithdrawalMarkEntity
         // 36 → 37（維持率直接算進出入金）：margin_record 加 transferIdsAtRecord；手寫 HedgeMigration36To37，在 HedgeDatabaseModule 加入
         // 37 → 38（自己新增其他資產）：新增 other_asset、other_asset_value、total_asset_manual 的 debt 改成可為 null；手寫 HedgeMigration37To38，在 HedgeDatabaseModule 加入
         // 38 → 39（其他資產「這是現金」）：other_asset 加 isCash；手寫 HedgeMigration38To39，在 HedgeDatabaseModule 加入
+        // 39 → 40（虧損準備歸零）：新增 option_reserve_clear；手寫 HedgeMigration39To40，在 HedgeDatabaseModule 加入
     ]
 )
 abstract class HedgeDatabase : RoomDatabase() {
@@ -127,6 +129,7 @@ abstract class HedgeDatabase : RoomDatabase() {
     abstract fun optionSpreadDao(): OptionSpreadDao
     abstract fun optionRentConfigDao(): OptionRentConfigDao
     abstract fun optionIncomeTransferDao(): OptionIncomeTransferDao
+    abstract fun optionReserveClearDao(): OptionReserveClearDao
     abstract fun hedgeRatioPresetDao(): HedgeRatioPresetDao
     abstract fun totalAssetDao(): TotalAssetDao
     abstract fun debtDao(): DebtDao

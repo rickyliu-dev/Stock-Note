@@ -6,6 +6,7 @@ import com.example.stock.core.domain.hedge.model.OptionIncomeTransfer
 import com.example.stock.core.domain.hedge.model.OptionIncomeTransferKind
 import com.example.stock.core.domain.hedge.model.OptionRentConfig
 import com.example.stock.core.domain.hedge.model.OptionRentSplit
+import com.example.stock.core.domain.hedge.model.OptionReserveClear
 import com.example.stock.core.domain.hedge.model.OptionSpendSplit
 import com.example.stock.core.domain.hedge.model.OptionSpreadRow
 import java.math.BigDecimal
@@ -27,6 +28,7 @@ import java.math.RoundingMode
  * ```
  * 比例存在每一組上（OptionRatioStamper），這裡不看現在設定的比例，所以改設定不會動到以前的（2026-12-23）。
  * 可花欠額 = 可花應得 − 已花 − 已捐。
+ * 虧損準備餘額 = 留存 − 超過預留金的虧損 − 已歸零（2026-12-24）；歸零只影響這個數字。
  * 捐款進度算的年份 = max(今年, 設定的捐款起始年)；撥款紀錄照日期的年份歸。
  */
 object OptionIncomeAllocationCalculator {
@@ -35,10 +37,12 @@ object OptionIncomeAllocationCalculator {
         rows: List<OptionSpreadRow>,
         transfers: List<OptionIncomeTransfer>,
         config: OptionRentConfig,
-        year: Int
+        year: Int,
+        reserveClears: List<OptionReserveClear> = emptyList()
     ): OptionIncomeAllocation {
         val settled = rows.mapNotNull(::settle).sortedBy { it.row.spread.closeDate }
         val backs = settled.filter { it.returned > 0L }
+        val rentSplits = rentSplits(backs)
 
         fun total(kind: OptionIncomeTransferKind) = transfers.filter { it.kind == kind }.sumOf { it.amount }
         return OptionIncomeAllocation(
@@ -51,13 +55,15 @@ object OptionIncomeAllocationCalculator {
             reserveSplits = spendSplits(
                 backs.mapNotNull { back -> back.ratio.reserveSpendBp?.let { it to back.reserveReturned } }
             ),
-            rentSplits = rentSplits(backs),
+            rentSplits = rentSplits,
             legacyReserveInRent = backs.filter { it.ratio.reserveSpendBp == null }.sumOf { it.reserveReturned },
             lossBeyondReserve = settled.sumOf { maxOf(-it.returned, 0L) },
             spent = total(OptionIncomeTransferKind.SPEND),
             donatedTotal = total(OptionIncomeTransferKind.DONATE),
             boughtBack = total(OptionIncomeTransferKind.BUY_BACK),
-            donation = donationProgress(transfers, config, year)
+            donation = donationProgress(transfers, config, year),
+            // 最多清到留存那麼多：歸零後又修改或刪掉以前的組，留存變少時，餘額不會憑空變成負的
+            lossReserveCleared = minOf(reserveClears.sumOf { it.amount }, rentSplits.sumOf { it.keep })
         )
     }
 

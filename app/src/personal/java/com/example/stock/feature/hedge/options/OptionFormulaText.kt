@@ -279,8 +279,9 @@ object OptionFormulaText {
                 ),
                 FormulaItem(
                     "虧損準備餘額",
-                    "留存 − 超過預留金的虧損。負數代表留存不夠，差額從現貨取利補。",
-                    "${m(a.rentKeep)} − ${m(a.lossBeyondReserve)} = ${m(a.lossReserveBalance)}"
+                    "留存 − 超過預留金的虧損 − 已歸零。負數代表留存不夠，差額從現貨取利補。" +
+                        "歸零只清掉帳面數字，可花、買回和期貨帳戶都不變。",
+                    "${m(a.rentKeep)} − ${m(a.lossBeyondReserve)} − ${m(a.lossReserveCleared)} = ${m(a.lossReserveBalance)}"
                 ),
                 FormulaItem(
                     "可花欠額",

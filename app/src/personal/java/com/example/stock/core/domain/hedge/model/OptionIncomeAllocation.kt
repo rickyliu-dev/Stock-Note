@@ -18,6 +18,7 @@ package com.example.stock.core.domain.hedge.model
  * @param rentSplits 分三份的錢，照比例分組，用得早的在前
  * @param legacyReserveInRent [rentSplits] 裡有多少是舊規則退回的預留金（元）
  * @param lossBeyondReserve 超過預留金的虧損（元，≥ 0）= 已平倉各組 max(0, −(預留金 ＋ 已實現損益)) 的合計
+ * @param lossReserveCleared 已經歸零的虧損準備（元，≥ 0，2026-12-24），最多清到留存那麼多
  * @param spent 累計可花紀錄（不含捐款）
  * @param donatedTotal 累計捐款（從可花出）
  * @param boughtBack 累計買回現貨紀錄
@@ -34,7 +35,8 @@ data class OptionIncomeAllocation(
     val spent: Long,
     val donatedTotal: Long,
     val boughtBack: Long,
-    val donation: OptionDonationProgress
+    val donation: OptionDonationProgress,
+    val lossReserveCleared: Long = 0L
 ) {
     val takeProfitAvailable: Long get() = takeProfitSplits.sumOf { it.amount }
     val takeProfitSpend: Long get() = takeProfitSplits.sumOf { it.spend }
@@ -51,8 +53,8 @@ data class OptionIncomeAllocation(
     val rentBuyBack: Long get() = rentSplits.sumOf { it.buyBack }
     val rentSpend: Long get() = rentSplits.sumOf { it.spend }
 
-    /** 虧損準備餘額 = 留存 − 超過預留金的虧損；負數代表準備不夠，差額要從現貨取利補 */
-    val lossReserveBalance: Long get() = rentKeep - lossBeyondReserve
+    /** 虧損準備餘額 = 留存 − 超過預留金的虧損 − 已歸零；負數代表準備不夠，差額要從現貨取利補 */
+    val lossReserveBalance: Long get() = rentKeep - lossBeyondReserve - lossReserveCleared
 
     /** 可花應得 */
     val spendShare: Long get() = takeProfitSpend + reserveSpend + rentSpend

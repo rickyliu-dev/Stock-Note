@@ -87,6 +87,7 @@
 | 37 | 維持率直接算進出入金（手寫 `HedgeMigration36To37`，2026-12-23）：margin_record 加 transferIdsAtRecord（TEXT，可為 null）：輸入維持率時已經記在 App 裡的期貨出入金 id，逗號分隔，沒有就是空字串。舊紀錄是 null，改用 netTransfersAtRecord 相減。原本的欄位都不動。`37.json` 第一次編譯時產生，要一起 commit |
 | 38 | 自己新增其他資產（手寫 `HedgeMigration37To38`，2026-12-24）：新增 other_asset（id 自動產生、name、createdOn ISO、endDate ISO 可為 null，刪除時只填 endDate）與 other_asset_value（主鍵 assetId＋date ISO、amount 元；從 date 起一直用到下一筆，最早那筆就是「從哪天開始算」），不建外鍵，升級後是空表。total_asset_snapshot 不動，其他資產在讀的時候才加到自動紀錄上。total_asset_manual 重建一次，debt 改成可為 null（null = 沒填，用負債紀錄推回那天），舊資料照抄，0 還是 0。`38.json` 第一次編譯時產生，要一起 commit |
 | 39 | 其他資產「這是現金」（手寫 `HedgeMigration38To39`，2026-12-24）：other_asset 加 isCash（INTEGER 0／1，預設 0）。已經有的項目都是沒勾，其他欄位和金額不動。`39.json` 第一次編譯時產生，要一起 commit |
+| 40 | 虧損準備歸零（手寫 `HedgeMigration39To40`，2026-12-24）：新增 option_reserve_clear（id 自動產生、date ISO、amount 元，歸零當時的餘額）。升級後是空表，不會自己歸零；其他表不動。`40.json` 第一次編譯時產生，要一起 commit |
 
 - 表與表之間不建外鍵（用代碼對應）：刪除契約設定前由 `DeleteFuturesContractSpecUseCase` 檢查有沒有部位在用。
 - `futures_contract_spec` 的四筆預設契約不是在遷移時寫入，而是 `FuturesContractSpecRepositoryImpl` 開始觀察前「表是空的才寫入」，

@@ -53,4 +53,18 @@ class OptionAllocationStepsTextTest {
         assertTrue(text.steps[2].contains("沒有哪組虧得比預留金多"))
         assertTrue(text.steps[1].contains("租金 6,243分成"))
     }
+
+    @Test
+    fun clearedReserveAddsUp() {
+        val cleared = OptionAllocationStepsText.of(allocation.copy(lossReserveCleared = 1_943L), cumulativeNetRent = 0L)
+        assertTrue(cleared.steps[2].contains("留存 2,081，減掉超過預留金的虧損 138、已歸零 1,943，虧損準備餘額 0。"))
+        assertEquals(OptionAllocationStepsText.of(allocation, 0L).steps[3], cleared.steps[3])
+        assertEquals(OptionAllocationStepsText.of(allocation, 0L).steps[4], cleared.steps[4])
+
+        val lossAfter = OptionAllocationStepsText.of(
+            allocation.copy(lossReserveCleared = 1_943L, lossBeyondReserve = 638L),
+            cumulativeNetRent = 0L
+        )
+        assertTrue(lossAfter.steps[2].contains("虧損準備餘額 -500，差的要從現貨取利補。"))
+    }
 }
