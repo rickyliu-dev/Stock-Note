@@ -1,9 +1,6 @@
 package com.example.stock.feature.hedge.totalasset
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,19 +28,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -51,11 +40,9 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.stock.core.domain.asset.AssetChartMode
 import com.example.stock.core.domain.model.AssetHistoryRange
-import com.example.stock.core.domain.totalasset.TotalAssetChartCalculator
 import com.example.stock.core.domain.totalasset.TotalAssetChartValue
 import com.example.stock.core.domain.totalasset.TotalAssetRange
 import com.example.stock.core.domain.totalasset.TotalAssetSnapshot
-import com.example.stock.core.ui.theme.themedColor
 import com.example.stock.feature.hedge.common.HedgeFormat
 import com.example.stock.feature.hedge.common.HedgeHint
 import com.example.stock.feature.hedge.common.HedgeLabelValue
@@ -66,8 +53,6 @@ import kotlinx.datetime.LocalDate
 
 private val UpColor = Color(0xFFE53935)
 private val DownColor = Color(0xFF43A047)
-/** 折線的顏色：跟主題，紫（原本）維持藍色 */
-private val OriginalLineColor = Color(0xFF2196F3)
 
 /**
  * 資產頁的「整體資產」分頁內容（2026-12-18，只有 Pro）：期貨權益數＋現金＋選的帳戶股票現值，
@@ -284,19 +269,20 @@ private fun ChartSection(
                     points = uiState.points,
                     percents = uiState.percents,
                     amounts = uiState.comparableAmounts,
-                    value = uiState.chartValue
+                    value = uiState.chartValue,
+                    flowAdjusted = uiState.flowAdjusted
                 )
             }
         }
         HedgeHint(
             if (uiState.flowAdjusted) {
                 "扣掉出入金：每兩天之間的漲跌先扣掉那段的入金、出金，剩下的才算賺賠，再一段段連乘成報酬 %（時間加權）。" +
-                    "轉薪水進來不算上漲，本金變大也不會把 % 稀釋。出入金算：選的帳戶的入金、出金、調整的差額、" +
+                    "轉薪水進來不算上漲，本金變大也不會把 % 稀釋。這條線是報酬，所以左邊標 %，關掉才標金額。出入金算：選的帳戶的入金、出金、調整的差額、" +
                     "沒開現金管理帳戶的買賣和股息、期貨出入金、其他資產開始算或改成 0 的金額（勾了「這是現金」的每次增減都算）；帳戶之間互轉兩邊抵掉。" +
                     "淨值模式另外把借款、還款也當出入金，% 用淨值當分母，看自己的錢的報酬。點一下或按住拖動看每天的數字。" +
                     (if (uiState.points.any { it.manual }) "手動記的點前後那段不扣出入金：資產模式那段入金會算成上漲，淨值模式看淨值變化。" else "")
             } else {
-                "以區間第一天為 0%，看${uiState.chartValue.label}往上或往下多少，入金也會算成上漲。點一下或按住拖動看每天的數字。" +
+                "左邊是${uiState.chartValue.label}金額，虛線是區間第一天，看往上或往下多少，入金也會算成上漲。點一下或按住拖動看每天的數字。" +
                     "淨值 = 資產合計 − 質押和貸款；用質押借錢買股票時，資產會變多，淨值不會。"
             }
         )
@@ -325,107 +311,6 @@ private fun PeriodChangeRow(start: LocalDate, end: LocalDate, change: Long, perc
             maxLines = 1,
             softWrap = false
         )
-    }
-}
-
-/**
- * 折線圖：有百分比時畫百分比並加一條 0% 虛線；第一天 ≤ 0 算不出百分比時改畫金額（淨值可能是負的）。
- * @param amounts 算不出百分比時畫的金額，和 points 一一對應
- * 點一下選最近的點，按住後拖動可沿線移動，再點同一點取消（同首頁資產走勢）。
- */
-@Composable
-private fun TotalAssetLineChart(
-    points: List<TotalAssetSnapshot>,
-    percents: List<Double>,
-    amounts: List<Long>,
-    value: TotalAssetChartValue
-) {
-    val usePercent = percents.size == points.size
-    val values = if (usePercent) percents else amounts.map { it.toDouble() }
-    // 2026-12-22：橫軸照日期排（手動補的點一個月一筆，不能和一天一筆的自動紀錄一樣寬）
-    val xFractions = remember(points) { TotalAssetChartCalculator.xFractions(points) }
-    var selected by remember(points, value) { mutableStateOf<Int?>(null) }
-    val lineColor = themedColor(OriginalLineColor, MaterialTheme.colorScheme.primary)
-    fun nearest(x: Float, width: Float): Int? =
-        TotalAssetChartCalculator.nearestIndex(xFractions, if (width > 0f) (x / width).toDouble() else 0.0)
-
-    Column(modifier = Modifier.fillMaxSize()) {
-        val label = selected?.let { index ->
-            val point = points[index]
-            val percentText = if (usePercent) "  ${signedPercent(percents[index])}" else ""
-            val manualText = if (point.manual) "（手動）" else ""
-            "${point.date}$manualText  ${HedgeFormat.money(value.of(point))}$percentText"
-        } ?: " "
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodySmall,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
-        )
-        Canvas(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .padding(8.dp)
-                .pointerInput(points, value) {
-                    detectTapGestures { offset ->
-                        val index = nearest(offset.x, size.width.toFloat())
-                        selected = if (index == selected) null else index
-                    }
-                }
-                .pointerInput(points, value) {
-                    detectDragGesturesAfterLongPress(
-                        onDragStart = { offset ->
-                            selected = nearest(offset.x, size.width.toFloat())
-                        },
-                        onDrag = { change, _ ->
-                            change.consume()
-                            selected = nearest(change.position.x, size.width.toFloat())
-                        }
-                    )
-                }
-        ) {
-            // 百分比時把 0% 一定放進範圍內，基準線才看得到
-            val maxVal = if (usePercent) maxOf(values.max(), 0.0) else values.max()
-            val minVal = if (usePercent) minOf(values.min(), 0.0) else values.min()
-            val range = (maxVal - minVal).takeIf { it > 0 }
-            fun y(value: Double): Float {
-                val ratio = if (range != null) ((value - minVal) / range).toFloat() else 0.5f
-                return size.height - ratio * size.height
-            }
-
-            if (usePercent) {
-                val zeroY = y(0.0)
-                drawLine(
-                    color = Color.Gray,
-                    start = Offset(0f, zeroY),
-                    end = Offset(size.width, zeroY),
-                    strokeWidth = 1.dp.toPx(),
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 8f))
-                )
-            }
-
-            val offsets = values.mapIndexed { index, value -> Offset((xFractions[index] * size.width).toFloat(), y(value)) }
-            val path = Path().apply {
-                offsets.forEachIndexed { i, p -> if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y) }
-            }
-            drawPath(
-                path = path,
-                color = lineColor,
-                style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-            )
-
-            selected?.let { index ->
-                val point = offsets[index]
-                drawLine(
-                    color = Color.Gray,
-                    start = Offset(point.x, 0f),
-                    end = Offset(point.x, size.height),
-                    strokeWidth = 1.dp.toPx()
-                )
-                drawCircle(color = lineColor, radius = 5.dp.toPx(), center = point)
-            }
-        }
     }
 }
 
@@ -497,5 +382,5 @@ private fun AccountsSection(
     }
 }
 
-private fun signedPercent(value: Double): String =
+internal fun signedPercent(value: Double): String =
     (if (value >= 0) "+" else "") + String.format(Locale.US, "%.2f", value) + "%"
