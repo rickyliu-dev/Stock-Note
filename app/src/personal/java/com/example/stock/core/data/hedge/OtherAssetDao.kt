@@ -25,8 +25,8 @@ abstract class OtherAssetDao {
     @Upsert
     protected abstract suspend fun upsertValue(value: OtherAssetValueEntity)
 
-    @Query("UPDATE other_asset SET name = :name WHERE id = :id")
-    protected abstract suspend fun rename(id: Long, name: String)
+    @Query("UPDATE other_asset SET name = :name, isCash = :isCash WHERE id = :id")
+    protected abstract suspend fun updateAsset(id: Long, name: String, isCash: Boolean)
 
     @Query("UPDATE other_asset SET endDate = :endDate WHERE id = :id")
     abstract suspend fun setEndDate(id: Long, endDate: String)
@@ -44,8 +44,8 @@ abstract class OtherAssetDao {
     }
 
     @Transaction
-    open suspend fun update(id: Long, name: String, value: OtherAssetValueEntity?) {
-        rename(id, name)
+    open suspend fun update(id: Long, name: String, isCash: Boolean, value: OtherAssetValueEntity?) {
+        updateAsset(id, name, isCash)
         if (value != null) upsertValue(value)
     }
 

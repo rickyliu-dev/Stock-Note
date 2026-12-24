@@ -20,15 +20,16 @@ class OtherAssetRepositoryImpl @Inject constructor(
         combine(dao.observeAssets(), dao.observeValues()) { assets, values -> toOtherAssets(assets, values) }
             .distinctUntilChanged()
 
-    override suspend fun add(name: String, createdOn: LocalDate, first: OtherAssetValue) = dao.add(
-        asset = OtherAssetEntity(name = name, createdOn = createdOn.toString(), endDate = null),
+    override suspend fun add(name: String, isCash: Boolean, createdOn: LocalDate, first: OtherAssetValue) = dao.add(
+        asset = OtherAssetEntity(name = name, createdOn = createdOn.toString(), endDate = null, isCash = isCash),
         startDate = first.date.toString(),
         amount = first.amount
     )
 
-    override suspend fun update(id: Long, name: String, value: OtherAssetValue?) = dao.update(
+    override suspend fun update(id: Long, name: String, isCash: Boolean, value: OtherAssetValue?) = dao.update(
         id = id,
         name = name,
+        isCash = isCash,
         value = value?.let { OtherAssetValueEntity(assetId = id, date = it.date.toString(), amount = it.amount) }
     )
 
@@ -47,6 +48,7 @@ internal fun toOtherAssets(assets: List<OtherAssetEntity>, values: List<OtherAss
             name = asset.name,
             createdOn = parseStoredDate(asset.createdOn),
             endDate = asset.endDate?.let { parseStoredDate(it) },
+            isCash = asset.isCash,
             values = history.map { OtherAssetValue(parseStoredDate(it.date), it.amount) }.sortedBy { it.date }
         )
     }

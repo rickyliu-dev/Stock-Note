@@ -58,7 +58,7 @@ import com.example.stock.core.data.swing.SwingWithdrawalMarkEntity
         OtherAssetEntity::class,
         OtherAssetValueEntity::class
     ],
-    version = 38,
+    version = 39,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -103,6 +103,7 @@ import com.example.stock.core.data.swing.SwingWithdrawalMarkEntity
         // 35 → 36（改比例不溯及既往）：option_spread 加記錄當時的四個比例、futures_cash_transfer 加 rewardPct；手寫 HedgeMigration35To36，在 HedgeDatabaseModule 加入
         // 36 → 37（維持率直接算進出入金）：margin_record 加 transferIdsAtRecord；手寫 HedgeMigration36To37，在 HedgeDatabaseModule 加入
         // 37 → 38（自己新增其他資產）：新增 other_asset、other_asset_value、total_asset_manual 的 debt 改成可為 null；手寫 HedgeMigration37To38，在 HedgeDatabaseModule 加入
+        // 38 → 39（其他資產「這是現金」）：other_asset 加 isCash；手寫 HedgeMigration38To39，在 HedgeDatabaseModule 加入
     ]
 )
 abstract class HedgeDatabase : RoomDatabase() {

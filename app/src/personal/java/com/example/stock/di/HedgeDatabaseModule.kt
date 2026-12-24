@@ -33,6 +33,7 @@ import com.example.stock.core.data.hedge.HedgeMigration34To35
 import com.example.stock.core.data.hedge.HedgeMigration35To36
 import com.example.stock.core.data.hedge.HedgeMigration36To37
 import com.example.stock.core.data.hedge.HedgeMigration37To38
+import com.example.stock.core.data.hedge.HedgeMigration38To39
 import com.example.stock.core.data.hedge.OtherAssetDao
 import com.example.stock.core.data.hedge.HedgeDecisionLogDao
 import com.example.stock.core.data.hedge.HedgeWithdrawPresetDao
@@ -76,7 +77,7 @@ object HedgeDatabaseModule {
             context,
             HedgeDatabase::class.java,
             HedgeDatabase.DATABASE_NAME
-        ).addMigrations(HedgeMigration9To10, HedgeMigration17To18, HedgeMigration18To19, HedgeMigration19To20, HedgeMigration20To21, HedgeMigration21To22, HedgeMigration22To23, HedgeMigration23To24, HedgeMigration24To25, HedgeMigration25To26, HedgeMigration26To27, HedgeMigration27To28, HedgeMigration28To29, HedgeMigration29To30, HedgeMigration30To31, HedgeMigration31To32, HedgeMigration32To33, HedgeMigration33To34, HedgeMigration34To35, HedgeMigration35To36, HedgeMigration36To37, HedgeMigration37To38).build()
+        ).addMigrations(HedgeMigration9To10, HedgeMigration17To18, HedgeMigration18To19, HedgeMigration19To20, HedgeMigration20To21, HedgeMigration21To22, HedgeMigration22To23, HedgeMigration23To24, HedgeMigration24To25, HedgeMigration25To26, HedgeMigration26To27, HedgeMigration27To28, HedgeMigration28To29, HedgeMigration29To30, HedgeMigration30To31, HedgeMigration31To32, HedgeMigration32To33, HedgeMigration33To34, HedgeMigration34To35, HedgeMigration35To36, HedgeMigration36To37, HedgeMigration37To38, HedgeMigration38To39).build()
 
     @Provides
     fun provideHedgeSymbolConfigDao(database: HedgeDatabase): HedgeSymbolConfigDao =

@@ -15,6 +15,8 @@ data class OtherAssetValue(
  *
  * @param createdOn 在 App 裡新增的那天（當天改金額算更正，見 [SaveOtherAssetUseCase]）
  * @param endDate 從這天起不算（刪除那天）；還在用是 null。刪除後過去的日子照樣算，所以資料留著
+ * @param isCash 「這是現金」（例如生活費）：金額變多變少是存入、花掉，都算出入金，不算賺賠。
+ *   是項目本身的性質，改勾選時以前的日子也照新的算；每天的合計不受影響
  * @param values 每次改的金額，由舊到新，至少一筆；第一筆的日期就是「從哪天開始算」
  */
 data class OtherAsset(
@@ -22,6 +24,7 @@ data class OtherAsset(
     val name: String,
     val createdOn: LocalDate,
     val endDate: LocalDate? = null,
+    val isCash: Boolean = false,
     val values: List<OtherAssetValue>
 ) {
     val startDate: LocalDate get() = values.first().date
@@ -64,12 +67,14 @@ object OtherAssetCalculator {
 
     /**
      * 「扣掉出入金」用：從沒有變成有（開始算的那天、從 0 改成有金額）當成錢放進來，改成 0 當成錢拿走。
-     * 例如把加密貨幣賣掉、錢存進有記的帳戶：這裡 −、帳戶入金 +，兩邊抵掉。其他的金額變動都是漲跌。
+     * 例如把加密貨幣賣掉、錢存進有記的帳戶：這裡 −、帳戶入金 +，兩邊抵掉。
+     * 勾了「這是現金」的，每次金額變動都算；沒勾的，其他變動是漲跌。
      */
     fun flows(assets: List<OtherAsset>): List<TotalAssetFlow> = assets.flatMap { asset ->
         (listOf(0L) + asset.values.map { it.amount }).zip(asset.values) { before, value ->
-            if ((before == 0L) == (value.amount == 0L)) null
-            else TotalAssetFlow(value.date, value.amount - before, TotalAssetFlowKind.OTHER_ASSET)
+            val change = value.amount - before
+            val isFlow = asset.isCash || before == 0L || value.amount == 0L
+            if (change == 0L || !isFlow) null else TotalAssetFlow(value.date, change, TotalAssetFlowKind.OTHER_ASSET)
         }.filterNotNull()
     }
 }
@@ -81,10 +86,10 @@ interface OtherAssetRepository {
     fun observeAll(): Flow<List<OtherAsset>>
 
     /** 新增一項，從 [first] 那天開始算 */
-    suspend fun add(name: String, createdOn: LocalDate, first: OtherAssetValue)
+    suspend fun add(name: String, isCash: Boolean, createdOn: LocalDate, first: OtherAssetValue)
 
-    /** 改名稱；[value] 不是 null 時同一次存金額，那天已經有就覆蓋 */
-    suspend fun update(id: Long, name: String, value: OtherAssetValue?)
+    /** 改名稱和「這是現金」；[value] 不是 null 時同一次存金額，那天已經有就覆蓋 */
+    suspend fun update(id: Long, name: String, isCash: Boolean, value: OtherAssetValue?)
 
     /** 從 [date] 起不算，過去的日子不動 */
     suspend fun stopCounting(id: Long, date: LocalDate)

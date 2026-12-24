@@ -6,6 +6,7 @@ import com.example.stock.core.domain.hedge.fake.FakeFuturesCashTransferRepositor
 import com.example.stock.core.domain.hedge.fake.FakeHedgeClock
 import com.example.stock.core.domain.hedge.fake.FakeOptionSpreadRepository
 import com.example.stock.core.domain.hedge.fake.FakeSpotHoldingsSource
+import com.example.stock.core.domain.hedge.model.SpotAccount
 import com.example.stock.core.domain.totalasset.report.MonthlyAssetReport
 import com.example.stock.core.domain.totalasset.report.ObserveMonthlyAssetReportsUseCase
 import kotlinx.coroutines.flow.Flow
@@ -140,6 +141,67 @@ class OtherAssetChartTest {
         assertEquals(0L, result.adjusted)
     }
 
+    /** 生活費 300,000 → 280,000（24 日），20,000 轉進有記的帳戶 */
+    private val living = stock(listOf(OtherAssetValue(day(18), 300_000L), OtherAssetValue(day(24), 280_000L))).copy(isCash = true)
+
+    @Test
+    fun `現金項目轉一部分進有記的帳戶：扣不扣出入金都剛好抵掉`() {
+        val moved = listOf(auto(18, 1_000_000L), auto(23, 1_000_000L), auto(24, 1_000_000L, cash = 20_000L))
+        val deposit = listOf(TotalAssetFlow(day(24), 20_000L, TotalAssetFlowKind.CASH, accountId = 1L))
+        TotalAssetChartValue.entries.forEach { value ->
+            assertFlat(chart(moved, listOf(living), value, accountFlows = deposit))
+            assertFlat(chart(moved, listOf(living), value, manualEntries = emptyList(), accountFlows = deposit))
+        }
+        // 沒勾的話，扣掉出入金會把轉走的當成賠
+        val unticked = chart(moved, listOf(living.copy(isCash = false)), TotalAssetChartValue.ASSET, accountFlows = deposit)
+        assertEquals(-20_000L, unticked.adjusted)
+    }
+
+    @Test
+    fun `現金項目領薪水、花掉：不扣時照實顯示，扣掉出入金不算賺賠`() {
+        TotalAssetChartValue.entries.forEach { value ->
+            listOf(350_000L, 280_000L).forEach { amount ->
+                val asset = living.copy(values = listOf(OtherAssetValue(day(18), 300_000L), OtherAssetValue(day(24), amount)))
+                val result = chart(flatDays, listOf(asset), value)
+                assertEquals(amount - 300_000L, result.raw)
+                assertEquals(0L, result.adjusted)
+                result.adjustedPercents.forEach { assertEquals(0.0, it, 1e-9) }
+            }
+        }
+    }
+
+    @Test
+    fun `現金項目刪除也不算虧損`() {
+        val deleted = living.copy(values = living.values.take(1), endDate = day(24))
+        TotalAssetChartValue.entries.forEach { value -> assertFlat(chart(flatDays, listOf(deleted), value)) }
+    }
+
+    @Test
+    fun `改「這是現金」不影響每天的合計`() {
+        assertEquals(
+            OtherAssetCalculator.fill(flatDays, listOf(living)),
+            OtherAssetCalculator.fill(flatDays, listOf(living.copy(isCash = false)))
+        )
+    }
+
+    @Test
+    fun `月報：現金項目的增減算出入金，轉進有記的帳戶兩邊抵掉`() = runTest {
+        val spent = december(living, emptyList())
+        assertEquals(-20_000L, spent.netChange)
+        assertEquals(-20_000L, spent.netFlow)
+        assertEquals(0L, spent.netChangeExcludingFlows)
+
+        val moved = december(
+            living,
+            emptyList(),
+            recorded = listOf(auto(18, 1_000_000L), auto(23, 1_000_000L), auto(24, 1_000_000L, cash = 20_000L)),
+            flows = listOf(TotalAssetFlow(day(24), 20_000L, TotalAssetFlowKind.CASH, accountId = 1L))
+        )
+        assertEquals(0L, moved.netChange)
+        assertEquals(0L, moved.netFlow)
+        assertEquals(0L, moved.netChangeExcludingFlows)
+    }
+
     @Test
     fun `開始日選得比較晚：不扣時算上漲，扣掉出入金時當成錢放進來`() {
         val late = stock(listOf(OtherAssetValue(day(24), 300_000L)))
@@ -189,17 +251,24 @@ class OtherAssetChartTest {
         override suspend fun delete(id: Long) = Unit
     }
 
-    private object NoFlows : TotalAssetFlowSource {
-        override fun observeAccountFlows(): Flow<List<TotalAssetFlow>> = flowOf(emptyList())
+    private class FakeFlows(private val flows: List<TotalAssetFlow>) : TotalAssetFlowSource {
+        override fun observeAccountFlows(): Flow<List<TotalAssetFlow>> = flowOf(flows)
     }
 
-    private suspend fun december(asset: OtherAsset, manualEntries: List<TotalAssetManualEntry>): MonthlyAssetReport =
+    private suspend fun december(
+        asset: OtherAsset,
+        manualEntries: List<TotalAssetManualEntry>,
+        recorded: List<TotalAssetSnapshot> = flatDays,
+        flows: List<TotalAssetFlow> = emptyList()
+    ): MonthlyAssetReport =
         ObserveMonthlyAssetReportsUseCase(
-            repository = FakeTotalAssets(flatDays, manualEntries),
-            spotHoldingsSource = FakeSpotHoldingsSource(),
+            repository = FakeTotalAssets(recorded, manualEntries),
+            spotHoldingsSource = FakeSpotHoldingsSource().apply {
+                accounts.value = listOf(SpotAccount(id = 1L, name = "測試", currency = "TWD", cashManagementEnabled = true))
+            },
             debtRepository = NoDebts,
             futuresCashTransferRepository = FakeFuturesCashTransferRepository(),
-            totalAssetFlowSource = NoFlows,
+            totalAssetFlowSource = FakeFlows(flows),
             optionSpreadRepository = FakeOptionSpreadRepository(),
             otherAssetRepository = FakeOtherAssetRepository(listOf(asset)),
             clock = FakeHedgeClock(day(24))

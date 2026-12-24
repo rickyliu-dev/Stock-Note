@@ -1,5 +1,6 @@
 package com.example.stock.core.data.hedge
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
@@ -15,7 +16,10 @@ data class OtherAssetEntity(
     /** 在 App 裡新增的那天，ISO 字串 yyyy-MM-dd */
     val createdOn: String,
     /** 從這天起不算（ISO 字串）；還在用是 null */
-    val endDate: String?
+    val endDate: String?,
+    /** 「這是現金」（v39）：金額增減都算出入金 */
+    @ColumnInfo(defaultValue = "0")
+    val isCash: Boolean = false
 )
 
 /** other_asset_value 表（v38，2026-12-24）：每次改的金額，一項一天一筆；從 date 起一直用到下一筆 */

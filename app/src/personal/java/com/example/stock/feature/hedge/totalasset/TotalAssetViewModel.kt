@@ -283,9 +283,16 @@ class TotalAssetViewModel @Inject constructor(
     }
 
     /** 新增（id = null）或修改一項其他資產（2026-12-24）；不合理時 onResult 收到錯誤訊息 */
-    fun saveOtherAsset(id: Long?, name: String, amountText: String, startDate: LocalDate, onResult: (String?) -> Unit) {
+    fun saveOtherAsset(
+        id: Long?,
+        name: String,
+        amountText: String,
+        startDate: LocalDate,
+        isCash: Boolean,
+        onResult: (String?) -> Unit
+    ) {
         launchHedgeInput(onResult) {
-            saveOtherAssetUseCase(id, name, HedgeInputParser.wholeNumber(amountText, "金額"), startDate)
+            saveOtherAssetUseCase(id, name, HedgeInputParser.wholeNumber(amountText, "金額"), startDate, isCash)
             updateWidget()
         }
     }

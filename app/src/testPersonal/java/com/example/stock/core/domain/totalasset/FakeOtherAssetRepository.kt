@@ -12,13 +12,13 @@ class FakeOtherAssetRepository(initial: List<OtherAsset> = emptyList()) : OtherA
 
     override fun observeAll(): Flow<List<OtherAsset>> = state
 
-    override suspend fun add(name: String, createdOn: LocalDate, first: OtherAssetValue) = state.update { list ->
-        list + OtherAsset(id = (list.maxOfOrNull { it.id } ?: 0L) + 1, name = name, createdOn = createdOn, values = listOf(first))
+    override suspend fun add(name: String, isCash: Boolean, createdOn: LocalDate, first: OtherAssetValue) = state.update { list ->
+        list + OtherAsset(id = (list.maxOfOrNull { it.id } ?: 0L) + 1, name = name, isCash = isCash, createdOn = createdOn, values = listOf(first))
     }
 
-    override suspend fun update(id: Long, name: String, value: OtherAssetValue?) = change(id) { asset ->
+    override suspend fun update(id: Long, name: String, isCash: Boolean, value: OtherAssetValue?) = change(id) { asset ->
         val values = if (value == null) asset.values else asset.values.filter { it.date != value.date } + value
-        asset.copy(name = name, values = values.sortedBy { it.date })
+        asset.copy(name = name, isCash = isCash, values = values.sortedBy { it.date })
     }
 
     override suspend fun stopCounting(id: Long, date: LocalDate) = change(id) { it.copy(endDate = date) }

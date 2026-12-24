@@ -17,9 +17,10 @@ class SaveOtherAssetUseCase @Inject constructor(
 ) {
     /**
      * @param id 要修改的項目；新增時 null
+     * @param isCash 「這是現金」：增減算出入金；修改時改勾選，以前的日子也照新的算
      * @param startDate 從哪天開始算，只有新增時用
      */
-    suspend operator fun invoke(id: Long?, name: String, amount: Long, startDate: LocalDate) {
+    suspend operator fun invoke(id: Long?, name: String, amount: Long, startDate: LocalDate, isCash: Boolean) {
         val today = clock.today()
         val trimmed = name.trim()
         if (trimmed.isEmpty()) throw HedgeInputException("請填名稱")
@@ -31,7 +32,7 @@ class SaveOtherAssetUseCase @Inject constructor(
         }
         if (id == null) {
             if (startDate > today) throw HedgeInputException("開始日不能在今天以後")
-            repository.add(trimmed, createdOn = today, first = OtherAssetValue(startDate, amount))
+            repository.add(trimmed, isCash, createdOn = today, first = OtherAssetValue(startDate, amount))
             return
         }
         val current = active.firstOrNull { it.id == id } ?: throw HedgeInputException("這個項目已經刪掉了")
@@ -40,7 +41,7 @@ class SaveOtherAssetUseCase @Inject constructor(
             current.createdOn == today -> OtherAssetValue(current.startDate, amount)
             else -> OtherAssetValue(today, amount)
         }
-        repository.update(id, trimmed, value)
+        repository.update(id, trimmed, isCash, value)
     }
 }
 

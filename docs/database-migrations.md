@@ -86,6 +86,7 @@
 | 36 | 改比例不溯及既往（手寫 `HedgeMigration35To36`，2026-12-23）：欄位都是 INTEGER、可為 null。option_spread 加 takeProfitSpendBp（記錄取利當時的可花比例）、rentKeepBp、rentBuyBackBp、reserveSpendBp（記錄平倉當時的租金留存、租金買回、退回的預留金可花比例）。舊資料：已取利的補 5000，已平倉的補 3333／3333，**不看 option_rent_config 現在的值**（可能已經改過）；reserveSpendBp 一律留 null，代表舊規則（退回的預留金和租金一起分三份）。futures_cash_transfer 加 rewardPct（空單取利當時的 X，0–100），舊的從 獎勵 ÷ 出金 四捨五入推回來，一般出入金是 null。還原舊備份時走同一個遷移。原本的欄位都不動。`36.json` 第一次編譯時產生，要一起 commit |
 | 37 | 維持率直接算進出入金（手寫 `HedgeMigration36To37`，2026-12-23）：margin_record 加 transferIdsAtRecord（TEXT，可為 null）：輸入維持率時已經記在 App 裡的期貨出入金 id，逗號分隔，沒有就是空字串。舊紀錄是 null，改用 netTransfersAtRecord 相減。原本的欄位都不動。`37.json` 第一次編譯時產生，要一起 commit |
 | 38 | 自己新增其他資產（手寫 `HedgeMigration37To38`，2026-12-24）：新增 other_asset（id 自動產生、name、createdOn ISO、endDate ISO 可為 null，刪除時只填 endDate）與 other_asset_value（主鍵 assetId＋date ISO、amount 元；從 date 起一直用到下一筆，最早那筆就是「從哪天開始算」），不建外鍵，升級後是空表。total_asset_snapshot 不動，其他資產在讀的時候才加到自動紀錄上。total_asset_manual 重建一次，debt 改成可為 null（null = 沒填，用負債紀錄推回那天），舊資料照抄，0 還是 0。`38.json` 第一次編譯時產生，要一起 commit |
+| 39 | 其他資產「這是現金」（手寫 `HedgeMigration38To39`，2026-12-24）：other_asset 加 isCash（INTEGER 0／1，預設 0）。已經有的項目都是沒勾，其他欄位和金額不動。`39.json` 第一次編譯時產生，要一起 commit |
 
 - 表與表之間不建外鍵（用代碼對應）：刪除契約設定前由 `DeleteFuturesContractSpecUseCase` 檢查有沒有部位在用。
 - `futures_contract_spec` 的四筆預設契約不是在遷移時寫入，而是 `FuturesContractSpecRepositoryImpl` 開始觀察前「表是空的才寫入」，

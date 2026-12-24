@@ -50,7 +50,14 @@ internal fun OtherAssetSection(
     assets: List<OtherAsset>,
     today: LocalDate,
     defaultStartDate: LocalDate,
-    onSave: (id: Long?, name: String, amountText: String, startDate: LocalDate, onResult: (String?) -> Unit) -> Unit,
+    onSave: (
+        id: Long?,
+        name: String,
+        amountText: String,
+        startDate: LocalDate,
+        isCash: Boolean,
+        onResult: (String?) -> Unit
+    ) -> Unit,
     onDelete: (id: Long, includePast: Boolean) -> Unit
 ) {
     var adding by rememberSaveable { mutableStateOf(false) }
@@ -73,7 +80,7 @@ internal fun OtherAssetSection(
             HedgeLabelValue(asset.name, HedgeFormat.money(asset.latest.amount))
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "${asset.latest.date} 起的金額",
+                    "${asset.latest.date} 起的金額" + if (asset.isCash) "・現金" else "",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f)
@@ -116,16 +123,24 @@ private fun OtherAssetDialog(
     today: LocalDate,
     defaultStartDate: LocalDate,
     onDismiss: () -> Unit,
-    onConfirm: (id: Long?, name: String, amountText: String, startDate: LocalDate, onResult: (String?) -> Unit) -> Unit
+    onConfirm: (
+        id: Long?,
+        name: String,
+        amountText: String,
+        startDate: LocalDate,
+        isCash: Boolean,
+        onResult: (String?) -> Unit
+    ) -> Unit
 ) {
     var name by rememberSaveable { mutableStateOf(editing?.name.orEmpty()) }
     var amountText by rememberSaveable { mutableStateOf(editing?.latest?.amount?.toString().orEmpty()) }
     var startDate by rememberSaveable(stateSaver = LocalDateSaver) { mutableStateOf(editing?.startDate ?: defaultStartDate) }
+    var isCash by rememberSaveable { mutableStateOf(editing?.isCash ?: false) }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
 
     InputDialog(
         onDismiss = onDismiss,
-        input = listOf(name, amountText, startDate),
+        input = listOf(name, amountText, startDate, isCash),
         title = { Text(if (editing == null) "新增其他資產" else "修改其他資產") },
         text = {
             Column(
@@ -146,6 +161,9 @@ private fun OtherAssetDialog(
                     label = "金額（元）",
                     supportingText = "換成台幣的總額，沒改就每天沿用"
                 )
+                CheckRow(text = "這是現金", checked = isCash, onCheckedChange = { isCash = it; error = null })
+                HedgeHint("生活費這種會存入、花掉的錢才勾：增減算出入金，不算賺賠。")
+                if (editing != null && isCash != editing.isCash) HedgeHint("改勾選後，以前的增減也會照新的算；每天的合計不變。")
                 when {
                     editing == null -> {
                         HedgeDateField(label = "從哪天開始算", date = startDate, onDateChange = { startDate = it; error = null })
@@ -153,6 +171,8 @@ private fun OtherAssetDialog(
                     }
                     editing.createdOn == today ->
                         HedgeHint("今天才新增的，改金額會從 ${editing.startDate} 起都用新的數字。")
+                    isCash ->
+                        HedgeHint("新的金額從今天起算，之前的日子不變。")
                     else ->
                         HedgeHint("新的金額從今天起算，之前的日子不變，差額算漲跌。錢都轉走或花完就改成 0，「扣掉出入金」不會算成賠。")
                 }
@@ -162,7 +182,7 @@ private fun OtherAssetDialog(
         confirmButton = {
             TextButton(
                 onClick = {
-                    onConfirm(editing?.id, name, amountText, startDate) { result ->
+                    onConfirm(editing?.id, name, amountText, startDate, isCash) { result ->
                         if (result == null) onDismiss() else error = result
                     }
                 }
@@ -196,16 +216,7 @@ private fun DeleteOtherAssetDialog(
                 if (!includePast && asset.latest.amount > 0L) {
                     HedgeHint("如果是賣掉後把錢存進有記的帳戶，先把金額改成 0 再刪，資產才不會多算那筆入金。")
                 }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .toggleable(value = includePast, role = Role.Checkbox, onValueChange = { includePast = it })
-                        .padding(vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Checkbox(checked = includePast, onCheckedChange = null)
-                    Text("連過去一起刪（加錯的時候用）", modifier = Modifier.padding(start = 8.dp))
-                }
+                CheckRow(text = "連過去一起刪（加錯的時候用）", checked = includePast, onCheckedChange = { includePast = it })
             }
         },
         confirmButton = {
@@ -217,4 +228,19 @@ private fun DeleteOtherAssetDialog(
             TextButton(onClick = onDismiss) { Text("取消") }
         }
     )
+}
+
+/** 一列勾選：整列都能點 */
+@Composable
+private fun CheckRow(text: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(value = checked, role = Role.Checkbox, onValueChange = onCheckedChange)
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Checkbox(checked = checked, onCheckedChange = null)
+        Text(text, modifier = Modifier.padding(start = 8.dp))
+    }
 }

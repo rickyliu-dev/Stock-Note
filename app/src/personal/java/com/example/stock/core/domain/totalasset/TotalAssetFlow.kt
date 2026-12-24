@@ -29,7 +29,7 @@ enum class TotalAssetFlowKind {
     /** 期貨出入金：期貨入金（+）、期貨出金（−）；另一邊的現金帳戶那筆也會記，帳戶有選時兩邊抵掉 */
     FUTURES,
 
-    /** 其他資產（2026-12-24）：開始算、從 0 改成有金額（+），改成 0（−）；見 [OtherAssetCalculator.flows] */
+    /** 其他資產（2026-12-24）：開始算、從 0 改成有金額（+），改成 0（−）；勾了「這是現金」的每次增減都算；見 [OtherAssetCalculator.flows] */
     OTHER_ASSET
 }
 

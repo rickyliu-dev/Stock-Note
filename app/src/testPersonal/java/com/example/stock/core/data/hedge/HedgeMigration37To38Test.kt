@@ -87,8 +87,8 @@ class HedgeMigration37To38Test {
         fun date(d: Int) = LocalDate(2026, 12, d)
         assertEquals(
             listOf(
-                OtherAsset(1, "生活費", date(24), null, listOf(OtherAssetValue(date(18), 100), OtherAssetValue(date(31), 300))),
-                OtherAsset(3, "已刪除", date(20), date(24), listOf(OtherAssetValue(date(20), 5)))
+                OtherAsset(1, "生活費", date(24), null, values = listOf(OtherAssetValue(date(18), 100), OtherAssetValue(date(31), 300))),
+                OtherAsset(3, "已刪除", date(20), date(24), values = listOf(OtherAssetValue(date(20), 5)))
             ),
             toOtherAssets(assets, values)
         )
