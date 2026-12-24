@@ -87,8 +87,9 @@ fun DebtsContent(
     ) {
         HedgeSectionCard(title = "合計") {
             HedgeLabelValue("負債合計", HedgeFormat.money(uiState.totalDebt), emphasized = true)
+            if (uiState.pledgeInterest > 0L) HedgeLabelValue("其中質押未付利息", HedgeFormat.money(uiState.pledgeInterest))
             HedgeLabelValue("這個月要付", HedgeFormat.money(uiState.monthlyOutflow))
-            HedgeHint("這個月要付 = 貸款月付金＋質押利息；「整體資產」分頁會用負債合計算淨值。")
+            HedgeHint("這個月要付 = 貸款月付金＋質押一個月約多少利息；「整體資產」分頁會用負債合計算淨值。")
         }
         HedgeSectionCard(title = "質押") {
             if (uiState.pledges.isEmpty()) HedgeHint("還沒有質押公司。先新增公司，再在下面新增質押。")
@@ -104,6 +105,7 @@ fun DebtsContent(
             }
             OutlinedButton(onClick = { companyDialogId = 0L }, modifier = Modifier.fillMaxWidth()) { Text("新增質押公司") }
             if (uiState.pledges.isNotEmpty()) {
+                HedgeHint("質押利息每天算：借款 × 年利率 ÷ 365，借款日隔天看到第一天的利息，沒繳就累計進負債。維持率只看借款，不含利息。")
                 HedgeHint("整合 = 全部質押股票市值 ÷ 全部借款；單筆 = 每一筆各自算。提醒和通知照選的算。")
             }
             HedgeHint(
@@ -119,7 +121,7 @@ fun DebtsContent(
             }
         }
         HedgeHint(
-            "點一筆可以修改或刪除。利率變了：點那筆貸款，按「新增利率調整」，填生效日和新利率，月付金和預計繳完會跟著重算。" +
+            "點一筆可以修改或刪除。利率變了：點那筆，按「新增利率調整」，填生效日和新利率，之前的不會重算；貸款的月付金和預計繳完會跟著變。質押利息繳掉了、或和券商不一樣：點那筆質押，按「新增未付利息校正」。" +
                 "剩餘本金和銀行不一樣：點那筆貸款，按「新增剩餘本金校正」，填銀行顯示的數字和日期，每一期都可以校正。" +
                 "提前還款或只知道現在剩多少時：把本金改成現在的剩餘、撥款日改成最近一次繳款日、期數改成剩下的期數、年利率填現在的（舊的利率調整要先刪掉）。" +
                 "改負債只會重算今天的整體資產，之前存的點不動。"
@@ -269,6 +271,7 @@ private fun PledgeCompanySection(
         }
         group.company.defaultRatePpm?.let { HedgeLabelValue("預設年利率", ratePercent(it)) }
         if (group.hasMany) HedgeLabelValue("借款合計", HedgeFormat.money(group.totalLoan), emphasized = true)
+        if (group.hasMany && group.totalInterest > 0L) HedgeLabelValue("未付利息合計", HedgeFormat.money(group.totalInterest))
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -353,8 +356,10 @@ private fun PledgeItem(row: DebtRow, title: String?, showAlert: Boolean, onClick
     ) {
         title?.let { Text(it, style = MaterialTheme.typography.titleSmall) }
         HedgeLabelValue("借款", HedgeFormat.money(record.principal), emphasized = true)
-        HedgeLabelValue("年利率", ratePercent(record.annualRatePpm))
+        HedgeLabelValue("年利率", ratePercent(row.currentRatePpm))
+        PledgeRateHints(row)
         HedgeLabelValue("每月利息約", HedgeFormat.money(row.monthly ?: 0L))
+        PledgeInterest(row)
         HedgeLabelValue("借款日", record.startDate.toString())
         val symbol = record.pledgedSymbol
         val shares = record.pledgedShares
@@ -374,6 +379,25 @@ private fun PledgeItem(row: DebtRow, title: String?, showAlert: Boolean, onClick
         }
         if (row.notStarted) HedgeHint("借款日還沒到，今天先不算進負債。")
         if (record.note.isNotBlank()) HedgeHint(record.note)
+    }
+}
+
+/** 質押的利率調整（2026-12-24）：已經生效的和還沒生效的 */
+@Composable
+private fun PledgeRateHints(row: DebtRow) {
+    row.lastRateChange?.let {
+        HedgeHint("${it.effectiveDate} 起調整（借款時 ${ratePercent(row.record.annualRatePpm)}）")
+    }
+    row.upcomingRateChange?.let { HedgeHint("${it.effectiveDate} 起會改成 ${ratePercent(it.annualRatePpm)}") }
+}
+
+/** 累計的未付利息（2026-12-24）；借款日還沒到時不顯示 */
+@Composable
+private fun PledgeInterest(row: DebtRow) {
+    val pledge = row.pledge ?: return
+    HedgeLabelValue("未付利息", HedgeFormat.money(pledge.accruedInterest))
+    pledge.lastCorrection?.let {
+        HedgeHint("從 ${it.date} 校正的 ${HedgeFormat.money(it.balance)} 接著每天累計")
     }
 }
 
@@ -397,6 +421,8 @@ private fun CollateralItem(row: DebtRow, title: String?, isSeparate: Boolean, on
             HedgeLabelValue("股票市值", HedgeFormat.money(value))
         }
         HedgeLabelValue("質押日", record.startDate.toString())
+        // 借款還清但利息還沒繳的，留著到校正成 0
+        if ((row.pledge?.accruedInterest ?: 0L) > 0L) PledgeInterest(row)
         if (isSeparate) HedgeHint("這家選「單筆」，擔保品不會拉高其他筆的維持率；要一起算就改選「整合」。")
         if (row.notStarted) HedgeHint("質押日還沒到，今天先不算進維持率。")
         if (record.note.isNotBlank()) HedgeHint(record.note)

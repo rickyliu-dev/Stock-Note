@@ -28,8 +28,10 @@ import com.example.stock.core.domain.debt.DebtRecord
 import com.example.stock.core.domain.debt.DebtType
 import com.example.stock.core.domain.debt.DebtValidator
 import com.example.stock.core.domain.debt.InterestMethod
+import com.example.stock.core.domain.debt.PledgeCalculator
 import com.example.stock.core.domain.debt.PledgeCompany
 import com.example.stock.core.domain.debt.PledgeRatioMode
+import com.example.stock.core.domain.debt.PrincipalChange
 import com.example.stock.core.domain.debt.RateChange
 import com.example.stock.core.ui.component.dialog.InputDialog
 import com.example.stock.core.ui.component.jsonSaver
@@ -91,7 +93,7 @@ fun DebtDialog(
                         DebtType.entries.forEach { option ->
                             SelectChip(
                                 selected = form.type == option,
-                                onClick = { update(form.copy(type = option)) },
+                                onClick = { update(form.withType(option)) },
                                 label = { Text(option.label) }
                             )
                         }
@@ -103,7 +105,7 @@ fun DebtDialog(
                     if (noLoan) {
                         "只把股票壓進去、沒有借款：不算負債也沒有利息，會拉高這家的整合維持率。借款還清但股票還押著時，也選這個。"
                     } else if (isPledge) {
-                        "股票質押：只繳利息，借款金額不會自己變少。還一部分或再借時，直接改借款金額。"
+                        "股票質押：利息從借款日起每天算，沒繳就累計進負債。還一部分或再借時，直接改借款金額。"
                     } else {
                         "信貸、學貸、親友借款等固定利率的貸款：撥款日之後每月同一天繳一期，剩餘本金照攤還自動算。"
                     }
@@ -143,12 +145,19 @@ fun DebtDialog(
                         onValueChange = { update(form.copy(principalText = it)) },
                         label = if (isPledge) "目前借款金額（元）" else "原始本金（元）"
                     )
+                }
+                if (form.principalEdited && today >= form.startDate) PrincipalEditSection(form, today, onChange = ::update)
+                if (!noLoan) {
                     HedgeNumberField(
                         value = form.rateText,
                         onValueChange = { update(form.copy(rateText = it)) },
-                        label = if (!isPledge && form.rateChanges.isNotEmpty()) "撥款時年利率（%）" else "年利率（%）",
+                        label = when {
+                            form.rateChanges.isEmpty() -> "年利率（%）"
+                            isPledge -> "借款時年利率（%）"
+                            else -> "撥款時年利率（%）"
+                        },
                         decimal = true,
-                        supportingText = if (isPledge) "例如 2.4 或 0.775（最多四位小數）；不算利息填 0；利率變了直接改" else "例如 2.4 或 0.775（最多四位小數）；不算利息填 0；之後利率變了在下面新增調整"
+                        supportingText = "例如 2.4 或 0.775（最多四位小數）；不算利息填 0；之後利率變了在下面新增調整"
                     )
                 }
                 HedgeDateField(
@@ -171,6 +180,30 @@ fun DebtDialog(
                         label = if (noLoan) "質押股數（1 張 = 1000 股）" else "質押股數（選填，1 張 = 1000 股）",
                         supportingText = if (noLoan) null else "代號和股數都填，才算得出維持率"
                     )
+                    if (form.hasPledgeInterest) {
+                        RateChangesSection(
+                            type = DebtType.PLEDGE,
+                            changes = form.rateChanges,
+                            startDate = form.startDate,
+                            today = today,
+                            draft = form.rateChangeDraft,
+                            onChange = { changes, draft -> update(form.copy(rateChanges = changes, rateChangeDraft = draft)) }
+                        )
+                        CorrectionsSection(
+                            type = DebtType.PLEDGE,
+                            corrections = form.balanceCorrections,
+                            startDate = form.startDate,
+                            today = today,
+                            draft = form.correctionDraft,
+                            onChange = { corrections, draft ->
+                                update(form.copy(balanceCorrections = corrections, correctionDraft = draft))
+                            }
+                        )
+                        PrincipalChangesSection(
+                            changes = form.principalChanges,
+                            onChange = { update(form.copy(principalChanges = it)) }
+                        )
+                    }
                 } else {
                     HedgeNumberField(
                         value = form.termText,
@@ -201,6 +234,7 @@ fun DebtDialog(
                         }
                     )
                     RateChangesSection(
+                        type = DebtType.LOAN,
                         changes = form.rateChanges,
                         startDate = form.startDate,
                         today = today,
@@ -208,6 +242,7 @@ fun DebtDialog(
                         onChange = { changes, draft -> update(form.copy(rateChanges = changes, rateChangeDraft = draft)) }
                     )
                     CorrectionsSection(
+                        type = DebtType.LOAN,
                         corrections = form.balanceCorrections,
                         startDate = form.startDate,
                         today = today,
@@ -281,13 +316,23 @@ private fun PledgeCompanyPicker(
 /** 填到一半就先算給你看，方便和銀行的數字對；還沒填好時不顯示。利率調整、本金校正填到一半時先不算那筆 */
 @Composable
 private fun DebtPreview(form: DebtForm, today: LocalDate) {
-    val record = previewRecord(form) ?: previewRecord(form.withoutDrafts()) ?: return
+    val record = previewRecord(form, today) ?: previewRecord(form.withoutDrafts(), today) ?: return
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         when (record.type) {
-            DebtType.PLEDGE -> if (!record.isCollateralOnly) Text(
-                "每月利息約 ${HedgeFormat.money(DebtCalculator.pledgeMonthlyInterest(record))}",
-                style = MaterialTheme.typography.bodyMedium
-            )
+            DebtType.PLEDGE -> {
+                if (!record.isCollateralOnly) {
+                    Text(
+                        "每月利息約 ${HedgeFormat.money(DebtCalculator.pledgeMonthlyInterest(record, today))}",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+                if (form.hasPledgeInterest && today >= record.startDate) {
+                    Text(
+                        "到今天未付利息 ${HedgeFormat.money(PledgeCalculator.statusOn(record, today).accruedInterest)}",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+            }
             DebtType.LOAN -> {
                 val status = DebtCalculator.loanStatus(record, today)
                 val payment = status.payment
@@ -312,21 +357,70 @@ private fun DebtPreview(form: DebtForm, today: LocalDate) {
     }
 }
 
-private fun previewRecord(form: DebtForm): DebtRecord? = try {
-    DebtValidator.normalize(form.parse())
+private fun previewRecord(form: DebtForm, today: LocalDate): DebtRecord? = try {
+    DebtValidator.normalize(form.parse(today = today))
 } catch (e: IllegalArgumentException) {
     // HedgeInputException 也是 IllegalArgumentException
     null
 }
 
+/** 修改質押的借款金額時（2026-12-24）：問是還款／再借（之前的利息照舊），還是更正填錯的（利息重算） */
+@Composable
+private fun PrincipalEditSection(form: DebtForm, today: LocalDate, onChange: (DebtForm) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("為什麼改借款金額？", style = MaterialTheme.typography.titleSmall)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(false to "還款或再借", true to "更正填錯的").forEach { (option, label) ->
+                SelectChip(
+                    selected = form.principalIsFix == option,
+                    onClick = { onChange(form.copy(principalIsFix = option)) },
+                    label = { Text(label) }
+                )
+            }
+        }
+        if (form.principalIsFix) {
+            HedgeHint("之前的利息會用新的金額重算。")
+        } else {
+            HedgeDateField(
+                label = "從哪天起",
+                date = form.principalChangeDate ?: today,
+                onDateChange = { onChange(form.copy(principalChangeDate = it)) }
+            )
+            HedgeHint("這天之前的利息照原本的 ${HedgeFormat.money(form.savedPrincipal ?: 0L)} 算，這天起用新的金額。")
+        }
+    }
+}
+
+/** 質押還款、再借的紀錄（2026-12-24）：改借款金額時自動多一筆，記錯了可以刪；沒有時不顯示 */
+@Composable
+private fun PrincipalChangesSection(changes: List<PrincipalChange>, onChange: (List<PrincipalChange>) -> Unit) {
+    if (changes.isEmpty()) return
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("還款、再借紀錄", style = MaterialTheme.typography.titleSmall)
+        changes.forEach { change ->
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "${change.date} 之前借 ${HedgeFormat.money(change.before)}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(onClick = { onChange(changes - change) }) { Text("刪除") }
+            }
+        }
+        HedgeHint("只用來算之前的利息；刪掉一筆，那段利息會改用後來的金額算。")
+    }
+}
+
 /**
- * 貸款的利率調整清單（2026-12-20）：每筆可以刪，按「新增利率調整」填生效日、新利率、月付金（選填）。
+ * 利率調整清單（貸款 2026-12-20，質押 2026-12-24）：每筆可以刪，按「新增利率調整」填生效日、新利率；
+ * 貸款還可以填月付金（選填）。
  * 只改對話框裡的表單，按「儲存」才存。
  *
  * @param draft 正在填的那筆，放在表單裡（2026-12-23）：沒按「加入」就按「儲存」也會一起存
  */
 @Composable
 private fun RateChangesSection(
+    type: DebtType,
     changes: List<RateChange>,
     startDate: LocalDate,
     today: LocalDate,
@@ -346,8 +440,12 @@ private fun RateChangesSection(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    "${change.effectiveDate} 起 ${ratePercent(change.annualRatePpm)}，月付金" +
-                        (change.monthlyPayment?.let { " ${HedgeFormat.money(it)}" } ?: "自動算"),
+                    if (type == DebtType.PLEDGE) {
+                        "${change.effectiveDate} 起 ${ratePercent(change.annualRatePpm)}"
+                    } else {
+                        "${change.effectiveDate} 起 ${ratePercent(change.annualRatePpm)}，月付金" +
+                            (change.monthlyPayment?.let { " ${HedgeFormat.money(it)}" } ?: "自動算")
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.weight(1f)
                 )
@@ -378,13 +476,17 @@ private fun RateChangesSection(
                 label = "新的年利率（%）",
                 decimal = true
             )
-            HedgeNumberField(
-                value = draft.paymentText,
-                onValueChange = { updateDraft(draft.copy(paymentText = it)) },
-                label = "調整後的月付金（元，選填）",
-                supportingText = "留空就用剩餘本金和剩下的期數重算；和銀行通知單不同時填銀行的數字"
-            )
-            HedgeHint("繳款日在生效日之後的那一期開始用新利率，不按天數拆算。")
+            if (type == DebtType.PLEDGE) {
+                HedgeHint("從生效日那天起每天用新利率算，之前的利息不變。")
+            } else {
+                HedgeNumberField(
+                    value = draft.paymentText,
+                    onValueChange = { updateDraft(draft.copy(paymentText = it)) },
+                    label = "調整後的月付金（元，選填）",
+                    supportingText = "留空就用剩餘本金和剩下的期數重算；和銀行通知單不同時填銀行的數字"
+                )
+                HedgeHint("繳款日在生效日之後的那一期開始用新利率，不按天數拆算。")
+            }
             draftError?.let { HedgeHint(it, isError = true) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(
@@ -404,25 +506,35 @@ private fun RateChangesSection(
 }
 
 /**
- * 貸款的剩餘本金校正清單（2026-12-22）：銀行顯示的剩餘本金，每一期都可以填一筆。
- * 那天以前到期的期數算已繳，從校正的數字接著往下算。只改對話框裡的表單，按「儲存」才存。
+ * 校正清單。貸款（2026-12-22）：銀行顯示的剩餘本金，每一期都可以填一筆，那天以前到期的期數算已繳，從校正的數字接著往下算。
+ * 質押（2026-12-24）：券商顯示的未付利息，從那天起接著每天累計；繳掉了填 0。
+ * 只改對話框裡的表單，按「儲存」才存。
  *
  * @param draft 正在填的那筆，放在表單裡（2026-12-23）：沒按「加入」就按「儲存」也會一起存
  */
 @Composable
 private fun CorrectionsSection(
+    type: DebtType,
     corrections: List<BalanceCorrection>,
     startDate: LocalDate,
     today: LocalDate,
     draft: CorrectionForm?,
     onChange: (corrections: List<BalanceCorrection>, draft: CorrectionForm?) -> Unit
 ) {
+    val isPledge = type == DebtType.PLEDGE
+    val name = if (isPledge) "未付利息校正" else "剩餘本金校正"
     var draftError by rememberSaveable { mutableStateOf<String?>(null) }
 
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text("剩餘本金校正", style = MaterialTheme.typography.titleSmall)
+        Text(name, style = MaterialTheme.typography.titleSmall)
         if (corrections.isEmpty()) {
-            HedgeHint("還沒有校正，剩餘本金照攤還自己算。和銀行的數字不一樣時可以校正。")
+            HedgeHint(
+                if (isPledge) {
+                    "還沒有校正，利息從借款日起每天累計。繳了利息、或和券商的數字不一樣時可以校正。"
+                } else {
+                    "還沒有校正，剩餘本金照攤還自己算。和銀行的數字不一樣時可以校正。"
+                }
+            )
         }
         corrections.forEach { correction ->
             Row(
@@ -430,7 +542,7 @@ private fun CorrectionsSection(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    "${correction.date} 剩 ${HedgeFormat.money(correction.balance)}",
+                    "${correction.date} ${if (isPledge) "未付利息" else "剩"} ${HedgeFormat.money(correction.balance)}",
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.weight(1f)
                 )
@@ -444,7 +556,7 @@ private fun CorrectionsSection(
                     draftError = null
                 },
                 modifier = Modifier.fillMaxWidth()
-            ) { Text("新增剩餘本金校正") }
+            ) { Text("新增$name") }
         } else {
             fun updateDraft(next: CorrectionForm) {
                 onChange(corrections, next)
@@ -458,15 +570,17 @@ private fun CorrectionsSection(
             HedgeNumberField(
                 value = draft.balanceText,
                 onValueChange = { updateDraft(draft.copy(balanceText = it)) },
-                label = "銀行顯示的剩餘本金（元）"
+                label = if (isPledge) "券商顯示的未付利息（元），繳掉了填 0" else "銀行顯示的剩餘本金（元）"
             )
-            HedgeHint("這天以前（含當天）到期的期數算已繳，之後從這個數字接著算。")
+            HedgeHint(
+                if (isPledge) "從這天起接著每天累計，之前的不再算。" else "這天以前（含當天）到期的期數算已繳，之後從這個數字接著算。"
+            )
             draftError?.let { HedgeHint(it, isError = true) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(
                     onClick = {
                         try {
-                            onChange(corrections.withCorrection(draft.parse(startDate)), null)
+                            onChange(corrections.withCorrection(draft.parse(startDate, type)), null)
                         } catch (e: IllegalArgumentException) {
                             // HedgeInputException 也是 IllegalArgumentException
                             draftError = e.message

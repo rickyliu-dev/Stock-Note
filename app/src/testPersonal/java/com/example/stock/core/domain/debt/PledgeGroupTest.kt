@@ -104,7 +104,8 @@ class PledgeGroupTest {
         val combined = groups(pledge(1), collateral).single().combined
         assertEquals(300.0, combined.percent!!, 1e-9)
         assertFalse(combined.hasOnlyCollateral)
-        assertEquals(100_000L, DebtCalculator.totalDebt(listOf(pledge(1), collateral), today))
+        // 只多 pledge(1) 自己 356 天的利息，擔保品沒有利息
+        assertEquals(102_926L, DebtCalculator.totalDebt(listOf(pledge(1), collateral), today))
         assertEquals(250L, DebtCalculator.monthlyOutflow(listOf(pledge(1), collateral), today))
         assertNull(DebtCalculator.pledgeMaintenancePercent(collateral, 40.0))
     }

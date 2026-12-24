@@ -5,7 +5,7 @@
 | 資料庫 | 手機上的檔名 | 存在於 | 目前版本 |
 |---|---|---|---|
 | `StockDatabase`（核心） | `stock_database` | basic、personal | 29 |
-| `HedgeDatabase`（避險，`src/personal`） | `hedge_database` | 只有 personal | 35 |
+| `HedgeDatabase`（避險，`src/personal`） | `hedge_database` | 只有 personal | 41 |
 | `MarketCacheDatabase`（市場資料快取） | `market_cache` | basic、personal | 2 |
 
 下面的規範三個資料庫都適用。
@@ -88,6 +88,7 @@
 | 38 | 自己新增其他資產（手寫 `HedgeMigration37To38`，2026-12-24）：新增 other_asset（id 自動產生、name、createdOn ISO、endDate ISO 可為 null，刪除時只填 endDate）與 other_asset_value（主鍵 assetId＋date ISO、amount 元；從 date 起一直用到下一筆，最早那筆就是「從哪天開始算」），不建外鍵，升級後是空表。total_asset_snapshot 不動，其他資產在讀的時候才加到自動紀錄上。total_asset_manual 重建一次，debt 改成可為 null（null = 沒填，用負債紀錄推回那天），舊資料照抄，0 還是 0。`38.json` 第一次編譯時產生，要一起 commit |
 | 39 | 其他資產「這是現金」（手寫 `HedgeMigration38To39`，2026-12-24）：other_asset 加 isCash（INTEGER 0／1，預設 0）。已經有的項目都是沒勾，其他欄位和金額不動。`39.json` 第一次編譯時產生，要一起 commit |
 | 40 | 虧損準備歸零（手寫 `HedgeMigration39To40`，2026-12-24）：新增 option_reserve_clear（id 自動產生、date ISO、amount 元，歸零當時的餘額）。升級後是空表，不會自己歸零；其他表不動。`40.json` 第一次編譯時產生，要一起 commit |
+| 41 | 質押每日計息（手寫 `HedgeMigration40To41`，2026-12-24）：新增 pledge_principal_change（id 自動產生、debtId、date ISO、before 元＝這天之前的借款金額），還款或再借時才會多一筆。升級後是空表。loan_rate_change、loan_balance_correction 的欄位不變，質押也開始使用（balance 是未付利息）；其他表不動。`41.json` 第一次編譯時產生，要一起 commit |
 
 - 表與表之間不建外鍵（用代碼對應）：刪除契約設定前由 `DeleteFuturesContractSpecUseCase` 檢查有沒有部位在用。
 - `futures_contract_spec` 的四筆預設契約不是在遷移時寫入，而是 `FuturesContractSpecRepositoryImpl` 開始觀察前「表是空的才寫入」，

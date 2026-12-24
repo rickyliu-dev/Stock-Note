@@ -57,6 +57,7 @@ class DebtsViewModel @Inject constructor(
             companies = companies,
             loans = rows.filter { it.record.type == DebtType.LOAN },
             totalDebt = DebtCalculator.totalDebt(records, today),
+            pledgeInterest = rows.sumOf { it.pledge?.accruedInterest ?: 0L },
             monthlyOutflow = DebtCalculator.monthlyOutflow(records, today),
             thresholds = thresholds
         )
@@ -66,7 +67,7 @@ class DebtsViewModel @Inject constructor(
 
     /** id = 0 新增，否則修改 */
     fun save(id: Long, form: DebtForm, onResult: (String?) -> Unit) {
-        launchHedgeInput(onResult) { saveDebt(form.parse(id)) }
+        launchHedgeInput(onResult) { saveDebt(form.parse(id, clock.today())) }
     }
 
     /** 存兩條維持率提醒線（整數 %）；不合理時 onResult 收到錯誤訊息 */

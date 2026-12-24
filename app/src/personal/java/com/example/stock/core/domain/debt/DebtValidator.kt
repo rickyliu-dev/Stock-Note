@@ -30,17 +30,19 @@ object DebtValidator {
                 if (record.isCollateralOnly && symbol == null) {
                     throw HedgeInputException("沒有借款時，質押股票代號和股數一定要填")
                 }
+                // 從來沒借過就沒有利率和利息；借過、還清的要留著，之前的利息才算得出來
+                val neverBorrowed = record.isCollateralOnly && record.principalChanges.isEmpty()
                 record.copy(
                     name = name,
-                    // 沒有借款就沒有利率，之後再借時重新填
-                    annualRatePpm = if (record.isCollateralOnly) 0L else record.annualRatePpm,
+                    annualRatePpm = if (neverBorrowed) 0L else record.annualRatePpm,
                     termMonths = null,
                     monthlyPayment = null,
                     pledgedSymbol = symbol,
                     pledgedShares = shares,
                     note = record.note.trim(),
-                    rateChanges = emptyList(),
-                    balanceCorrections = emptyList(),
+                    rateChanges = if (neverBorrowed) emptyList() else normalizeRateChanges(record).map { it.copy(monthlyPayment = null) },
+                    balanceCorrections = if (neverBorrowed) emptyList() else normalizeCorrections(record),
+                    principalChanges = normalizePrincipalChanges(record),
                     interestMethod = InterestMethod.MONTHLY
                 )
             }
@@ -56,6 +58,7 @@ object DebtValidator {
                     pledgedSymbol = null,
                     pledgedShares = null,
                     pledgeCompanyId = null,
+                    principalChanges = emptyList(),
                     note = record.note.trim(),
                     rateChanges = normalizeRateChanges(record),
                     balanceCorrections = normalizeCorrections(record)
@@ -77,7 +80,7 @@ object DebtValidator {
     /** 檢查一筆利率調整；新增調整時對話框也先用這個檢查 */
     fun checkRateChange(change: RateChange, startDate: LocalDate) {
         if (change.effectiveDate <= startDate) {
-            throw HedgeInputException("利率調整的生效日要在撥款日（$startDate）之後")
+            throw HedgeInputException("利率調整的生效日要在撥款日／借款日（$startDate）之後")
         }
         if (change.annualRatePpm !in 0L..MAX_RATE_PPM) throw HedgeInputException("新的年利率要在 0% 到 100% 之間")
         change.monthlyPayment?.let {
@@ -90,14 +93,23 @@ object DebtValidator {
         val sorted = record.balanceCorrections.sortedBy { it.date }
         sorted.forEach { checkCorrection(it, record.startDate) }
         sorted.zipWithNext().firstOrNull { (a, b) -> a.date == b.date }?.let { (a, _) ->
-            throw HedgeInputException("${a.date} 有兩筆剩餘本金校正，刪掉一筆")
+            throw HedgeInputException("${a.date} 有兩筆校正，刪掉一筆")
         }
         return sorted
     }
 
-    /** 檢查一筆剩餘本金校正；新增校正時對話框也先用這個檢查 */
+    /** 質押還款、再借照日期排，不能早於借款日 */
+    private fun normalizePrincipalChanges(record: DebtRecord): List<PrincipalChange> {
+        val sorted = record.principalChanges.sortedBy { it.date }
+        sorted.firstOrNull()?.let {
+            if (it.date < record.startDate) throw HedgeInputException("還款或再借的日期（${it.date}）不能早於借款日（${record.startDate}）")
+        }
+        return sorted
+    }
+
+    /** 檢查一筆校正；新增校正時對話框也先用這個檢查 */
     fun checkCorrection(correction: BalanceCorrection, startDate: LocalDate) {
-        if (correction.date < startDate) throw HedgeInputException("校正的日期不能早於撥款日（$startDate）")
-        if (correction.balance < 0L) throw HedgeInputException("剩餘本金不能是負的，繳完填 0")
+        if (correction.date < startDate) throw HedgeInputException("校正的日期不能早於撥款日／借款日（$startDate）")
+        if (correction.balance < 0L) throw HedgeInputException("金額不能是負的，繳完填 0")
     }
 }

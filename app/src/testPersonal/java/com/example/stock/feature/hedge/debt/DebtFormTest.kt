@@ -1,9 +1,13 @@
 package com.example.stock.feature.hedge.debt
 
 import com.example.stock.core.domain.debt.BalanceCorrection
+import com.example.stock.core.domain.debt.DebtRecord
 import com.example.stock.core.domain.debt.DebtType
+import com.example.stock.core.domain.debt.DebtValidator
 import com.example.stock.core.domain.debt.InterestMethod
+import com.example.stock.core.domain.debt.PledgeCalculator
 import com.example.stock.core.domain.debt.PledgeCompany
+import com.example.stock.core.domain.debt.PrincipalChange
 import com.example.stock.core.domain.debt.RateChange
 import com.example.stock.core.domain.hedge.model.HedgeInputException
 import kotlinx.datetime.LocalDate
@@ -113,6 +117,73 @@ class DebtFormTest {
         assertEquals(50L, filled.copy(type = DebtType.LOAN, collateralOnly = true, principalText = "50").parse().principal)
     }
 
+    private val savedPledge = DebtRecord(
+        id = 9L,
+        type = DebtType.PLEDGE,
+        name = "",
+        principal = 100_000L,
+        annualRatePpm = 36_500L,
+        startDate = LocalDate(2026, 6, 1),
+        pledgedSymbol = "0050",
+        pledgedShares = 1_000L,
+        pledgeCompanyId = 1L
+    )
+
+    @Test
+    fun `改質押借款金額：還款或再借會多記一筆，更正填錯的不記`() {
+        val today = LocalDate(2026, 12, 24)
+        val form = DebtForm.from(savedPledge)
+        assertEquals(false, form.principalEdited)
+        assertEquals(savedPledge, form.parse(id = 9L, today = today))
+
+        val repaid = form.copy(principalText = "60,000")
+        assertEquals(true, repaid.principalEdited)
+        assertEquals(listOf(PrincipalChange(today, 100_000L)), repaid.parse(9L, today).principalChanges)
+        assertEquals(60_000L, repaid.parse(9L, today).principal)
+        val chosen = LocalDate(2026, 12, 1)
+        assertEquals(listOf(PrincipalChange(chosen, 100_000L)), repaid.copy(principalChangeDate = chosen).parse(9L, today).principalChanges)
+        assertEquals(emptyList<Any>(), repaid.copy(principalIsFix = true).parse(9L, today).principalChanges)
+        // 明天才還：到那天再改
+        assertThrows(HedgeInputException::class.java) {
+            repaid.copy(principalChangeDate = LocalDate(2026, 12, 25)).parse(9L, today)
+        }
+        // 借款日還沒到：直接改金額
+        assertEquals(emptyList<Any>(), repaid.parse(9L, LocalDate(2026, 5, 1)).principalChanges)
+    }
+
+    @Test
+    fun `質押再改一次金額：不能早於上一次，同一天改兩次只留最早的金額`() {
+        val today = LocalDate(2026, 12, 24)
+        val once = DebtForm.from(savedPledge).copy(principalText = "60000").parse(9L, today)
+        val again = DebtForm.from(once).copy(principalText = "80000")
+        assertEquals(listOf(PrincipalChange(today, 100_000L)), again.parse(9L, today).principalChanges)
+        assertThrows(HedgeInputException::class.java) {
+            again.copy(principalChangeDate = LocalDate(2026, 12, 1)).parse(9L, today)
+        }
+        val nextWeek = LocalDate(2026, 12, 31)
+        assertEquals(
+            listOf(PrincipalChange(today, 100_000L), PrincipalChange(nextWeek, 60_000L)),
+            again.parse(9L, nextWeek).principalChanges
+        )
+    }
+
+    @Test
+    fun `借款還清改成只補擔保品：留著原本的利率和還沒繳的利息`() {
+        val today = LocalDate(2026, 12, 24)
+        val form = DebtForm.from(savedPledge).withCollateralOnly(true, null)
+        assertEquals(true, form.principalEdited)
+        assertEquals(true, form.hasPledgeInterest)
+        val record = DebtValidator.normalize(form.parse(9L, today))
+        assertEquals(0L, record.principal)
+        assertEquals(36_500L, record.annualRatePpm)
+        // 206 天 × 每天 10 元
+        assertEquals(2_060L, PledgeCalculator.statusOn(record, LocalDate(2027, 3, 1)).accruedInterest)
+        assertEquals(record, DebtForm.from(record).parse(9L, today))
+
+        val paid = DebtForm.from(record).copy(correctionDraft = CorrectionForm(today, "0")).parse(9L, today)
+        assertEquals(0L, PledgeCalculator.statusOn(paid, LocalDate(2027, 3, 1)).owed)
+    }
+
     @Test
     fun `質押公司：預設年利率可以留空、最多四位小數，來回轉換不變`() {
         assertNull(PledgeCompanyForm(name = "甲").parse().defaultRatePpm)
@@ -166,7 +237,7 @@ class DebtFormTest {
         )
         assertEquals(changes, loan.parse().rateChanges)
         assertEquals(changes, DebtForm.from(loan.parse()).rateChanges)
-        assertEquals(emptyList<Any>(), loan.copy(type = DebtType.PLEDGE).parse().rateChanges)
+        assertEquals(loan.parse().rateChanges, loan.withType(DebtType.PLEDGE).parse().rateChanges)
     }
 
     @Test
@@ -190,7 +261,7 @@ class DebtFormTest {
         )
         assertEquals(listOf(correction), loan.parse().balanceCorrections)
         assertEquals(listOf(correction), DebtForm.from(loan.parse()).balanceCorrections)
-        assertEquals(emptyList<Any>(), loan.copy(type = DebtType.PLEDGE).parse().balanceCorrections)
+        assertEquals(emptyList<Any>(), loan.withType(DebtType.PLEDGE).parse().balanceCorrections)
     }
 
     @Test
@@ -213,10 +284,14 @@ class DebtFormTest {
         assertEquals(listOf(earlier, RateChange(LocalDate(2027, 1, 1), 25_000L, 3_000L)), record.rateChanges)
         assertEquals(listOf(BalanceCorrection(LocalDate(2026, 12, 1), 88_000L)), record.balanceCorrections)
         assertEquals(listOf(earlier), loan.withoutDrafts().parse().rateChanges)
-        // 質押不看這兩欄，填到一半也不擋
-        val pledge = loan.copy(type = DebtType.PLEDGE, correctionDraft = CorrectionForm(start, balanceText = "abc")).parse()
-        assertEquals(emptyList<Any>(), pledge.rateChanges)
+        // 換成質押：校正的意思不一樣（剩餘本金 → 未付利息），不能帶過去
+        val pledge = loan.withType(DebtType.PLEDGE).parse()
+        assertEquals(2, pledge.rateChanges.size)
         assertEquals(emptyList<Any>(), pledge.balanceCorrections)
+        // 只補擔保品、沒借過的不看利率和校正，填到一半也不擋
+        val collateral = loan.copy(type = DebtType.PLEDGE, collateralOnly = true, correctionDraft = CorrectionForm(start, balanceText = "abc"))
+        assertEquals(emptyList<Any>(), collateral.parse().rateChanges)
+        assertEquals(emptyList<Any>(), collateral.parse().balanceCorrections)
     }
 
     @Test

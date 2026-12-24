@@ -11,7 +11,7 @@ import kotlinx.datetime.plus
 /**
  * 質押和貸款的純計算（2026-12-18）。
  *
- * - 質押：借款金額不變，每月利息 = 借款 × 年利率 ÷ 12。
+ * - 質押：每日計息，見 [PledgeCalculator]；每月利息只是估計，= 借款 × 現在的年利率 ÷ 12。
  * - 貸款：撥款日之後每月同一天繳一期。每期利息 = 剩餘本金 × 年利率 ÷ 12（四捨五入到元），
  *   月付金扣掉利息的部分拿去還本金。有期數時繳完最後一期就是 0（吸收四捨五入的差）。
  *   利率調整（2026-12-20）見 [RateChange]：從生效日之後的那一期改用新利率，月付金跟著重算或用填的。
@@ -45,9 +45,10 @@ object DebtCalculator {
             ?: record.termMonths?.let { amortizedPayment(record.principal, record.annualRatePpm, it) }
     }
 
-    /** 質押每月利息（元，四捨五入） */
-    fun pledgeMonthlyInterest(record: DebtRecord): Long =
-        (record.principal * monthlyRate(record.annualRatePpm)).roundToLong()
+    /** 質押每月利息（元，四捨五入），照 date 那天的借款和年利率估 */
+    fun pledgeMonthlyInterest(record: DebtRecord, date: LocalDate): Long =
+        (PledgeCalculator.principalOn(record, maxOf(date, record.startDate)) *
+            monthlyRate(PledgeCalculator.rateOn(record, date))).roundToLong()
 
     /** 第 k 期的繳款日（k 從 1 開始） */
     fun dueDate(record: DebtRecord, k: Int): LocalDate = record.startDate.plus(DatePeriod(months = k))
@@ -84,10 +85,10 @@ object DebtCalculator {
         )
     }
 
-    /** date 那天還欠多少（元）；借款日之前是 0 */
+    /** date 那天還欠多少（元）；借款日之前是 0。質押含累計的未付利息（2026-12-24） */
     fun remainingBalance(record: DebtRecord, date: LocalDate): Long {
         if (date < record.startDate) return 0L
-        if (record.type == DebtType.PLEDGE) return record.principal
+        if (record.type == DebtType.PLEDGE) return PledgeCalculator.statusOn(record, date).owed
         return loanStatus(record, date).balance
     }
 
@@ -214,7 +215,7 @@ object DebtCalculator {
     fun monthlyOutflow(records: List<DebtRecord>, date: LocalDate): Long =
         records.filter { remainingBalance(it, date) > 0L }.sumOf { record ->
             when (record.type) {
-                DebtType.PLEDGE -> pledgeMonthlyInterest(record)
+                DebtType.PLEDGE -> pledgeMonthlyInterest(record, date)
                 DebtType.LOAN -> loanStatus(record, date).payment ?: 0L
             }
         }

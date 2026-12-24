@@ -4,7 +4,7 @@ import androidx.room.Entity
 import androidx.room.PrimaryKey
 
 /**
- * loan_rate_change 表（v29，2026-12-20）：貸款的利率調整，一次調整一列。
+ * loan_rate_change 表（v29，2026-12-20）：貸款的利率調整，一次調整一列；2026-12-24 起質押也用。
  * debtId 對應 debt_record.id（不建外鍵，刪貸款時 DebtDao 一起刪）；日期存 ISO 字串 yyyy-MM-dd。
  */
 @Entity(tableName = "loan_rate_change")

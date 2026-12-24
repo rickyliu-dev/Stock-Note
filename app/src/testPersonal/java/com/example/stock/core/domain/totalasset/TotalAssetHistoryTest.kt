@@ -94,9 +94,10 @@ class TotalAssetHistoryTest {
             ),
             listOf(loan)
         )
-        assertEquals(listOf(0L, 300_000L, 0L), points.map { it.debt })
+        // 5 號借到 10 號：借款加 5 天利息 123
+        assertEquals(listOf(0L, 300_123L, 0L), points.map { it.debt })
         assertEquals(listOf(true, true, false), points.map { it.debtEstimated })
-        assertEquals(700_000L, points[1].net)
+        assertEquals(699_877L, points[1].net)
     }
 
     @Test

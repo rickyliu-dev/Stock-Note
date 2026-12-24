@@ -5,6 +5,7 @@ import com.example.stock.core.domain.debt.DebtRecord
 import com.example.stock.core.domain.debt.DebtRepository
 import com.example.stock.core.domain.debt.DebtType
 import com.example.stock.core.domain.debt.InterestMethod
+import com.example.stock.core.domain.debt.PrincipalChange
 import com.example.stock.core.domain.debt.RateChange
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -21,8 +22,10 @@ class DebtRepositoryImpl @Inject constructor(
             dao.observeAll(),
             dao.observeAllRateChanges(),
             dao.observeAllCorrections(),
-            dao.observeAllCompanies()
-        ) { records, changes, corrections, companies ->
+            dao.observeAllCompanies(),
+            dao.observeAllPrincipalChanges()
+        ) { records, changes, corrections, companies, principalChanges ->
+            val principalChangesByDebt = principalChanges.groupBy { it.debtId }
             val companyNames = companies.associate { it.id to it.name }
             val changesByDebt = changes.groupBy { it.debtId }
             val correctionsByDebt = corrections.groupBy { it.debtId }
@@ -30,7 +33,8 @@ class DebtRepositoryImpl @Inject constructor(
                 entity.toDomain(
                     companyName = entity.pledgeCompanyId?.let { companyNames[it] },
                     rateChanges = changesByDebt[entity.id].orEmpty().map { it.toDomain() },
-                    corrections = correctionsByDebt[entity.id].orEmpty().map { it.toDomain() }
+                    corrections = correctionsByDebt[entity.id].orEmpty().map { it.toDomain() },
+                    principalChanges = principalChangesByDebt[entity.id].orEmpty().map { it.toDomain() }
                 )
             }
         }
@@ -39,7 +43,8 @@ class DebtRepositoryImpl @Inject constructor(
         dao.save(
             record.toEntity(),
             record.rateChanges.map { it.toEntity(record.id) },
-            record.balanceCorrections.map { it.toEntity(record.id) }
+            record.balanceCorrections.map { it.toEntity(record.id) },
+            record.principalChanges.map { it.toEntity(record.id) }
         )
 
     override suspend fun delete(id: Long) {
@@ -50,7 +55,8 @@ class DebtRepositoryImpl @Inject constructor(
 private fun DebtRecordEntity.toDomain(
     companyName: String?,
     rateChanges: List<RateChange>,
-    corrections: List<BalanceCorrection>
+    corrections: List<BalanceCorrection>,
+    principalChanges: List<PrincipalChange>
 ) = DebtRecord(
     id = id,
     // 看不懂的種類當貸款（不會發生，保險用）
@@ -69,7 +75,8 @@ private fun DebtRecordEntity.toDomain(
     balanceCorrections = corrections.sortedBy { it.date },
     // 看不懂的算法當每月固定（不會發生，保險用）
     interestMethod = InterestMethod.entries.firstOrNull { it.name == interestMethod } ?: InterestMethod.MONTHLY,
-    pledgeCompanyId = pledgeCompanyId
+    pledgeCompanyId = pledgeCompanyId,
+    principalChanges = principalChanges.sortedBy { it.date }
 )
 
 private fun DebtRecord.toEntity() = DebtRecordEntity(
@@ -112,4 +119,16 @@ private fun BalanceCorrection.toEntity(debtId: Long) = LoanBalanceCorrectionEnti
     debtId = debtId,
     date = date.toString(),
     balance = balance
+)
+
+private fun PledgePrincipalChangeEntity.toDomain() = PrincipalChange(
+    date = parseStoredDate(date),
+    before = before
+)
+
+/** debtId 存檔時由 DebtDao.save 換成真正的 id */
+private fun PrincipalChange.toEntity(debtId: Long) = PledgePrincipalChangeEntity(
+    debtId = debtId,
+    date = date.toString(),
+    before = before
 )

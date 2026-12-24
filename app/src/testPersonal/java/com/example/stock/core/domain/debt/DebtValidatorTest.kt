@@ -77,6 +77,20 @@ class DebtValidatorTest {
     }
 
     @Test
+    fun `質押：利率調整不留月付金，還款再借照日期排、不能早於借款日`() {
+        val change = RateChange(LocalDate(2027, 1, 1), 41_000L, monthlyPayment = 3_000L)
+        val later = PrincipalChange(LocalDate(2027, 3, 1), 400_000L)
+        val earlier = PrincipalChange(LocalDate(2027, 2, 1), 500_000L)
+        val result = DebtValidator.normalize(base.copy(rateChanges = listOf(change), principalChanges = listOf(later, earlier)))
+        assertEquals(listOf(change.copy(monthlyPayment = null)), result.rateChanges)
+        assertEquals(listOf(earlier, later), result.principalChanges)
+        assertThrows(HedgeInputException::class.java) {
+            DebtValidator.normalize(base.copy(principalChanges = listOf(PrincipalChange(LocalDate(2026, 10, 31), 1L))))
+        }
+        assertEquals(emptyList<Any>(), DebtValidator.normalize(base.copy(type = DebtType.LOAN, principalChanges = listOf(later))).principalChanges)
+    }
+
+    @Test
     fun `質押代號和股數要一起填`() {
         assertThrows(HedgeInputException::class.java) { DebtValidator.normalize(base.copy(pledgedShares = null)) }
         val none = DebtValidator.normalize(base.copy(pledgedSymbol = "", pledgedShares = null))
@@ -109,8 +123,8 @@ class DebtValidatorTest {
     }
 
     @Test
-    fun `質押不留利率調整`() {
-        val result = DebtValidator.normalize(base.copy(rateChanges = listOf(RateChange(LocalDate(2027, 1, 1), 300L))))
+    fun `只補擔保品、沒借過的不留利率調整`() {
+        val result = DebtValidator.normalize(base.copy(principal = 0L, rateChanges = listOf(RateChange(LocalDate(2027, 1, 1), 300L))))
         assertEquals(emptyList<RateChange>(), result.rateChanges)
     }
 
@@ -134,8 +148,9 @@ class DebtValidatorTest {
         assertThrows(HedgeInputException::class.java) {
             DebtValidator.normalize(loan.copy(balanceCorrections = listOf(later, later.copy(balance = 1L))))
         }
+        // 質押記的是未付利息，一樣留著
         assertEquals(
-            emptyList<BalanceCorrection>(),
+            listOf(later),
             DebtValidator.normalize(base.copy(balanceCorrections = listOf(later))).balanceCorrections
         )
     }

@@ -128,4 +128,18 @@ class PledgeGroupRowTest {
         assertEquals(listOf("測試證金（0050）" to 400.0, "測試證金（0050）" to 140.0), labels(quotes, true))
         assertEquals(listOf("測試證金（0050）" to null, "測試證金（0050）" to null), labels(emptyMap(), false))
     }
+
+    @Test
+    fun interest_isListedSeparately_andNotInRatioOrLoanTotal() {
+        // 1/1 到 12/23 是 356 天：100,000 × 3% ÷ 365 × 356 = 2,926
+        val row = row(pledge(1, 1500), pledge(2, 1700))
+        assertEquals(200_000L, row.totalLoan)
+        assertEquals(5_852L, row.totalInterest)
+        assertEquals(102_926L, row.rows[0].remaining)
+        assertEquals(160.0, row.combined.percent!!, 1e-9)
+
+        val future = row(pledge(1, 1500, startDate = LocalDate(2027, 1, 1)))
+        assertEquals(0L, future.totalInterest)
+        assertEquals(null, future.rows[0].pledge)
+    }
 }

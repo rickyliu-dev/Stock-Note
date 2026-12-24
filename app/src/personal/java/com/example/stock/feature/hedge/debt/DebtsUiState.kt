@@ -6,10 +6,12 @@ import com.example.stock.core.domain.debt.DebtRecord
 import com.example.stock.core.domain.debt.DebtType
 import com.example.stock.core.domain.debt.PledgeAlertLevel
 import com.example.stock.core.domain.debt.PledgeAlertThresholds
+import com.example.stock.core.domain.debt.PledgeCalculator
 import com.example.stock.core.domain.debt.PledgeCombinedRatio
 import com.example.stock.core.domain.debt.PledgeCompany
 import com.example.stock.core.domain.debt.PledgeGroup
 import com.example.stock.core.domain.debt.PledgeRatioMode
+import com.example.stock.core.domain.debt.PledgeStatus
 import com.example.stock.core.domain.debt.RateChange
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -18,15 +20,16 @@ import kotlinx.datetime.LocalDate
 /**
  * 一筆負債顯示用的數字（2026-12-18）。
  *
- * @param remaining 今天還欠多少
+ * @param remaining 今天還欠多少（質押含累計的未付利息）
+ * @param pledge 質押今天的借款、未付利息、利率；貸款和借款日還沒到的是 null（2026-12-24）
  * @param monthly 貸款：現在的月付金（照利率調整）；質押：每月利息；貸款沒期數也沒填月付金時 null
  * @param monthlyIsComputed 貸款月付金是用期數算的（不是自己填的）
  * @param paymentsMade 貸款已繳幾期
  * @param payoffDate 貸款預計還清日
- * @param currentRatePpm 現在的年利率（貸款照利率調整；質押就是填的利率）
- * @param lastRateChange 貸款已經套用的最近一次利率調整；沒調整過時 null
- * @param upcomingRateChange 貸款還沒套用的下一次利率調整（先記好的）；沒有時 null
- * @param lastCorrection 貸款已經套用的最近一次剩餘本金校正；沒有時 null
+ * @param currentRatePpm 現在的年利率（照利率調整）
+ * @param lastRateChange 已經套用的最近一次利率調整；沒調整過時 null
+ * @param upcomingRateChange 還沒套用的下一次利率調整（先記好的）；沒有時 null
+ * @param lastCorrection 已經套用的最近一次校正（貸款是剩餘本金、質押是未付利息）；沒有時 null
  * @param price 質押股票現價（沒填股票或沒有報價時 null）
  * @param maintenancePercent 質押維持率（%）
  * @param alertLevel 維持率在哪一段（照設定的兩條提醒線）；沒有維持率時 null
@@ -34,6 +37,7 @@ import kotlinx.datetime.LocalDate
 data class DebtRow(
     val record: DebtRecord,
     val remaining: Long,
+    val pledge: PledgeStatus?,
     val monthly: Long?,
     val monthlyIsComputed: Boolean,
     val paymentsMade: Int,
@@ -61,27 +65,30 @@ data class DebtRow(
             val price = record.pledgedSymbol?.let { quotes[it] }
             val maintenance = DebtCalculator.pledgeMaintenancePercent(record, price?.toDouble())
             val loan = if (record.type == DebtType.LOAN) DebtCalculator.loanStatus(record, today) else null
-            val lastChange = loan?.lastRateChange
+            val notStarted = today < record.startDate
+            val pledge = if (record.type == DebtType.PLEDGE && !notStarted) PledgeCalculator.statusOn(record, today) else null
+            val lastChange = loan?.lastRateChange ?: pledge?.lastRateChange
             return DebtRow(
                 record = record,
                 remaining = DebtCalculator.remainingBalance(record, today),
+                pledge = pledge,
                 monthly = when (record.type) {
-                    DebtType.PLEDGE -> DebtCalculator.pledgeMonthlyInterest(record)
+                    DebtType.PLEDGE -> DebtCalculator.pledgeMonthlyInterest(record, today)
                     DebtType.LOAN -> loan?.payment
                 },
                 monthlyIsComputed = loan?.paymentIsComputed == true,
                 paymentsMade = loan?.paymentsMade ?: 0,
                 payoffDate = DebtCalculator.payoffDate(record),
-                currentRatePpm = loan?.annualRatePpm ?: record.annualRatePpm,
+                currentRatePpm = loan?.annualRatePpm ?: pledge?.annualRatePpm ?: record.annualRatePpm,
                 lastRateChange = lastChange,
                 upcomingRateChange = record.rateChanges.firstOrNull { change ->
                     lastChange == null || change.effectiveDate > lastChange.effectiveDate
                 },
-                lastCorrection = loan?.lastCorrection,
+                lastCorrection = loan?.lastCorrection ?: pledge?.lastCorrection,
                 price = price,
                 maintenancePercent = maintenance,
                 alertLevel = maintenance?.let { thresholds.levelOf(it) },
-                notStarted = today < record.startDate
+                notStarted = notStarted
             )
         }
     }
@@ -91,7 +98,8 @@ data class DebtRow(
  * 一家質押公司顯示用的數字（2026-12-23）。
  *
  * @param rows 這家的每一筆；還沒有質押時是空的
- * @param totalLoan 借款合計（借款日還沒到的不算）
+ * @param totalLoan 借款合計，不含利息（借款日還沒到的不算）
+ * @param totalInterest 累計的未付利息合計
  * @param combined 整合維持率和算不進去的原因
  * @param combinedLevel 整合維持率在哪一段；算不出來時 null
  * @param usesCombined 提醒看整合的數字；false 時看每一筆自己的
@@ -100,6 +108,7 @@ data class PledgeGroupRow(
     val company: PledgeCompany,
     val rows: List<DebtRow>,
     val totalLoan: Long,
+    val totalInterest: Long,
     val combined: PledgeCombinedRatio,
     val combinedLevel: PledgeAlertLevel?,
     val usesCombined: Boolean
@@ -159,7 +168,8 @@ data class PledgeGroupRow(
             return PledgeGroupRow(
                 company = group.company,
                 rows = rows,
-                totalLoan = rows.sumOf { it.remaining },
+                totalLoan = rows.sumOf { it.pledge?.principal ?: 0L },
+                totalInterest = rows.sumOf { it.pledge?.accruedInterest ?: 0L },
                 combined = group.combined,
                 combinedLevel = group.combined.percent?.let { thresholds.levelOf(it) },
                 usesCombined = group.usesCombined
@@ -172,6 +182,7 @@ data class PledgeGroupRow(
  * 質押和貸款頁（2026-12-18）。
  * @param isLoaded false 時顯示讀取中
  * @param pledges 質押，照公司分（2026-12-23）；還沒有質押的公司也在裡面
+ * @param pledgeInterest totalDebt 裡面質押的未付利息
  * @param monthlyOutflow 這個月要付：貸款月付金＋質押利息（還清或還沒開始的不算）
  * @param thresholds 質押維持率的兩條提醒線（資產頁右上角齒輪可改）
  */
@@ -182,6 +193,7 @@ data class DebtsUiState(
     val companies: List<PledgeCompany> = emptyList(),
     val loans: List<DebtRow> = emptyList(),
     val totalDebt: Long = 0L,
+    val pledgeInterest: Long = 0L,
     val monthlyOutflow: Long = 0L,
     val thresholds: PledgeAlertThresholds = PledgeAlertThresholds.DEFAULT
 )

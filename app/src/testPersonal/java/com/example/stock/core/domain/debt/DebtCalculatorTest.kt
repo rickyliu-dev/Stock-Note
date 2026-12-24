@@ -114,10 +114,13 @@ class DebtCalculatorTest {
     }
 
     @Test
-    fun `質押：借款金額不變，每月利息`() {
-        assertEquals(500_000L, DebtCalculator.remainingBalance(pledge, LocalDate(2030, 1, 1)))
+    fun `質押：還欠的是借款加累計利息，每月利息只是估計`() {
+        assertEquals(0L, DebtCalculator.remainingBalance(pledge, LocalDate(2026, 10, 31)))
+        assertEquals(500_000L, DebtCalculator.remainingBalance(pledge, LocalDate(2026, 11, 1)))
+        // 30 天：500,000 × 3.98% ÷ 365 × 30 = 1,635.6
+        assertEquals(501_636L, DebtCalculator.remainingBalance(pledge, LocalDate(2026, 12, 1)))
         // 500,000 × 3.98% ÷ 12 = 1,658.33
-        assertEquals(1_658L, DebtCalculator.pledgeMonthlyInterest(pledge))
+        assertEquals(1_658L, DebtCalculator.pledgeMonthlyInterest(pledge, LocalDate(2026, 12, 1)))
         assertNull(DebtCalculator.monthlyPayment(pledge))
         assertNull(DebtCalculator.payoffDate(pledge))
     }
@@ -137,7 +140,8 @@ class DebtCalculatorTest {
         val paidOff = loan.copy(startDate = LocalDate(2010, 1, 1))
         val records = listOf(loan, pledge, notYet, paidOff)
         assertEquals(
-            DebtCalculator.remainingBalance(loan, day) + 500_000L,
+            // 質押 11/1 到 12/18 是 47 天的利息 2,562
+            DebtCalculator.remainingBalance(loan, day) + 500_000L + 2_562L,
             DebtCalculator.totalDebt(records, day)
         )
         assertEquals(3_883L + 1_658L, DebtCalculator.monthlyOutflow(records, day))

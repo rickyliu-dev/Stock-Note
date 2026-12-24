@@ -46,6 +46,16 @@ abstract class DebtDao {
     @Update
     protected abstract suspend fun updateRecord(entity: DebtRecordEntity)
 
+    /** 全部質押的還款、再借紀錄，照日期排（2026-12-24） */
+    @Query("SELECT * FROM pledge_principal_change ORDER BY debtId ASC, date ASC, id ASC")
+    abstract fun observeAllPrincipalChanges(): Flow<List<PledgePrincipalChangeEntity>>
+
+    @Insert
+    protected abstract suspend fun insertPrincipalChanges(changes: List<PledgePrincipalChangeEntity>)
+
+    @Query("DELETE FROM pledge_principal_change WHERE debtId = :debtId")
+    protected abstract suspend fun deletePrincipalChanges(debtId: Long)
+
     @Insert
     protected abstract suspend fun insertRateChanges(changes: List<LoanRateChangeEntity>)
 
@@ -61,12 +71,13 @@ abstract class DebtDao {
     @Query("DELETE FROM loan_rate_change WHERE debtId = :debtId")
     protected abstract suspend fun deleteRateChanges(debtId: Long)
 
-    /** 新增（id = 0）或修改一筆負債，利率調整和剩餘本金校正整批換掉；回傳 id */
+    /** 新增（id = 0）或修改一筆負債，利率調整、校正、還款再借整批換掉；回傳 id */
     @Transaction
     open suspend fun save(
         entity: DebtRecordEntity,
         rateChanges: List<LoanRateChangeEntity>,
-        corrections: List<LoanBalanceCorrectionEntity>
+        corrections: List<LoanBalanceCorrectionEntity>,
+        principalChanges: List<PledgePrincipalChangeEntity>
     ): Long {
         val id = if (entity.id == 0L) {
             insertRecord(entity)
@@ -78,14 +89,17 @@ abstract class DebtDao {
         insertRateChanges(rateChanges.map { it.copy(id = 0L, debtId = id) })
         deleteCorrections(id)
         insertCorrections(corrections.map { it.copy(id = 0L, debtId = id) })
+        deletePrincipalChanges(id)
+        insertPrincipalChanges(principalChanges.map { it.copy(id = 0L, debtId = id) })
         return id
     }
 
-    /** 刪除一筆負債和它的利率調整、剩餘本金校正 */
+    /** 刪除一筆負債和它的利率調整、校正、還款再借紀錄 */
     @Transaction
     open suspend fun delete(id: Long) {
         deleteRateChanges(id)
         deleteCorrections(id)
+        deletePrincipalChanges(id)
         deleteRecord(id)
     }
 }
