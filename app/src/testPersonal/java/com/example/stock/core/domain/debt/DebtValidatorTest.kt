@@ -51,7 +51,10 @@ class DebtValidatorTest {
         assertThrows(HedgeInputException::class.java) {
             DebtValidator.normalize(base.copy(type = DebtType.LOAN, name = " "))
         }
-        assertThrows(HedgeInputException::class.java) { DebtValidator.normalize(base.copy(principal = 0L)) }
+        assertThrows(HedgeInputException::class.java) { DebtValidator.normalize(base.copy(principal = -1L)) }
+        assertThrows(HedgeInputException::class.java) {
+            DebtValidator.normalize(base.copy(type = DebtType.LOAN, principal = 0L))
+        }
         assertThrows(HedgeInputException::class.java) { DebtValidator.normalize(base.copy(annualRatePpm = 1_000_100L)) }
         assertThrows(HedgeInputException::class.java) {
             DebtValidator.normalize(base.copy(type = DebtType.LOAN, termMonths = 0))
@@ -59,6 +62,18 @@ class DebtValidatorTest {
         assertThrows(HedgeInputException::class.java) {
             DebtValidator.normalize(base.copy(type = DebtType.LOAN, monthlyPayment = 0L))
         }
+    }
+
+    @Test
+    fun `質押可以沒有借款（只補擔保品）：股票一定要填，利率清成 0`() {
+        val collateral = DebtValidator.normalize(base.copy(principal = 0L))
+        assertEquals(true, collateral.isCollateralOnly)
+        assertEquals(0L, collateral.annualRatePpm)
+        assertEquals(5_000L, collateral.pledgedShares)
+        assertThrows(HedgeInputException::class.java) {
+            DebtValidator.normalize(base.copy(principal = 0L, pledgedSymbol = null, pledgedShares = null))
+        }
+        assertEquals(39_800L, DebtValidator.normalize(base).annualRatePpm)
     }
 
     @Test

@@ -98,6 +98,35 @@ class PledgeGroupTest {
     }
 
     @Test
+    fun collateralOnly_raisesCombinedRatio_withoutAddingLoan() {
+        // 有借款那筆 1000 × 200 ÷ 100,000 = 200%；再補 0056 2500 × 40 = 100,000 → 300%
+        val collateral = pledge(2, principal = 0, symbol = "0056", shares = 2500)
+        val combined = groups(pledge(1), collateral).single().combined
+        assertEquals(300.0, combined.percent!!, 1e-9)
+        assertFalse(combined.hasOnlyCollateral)
+        assertEquals(100_000L, DebtCalculator.totalDebt(listOf(pledge(1), collateral), today))
+        assertEquals(250L, DebtCalculator.monthlyOutflow(listOf(pledge(1), collateral), today))
+        assertNull(DebtCalculator.pledgeMaintenancePercent(collateral, 40.0))
+    }
+
+    @Test
+    fun collateralOnly_withoutQuote_isLeftOut_ratioStays() {
+        val combined = groups(pledge(1), pledge(2, principal = 0, symbol = "00878")).single().combined
+        assertEquals(200.0, combined.percent!!, 1e-9)
+        assertEquals(listOf(2L), combined.unpricedCollateral.map { it.id })
+        assertTrue(combined.missingQuoteSymbols.isEmpty())
+    }
+
+    @Test
+    fun onlyCollateral_hasNoRatio_butStaysListed() {
+        val group = groups(pledge(1, principal = 0)).single()
+        assertEquals(1, group.records.size)
+        assertNull(group.combined.percent)
+        assertTrue(group.combined.hasOnlyCollateral)
+        assertFalse(group.usesCombined)
+    }
+
+    @Test
     fun allMissingStock_hasNoRatio() {
         val group = groups(pledge(1, symbol = null, shares = null), pledge(2, symbol = null, shares = null)).single()
         assertNull(group.combined.percent)

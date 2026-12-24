@@ -21,7 +21,7 @@ import kotlinx.coroutines.flow.first
  *
  * 質押：用快取的現價算維持率，照資產頁的兩條提醒線（注意、要先補錢），變差時通知。
  * 同一家公司照選的算法（2026-12-23）：整合 = 整家一個維持率、一則通知；單筆 = 有填股票和股數的每筆各自看。
- * 選整合但缺報價算不出來時，先照單筆看。
+ * 選整合但缺報價算不出來時，先照單筆看。只補擔保品的（2026-12-24）算進整合，自己不會單獨通知。
  * 沒有報價、還沒開始的質押跳過（保留上一次的狀態）；刪掉的質押狀態一起清掉。
  *
  * @return 這次推出去的通知（測試和「現在檢查一次」用）
@@ -101,6 +101,8 @@ class CheckMaintenanceAlertsUseCase @Inject constructor(
         }
 
         fun checkSingle(record: DebtRecord) {
+            // 只補擔保品的沒有自己的維持率；狀態也不留，之後再借款時當成第一次檢查
+            if (record.isCollateralOnly) return
             val previous = previousLevels[record.id]
             val symbol = record.pledgedSymbol
             val ratio = symbol?.let { quotes[it] }?.let { DebtCalculator.pledgeMaintenancePercent(record, it.toDouble()) }

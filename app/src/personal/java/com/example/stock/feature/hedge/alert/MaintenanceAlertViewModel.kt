@@ -56,7 +56,7 @@ fun pledgeRatioRows(groups: List<PledgeGroup>, quotes: Map<String, BigDecimal>):
         if (group.usesCombined && combinedCount > 1) {
             listOf(PledgeRatioRow("${group.company.name}（整合 $combinedCount 筆）", group.combined.percent))
         } else {
-            group.records.filter { it.pledgedSymbol != null }.map { record ->
+            group.records.filter { it.pledgedSymbol != null && !it.isCollateralOnly }.map { record ->
                 val symbol = record.pledgedSymbol.orEmpty()
                 PledgeRatioRow(
                     label = "${record.name}（$symbol）",

@@ -24,7 +24,7 @@ enum class InterestMethod(val label: String) {
 /**
  * 一筆負債（2026-12-18，朝「一個 App 記下所有資產和負債」的第一步）。
  *
- * @param principal 質押：目前借款金額（還一部分時直接改這個數字）；貸款：原始本金
+ * @param principal 質押：目前借款金額（還一部分時直接改這個數字），0 = 只補擔保品、沒有借款（2026-12-24）；貸款：原始本金
  * @param annualRatePpm 年利率，ppm（百萬分之一）：2.4% → 24,000、0.775% → 7,750；0 代表不算利息（例如向親友借）。
  *   2026-12-22 起從 bp 改成 ppm，才能填到三位小數（最多四位）
  *   貸款有 [rateChanges] 時，這是撥款時的利率
@@ -55,7 +55,10 @@ data class DebtRecord(
     val balanceCorrections: List<BalanceCorrection> = emptyList(),
     val interestMethod: InterestMethod = InterestMethod.MONTHLY,
     val pledgeCompanyId: Long? = null
-)
+) {
+    /** 只壓股票進去提升這家的整合維持率、沒有借款（2026-12-24）；借款還清但股票還押著時也是 */
+    val isCollateralOnly: Boolean get() = type == DebtType.PLEDGE && principal == 0L
+}
 
 /**
  * 貸款的一次利率調整（2026-12-20）。

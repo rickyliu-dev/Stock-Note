@@ -37,8 +37,16 @@ data class DebtForm(
     /** 正在填、還沒按「加入」的剩餘本金校正；存檔時一起加入（2026-12-23） */
     val correctionDraft: CorrectionForm? = null,
     /** 質押選的公司（2026-12-23） */
-    val companyId: Long? = null
+    val companyId: Long? = null,
+    /** 質押只補擔保品、沒有借款（2026-12-24）；借款金額和年利率不用填 */
+    val collateralOnly: Boolean = false
 ) {
+    /** 切換「有借款／只補擔保品」；改成有借款時，年利率空的就帶入公司的預設 */
+    fun withCollateralOnly(collateralOnly: Boolean, company: PledgeCompany?): DebtForm = copy(
+        collateralOnly = collateralOnly,
+        rateText = if (!collateralOnly && rateText.isBlank()) company?.defaultRateText.orEmpty() else rateText
+    )
+
     /**
      * 選了質押公司。新增時年利率還沒自己填過（空的、或還是上一家帶進來的）就換成這家的預設；
      * 自己填過的不動。修改舊紀錄（[isNew] = false）時利率一律不動。
@@ -60,12 +68,19 @@ data class DebtForm(
      */
     fun parse(id: Long = 0L): DebtRecord {
         val isPledge = type == DebtType.PLEDGE
+        val principal = if (isPledge && collateralOnly) {
+            0L
+        } else {
+            HedgeInputParser.wholeNumber(principalText, if (isPledge) "借款金額" else "本金")
+        }
+        // 借款填 0 和選「只補擔保品」一樣，都不看年利率
+        val hasNoLoan = isPledge && principal == 0L
         return DebtRecord(
             id = id,
             type = type,
             name = if (isPledge) "" else name,
-            principal = HedgeInputParser.wholeNumber(principalText, if (isPledge) "借款金額" else "本金"),
-            annualRatePpm = HedgeInputParser.percentToPpm(rateText, "年利率"),
+            principal = principal,
+            annualRatePpm = if (hasNoLoan) 0L else HedgeInputParser.percentToPpm(rateText, "年利率"),
             startDate = startDate,
             termMonths = if (isPledge) null else optional(termText, "期數")?.coerceAtMost(Int.MAX_VALUE.toLong())?.toInt(),
             monthlyPayment = if (isPledge) null else optional(paymentText, "月付金"),
@@ -102,8 +117,8 @@ data class DebtForm(
         fun from(record: DebtRecord) = DebtForm(
             type = record.type,
             name = record.name,
-            principalText = record.principal.toString(),
-            rateText = HedgeFormat.ppmAsPercent(record.annualRatePpm),
+            principalText = if (record.isCollateralOnly) "" else record.principal.toString(),
+            rateText = if (record.isCollateralOnly) "" else HedgeFormat.ppmAsPercent(record.annualRatePpm),
             startDate = record.startDate,
             termText = record.termMonths?.toString().orEmpty(),
             paymentText = record.monthlyPayment?.toString().orEmpty(),
@@ -113,7 +128,8 @@ data class DebtForm(
             rateChanges = record.rateChanges,
             balanceCorrections = record.balanceCorrections,
             interestMethod = record.interestMethod,
-            companyId = record.pledgeCompanyId
+            companyId = record.pledgeCompanyId,
+            collateralOnly = record.isCollateralOnly
         )
     }
 }

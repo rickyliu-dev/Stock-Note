@@ -268,4 +268,25 @@ class CheckMaintenanceAlertsUseCaseTest {
         assertTrue(useCase(prefs, FakeNotifier(), null, debts, at100).invoke().isEmpty())
         assertEquals(mapOf(1L to PledgeAlertLevel.OK, 2L to PledgeAlertLevel.WATCH), prefs.pledgeLevels)
     }
+
+    @Test
+    fun collateralOnly_raisesCompanyRatio_andNeverAlertsAlone() = runTest {
+        val on = MaintenanceAlertSettings(pledgeEnabled = true)
+        // 單獨 140%；補 0056 1000 股後整合 240%
+        val debts = listOf(sameCompany[1], pledge(id = 8, shares = 1000, principal = 0, companyId = 5))
+        assertTrue(useCase(FakePreferences(on), FakeNotifier(), null, debts, at100).invoke().isEmpty())
+
+        val separate = useCase(FakePreferences(on), FakeNotifier(), null, debts, at100, setOf(5L)).invoke()
+        assertEquals(2L, (separate.single() as MaintenanceAlert.Pledge).debtId)
+    }
+
+    @Test
+    fun loanPaidOff_dropsOldLevel_soBorrowingAgainNotifies() = runTest {
+        val prefs = FakePreferences(MaintenanceAlertSettings(pledgeEnabled = true))
+        val borrowed = pledge(id = 1, shares = 1400, principal = 100_000)
+        assertEquals(1, useCase(prefs, FakeNotifier(), null, listOf(borrowed), at100).invoke().size)
+        assertTrue(useCase(prefs, FakeNotifier(), null, listOf(borrowed.copy(principal = 0)), at100).invoke().isEmpty())
+        assertTrue(prefs.pledgeLevels.isEmpty())
+        assertEquals(1, useCase(prefs, FakeNotifier(), null, listOf(borrowed), at100).invoke().size)
+    }
 }

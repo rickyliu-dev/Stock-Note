@@ -202,7 +202,9 @@ fun DebtsContent(
     confirmDelete?.let { row ->
         HedgeConfirmDialog(
             title = "刪除${row.record.type.label}",
-            message = if (row.record.type == DebtType.PLEDGE) {
+            message = if (row.record.isCollateralOnly) {
+                "確定刪除「${row.record.name}」${row.record.pledgedSymbol.orEmpty()} ${HedgeFormat.money(row.record.pledgedShares ?: 0L)} 股的這筆擔保品？公司會留著。"
+            } else if (row.record.type == DebtType.PLEDGE) {
                 "確定刪除「${row.record.name}」借款 ${HedgeFormat.money(row.record.principal)} 的這筆質押？公司會留著，之前存的整體資產點不會改。"
             } else {
                 "確定刪除「${row.record.name}」？之前存的整體資產點不會改。"
@@ -286,10 +288,7 @@ private fun PledgeCompanySection(
                 )
             }
         }
-        when (group.rows.size) {
-            0 -> HedgeHint("這家還沒有質押。")
-            1 -> HedgeHint("現在只有一筆，兩種算出來一樣。")
-        }
+        group.modeHint()?.let { HedgeHint(it) }
         if (group.hasMany && group.usesCombined) {
             group.combined.percent?.let { percent ->
                 MaintenanceValue("整合維持率（參考）", percent, group.combinedLevel)
@@ -298,12 +297,17 @@ private fun PledgeCompanySection(
         }
         group.combinedHints().forEach { HedgeHint(it) }
         group.rows.forEachIndexed { index, row ->
-            PledgeItem(
-                row = row,
-                title = if (group.hasMany) "第 ${index + 1} 筆" else null,
-                showAlert = group.rowsShowAlert,
-                onClick = { onRowClick(row) }
-            )
+            val title = if (group.hasMany) "第 ${index + 1} 筆" else null
+            if (row.record.isCollateralOnly) {
+                CollateralItem(
+                    row = row,
+                    title = title,
+                    isSeparate = group.company.ratioMode == PledgeRatioMode.SEPARATE,
+                    onClick = { onRowClick(row) }
+                )
+            } else {
+                PledgeItem(row = row, title = title, showAlert = group.rowsShowAlert, onClick = { onRowClick(row) })
+            }
         }
         if (group.hasCompany) {
             TextButton(onClick = onAddPledge, modifier = Modifier.fillMaxWidth()) { Text("＋ 在這家新增質押") }
@@ -369,6 +373,32 @@ private fun PledgeItem(row: DebtRow, title: String?, showAlert: Boolean, onClick
             HedgeHint("沒填質押股票，這筆算不出單筆維持率。")
         }
         if (row.notStarted) HedgeHint("借款日還沒到，今天先不算進負債。")
+        if (record.note.isNotBlank()) HedgeHint(record.note)
+    }
+}
+
+/**
+ * 一筆只補擔保品、沒有借款的質押（2026-12-24）：只列股票和市值，沒有自己的維持率。
+ * @param isSeparate 這家選「單筆」時，擔保品拉不高其他筆的維持率，多一行說明
+ */
+@Composable
+private fun CollateralItem(row: DebtRow, title: String?, isSeparate: Boolean, onClick: () -> Unit) {
+    val record = row.record
+    Column(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Text(listOfNotNull(title, "只補擔保品").joinToString("・"), style = MaterialTheme.typography.titleSmall)
+        HedgeLabelValue("質押股票", "${record.pledgedSymbol.orEmpty()} ${HedgeFormat.money(record.pledgedShares ?: 0L)} 股")
+        val value = row.pledgedValue
+        if (value == null) {
+            HedgeHint("還沒有 ${record.pledgedSymbol.orEmpty()} 的報價，到首頁更新報價後就會算市值。")
+        } else {
+            HedgeLabelValue("股票市值", HedgeFormat.money(value))
+        }
+        HedgeLabelValue("質押日", record.startDate.toString())
+        if (isSeparate) HedgeHint("這家選「單筆」，擔保品不會拉高其他筆的維持率；要一起算就改選「整合」。")
+        if (row.notStarted) HedgeHint("質押日還沒到，今天先不算進維持率。")
         if (record.note.isNotBlank()) HedgeHint(record.note)
     }
 }

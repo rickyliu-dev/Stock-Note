@@ -15,8 +15,10 @@ object DebtValidator {
             DebtType.PLEDGE -> if (record.pledgeCompanyId == null) throw HedgeInputException("請選質押公司")
             DebtType.LOAN -> if (name.isEmpty()) throw HedgeInputException("請填名稱")
         }
-        if (record.principal <= 0L) {
-            throw HedgeInputException(if (record.type == DebtType.PLEDGE) "借款金額要大於 0" else "本金要大於 0")
+        when (record.type) {
+            // 0 = 只補擔保品
+            DebtType.PLEDGE -> if (record.principal < 0L) throw HedgeInputException("借款金額不能是負的")
+            DebtType.LOAN -> if (record.principal <= 0L) throw HedgeInputException("本金要大於 0")
         }
         if (record.annualRatePpm !in 0L..MAX_RATE_PPM) throw HedgeInputException("年利率要在 0% 到 100% 之間")
         return when (record.type) {
@@ -25,8 +27,13 @@ object DebtValidator {
                 val shares = record.pledgedShares
                 if ((symbol == null) != (shares == null)) throw HedgeInputException("質押股票代號和股數要一起填（或都不填）")
                 if (shares != null && shares <= 0L) throw HedgeInputException("質押股數要大於 0")
+                if (record.isCollateralOnly && symbol == null) {
+                    throw HedgeInputException("沒有借款時，質押股票代號和股數一定要填")
+                }
                 record.copy(
                     name = name,
+                    // 沒有借款就沒有利率，之後再借時重新填
+                    annualRatePpm = if (record.isCollateralOnly) 0L else record.annualRatePpm,
                     termMonths = null,
                     monthlyPayment = null,
                     pledgedSymbol = symbol,

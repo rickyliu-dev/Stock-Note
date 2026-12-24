@@ -20,12 +20,18 @@ class PledgeGroupRowTest {
 
     private val today = LocalDate(2026, 12, 23)
 
-    private fun pledge(id: Long, shares: Long?, symbol: String? = "0050", startDate: LocalDate = LocalDate(2026, 1, 1)) =
+    private fun pledge(
+        id: Long,
+        shares: Long?,
+        symbol: String? = "0050",
+        startDate: LocalDate = LocalDate(2026, 1, 1),
+        principal: Long = 100_000
+    ) =
         DebtRecord(
             id = id,
             type = DebtType.PLEDGE,
             name = "測試證金",
-            principal = 100_000,
+            principal = principal,
             annualRatePpm = 30_000,
             startDate = startDate,
             pledgedSymbol = symbol,
@@ -70,7 +76,7 @@ class PledgeGroupRowTest {
 
         val future = row(pledge(1, 3000), pledge(2, 3000, startDate = LocalDate(2027, 1, 1)))
         assertEquals(100_000L, future.totalLoan)
-        assertTrue(future.combinedHints().single().contains("借款日還沒到"))
+        assertTrue(future.combinedHints().single().contains("日期還沒到"))
     }
 
     @Test
@@ -80,6 +86,36 @@ class PledgeGroupRowTest {
         assertEquals(PledgeAlertLevel.OK, row.combinedLevel)
         assertTrue(row.combinedHints().single().contains("1 筆單獨看"))
         assertTrue(row(pledge(1, 4000), pledge(2, 3000)).combinedHints().isEmpty())
+    }
+
+    @Test
+    fun collateralOnly_hints() {
+        // 第一筆單獨 140%，補了擔保品後整合 340%：不再提醒單獨看偏低
+        val added = row(pledge(1, 1400), pledge(2, 2000, principal = 0))
+        assertEquals(340.0, added.combined.percent!!, 1e-9)
+        assertEquals(100_000L, added.totalLoan)
+        assertEquals(200_000L, added.rows[1].pledgedValue)
+        assertTrue(added.combinedHints().isEmpty())
+        assertEquals(null, added.modeHint())
+
+        val unpriced = row(pledge(1, 1400), pledge(2, 2000, symbol = "0056", principal = 0))
+        assertEquals(140.0, unpriced.combined.percent!!, 1e-9)
+        assertTrue(unpriced.combinedHints().single().contains("0056"))
+
+        val noLoan = row(pledge(1, 1000, principal = 0), pledge(2, 2000, principal = 0))
+        assertTrue(noLoan.modeHint()!!.contains("沒有借款"))
+        assertTrue(noLoan.combinedHints().isEmpty())
+        assertEquals(0L, noLoan.totalLoan)
+    }
+
+    @Test
+    fun alertPage_skipsCollateralInSeparateMode() {
+        val records = listOf(pledge(1, 1400), pledge(2, 2000, principal = 0))
+        val quotes = mapOf("0050" to BigDecimal("100"))
+        fun labels(separate: Boolean) =
+            pledgeRatioRows(PledgeGroup.groupsOf(records, quotes, today, listOf(company(separate))), quotes).map { it.ratioPct }
+        assertEquals(listOf(340.0), labels(false))
+        assertEquals(listOf(140.0), labels(true))
     }
 
     @Test

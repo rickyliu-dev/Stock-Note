@@ -220,7 +220,7 @@ object DebtCalculator {
         }
 
     /**
-     * 質押維持率（%）= 質押股數 × 現價 ÷ 借款 × 100。沒填股票、沒有報價或借款是 0 時 null。
+     * 質押維持率（%）= 質押股數 × 現價 ÷ 借款 × 100。沒填股票、沒有報價、或只補擔保品（借款 0）時 null。
      * 券商的實際算法和追繳線以券商為準，這裡只是參考。
      */
     fun pledgeMaintenancePercent(record: DebtRecord, price: Double?): Double? {

@@ -92,6 +92,28 @@ class DebtFormTest {
     }
 
     @Test
+    fun `只補擔保品：不看借款和利率，填 0 也一樣，來回轉換不變`() {
+        val company = PledgeCompany(1L, "甲", defaultRatePpm = 31_250L)
+        val filled = DebtForm.emptyPledge(company, day).copy(symbolText = "0050", sharesText = "3000")
+        val collateral = filled.withCollateralOnly(true, company).copy(principalText = "abc").parse(id = 6L)
+        assertEquals(0L, collateral.principal)
+        assertEquals(0L, collateral.annualRatePpm)
+        assertEquals(3_000L, collateral.pledgedShares)
+        assertEquals(collateral, filled.copy(principalText = "0", rateText = "").parse(id = 6L))
+
+        val form = DebtForm.from(collateral)
+        assertEquals(true, form.collateralOnly)
+        assertEquals("", form.principalText)
+        assertEquals(collateral, form.parse(id = 6L))
+        // 之後又借款：帶入公司的預設利率，借款金額要自己填
+        val borrowed = form.withCollateralOnly(false, company)
+        assertEquals("3.125", borrowed.rateText)
+        assertThrows(HedgeInputException::class.java) { borrowed.parse() }
+        // 貸款不受影響
+        assertEquals(50L, filled.copy(type = DebtType.LOAN, collateralOnly = true, principalText = "50").parse().principal)
+    }
+
+    @Test
     fun `質押公司：預設年利率可以留空、最多四位小數，來回轉換不變`() {
         assertNull(PledgeCompanyForm(name = "甲").parse().defaultRatePpm)
         val company = PledgeCompanyForm(name = "甲", rateText = "3.1255").parse(id = 5L)

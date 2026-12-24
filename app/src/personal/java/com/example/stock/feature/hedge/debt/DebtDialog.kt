@@ -29,6 +29,7 @@ import com.example.stock.core.domain.debt.DebtType
 import com.example.stock.core.domain.debt.DebtValidator
 import com.example.stock.core.domain.debt.InterestMethod
 import com.example.stock.core.domain.debt.PledgeCompany
+import com.example.stock.core.domain.debt.PledgeRatioMode
 import com.example.stock.core.domain.debt.RateChange
 import com.example.stock.core.ui.component.dialog.InputDialog
 import com.example.stock.core.ui.component.jsonSaver
@@ -73,6 +74,8 @@ fun DebtDialog(
         update(form.withCompany(company, previous = companies.firstOrNull { it.id == form.companyId }, isNew = isNew))
     }
     val isPledge = form.type == DebtType.PLEDGE
+    val noLoan = isPledge && form.collateralOnly
+    val selectedCompany = companies.firstOrNull { it.id == form.companyId }
 
     InputDialog(
         onDismiss = onDismiss,
@@ -97,7 +100,9 @@ fun DebtDialog(
                     Text(form.type.label, style = MaterialTheme.typography.titleSmall)
                 }
                 HedgeHint(
-                    if (isPledge) {
+                    if (noLoan) {
+                        "只把股票壓進去、沒有借款：不算負債也沒有利息，會拉高這家的整合維持率。借款還清但股票還押著時，也選這個。"
+                    } else if (isPledge) {
                         "股票質押：只繳利息，借款金額不會自己變少。還一部分或再借時，直接改借款金額。"
                     } else {
                         "信貸、學貸、親友借款等固定利率的貸款：撥款日之後每月同一天繳一期，剩餘本金照攤還自動算。"
@@ -110,6 +115,18 @@ fun DebtDialog(
                         onSelect = ::selectCompany,
                         onAdd = { addingCompany = true }
                     )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(false to "有借款", true to "只補擔保品").forEach { (option, label) ->
+                            SelectChip(
+                                selected = form.collateralOnly == option,
+                                onClick = { update(form.withCollateralOnly(option, selectedCompany)) },
+                                label = { Text(label) }
+                            )
+                        }
+                    }
+                    if (noLoan && selectedCompany?.ratioMode == PledgeRatioMode.SEPARATE) {
+                        HedgeHint("「${selectedCompany.name}」選的是「單筆」，擔保品不會拉高其他筆的維持率；要一起算，把公司改成「整合」。")
+                    }
                 } else {
                     OutlinedTextField(
                         value = form.name,
@@ -120,20 +137,22 @@ fun DebtDialog(
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
-                HedgeNumberField(
-                    value = form.principalText,
-                    onValueChange = { update(form.copy(principalText = it)) },
-                    label = if (isPledge) "目前借款金額（元）" else "原始本金（元）"
-                )
-                HedgeNumberField(
-                    value = form.rateText,
-                    onValueChange = { update(form.copy(rateText = it)) },
-                    label = if (!isPledge && form.rateChanges.isNotEmpty()) "撥款時年利率（%）" else "年利率（%）",
-                    decimal = true,
-                    supportingText = if (isPledge) "例如 2.4 或 0.775（最多四位小數）；不算利息填 0；利率變了直接改" else "例如 2.4 或 0.775（最多四位小數）；不算利息填 0；之後利率變了在下面新增調整"
-                )
+                if (!noLoan) {
+                    HedgeNumberField(
+                        value = form.principalText,
+                        onValueChange = { update(form.copy(principalText = it)) },
+                        label = if (isPledge) "目前借款金額（元）" else "原始本金（元）"
+                    )
+                    HedgeNumberField(
+                        value = form.rateText,
+                        onValueChange = { update(form.copy(rateText = it)) },
+                        label = if (!isPledge && form.rateChanges.isNotEmpty()) "撥款時年利率（%）" else "年利率（%）",
+                        decimal = true,
+                        supportingText = if (isPledge) "例如 2.4 或 0.775（最多四位小數）；不算利息填 0；利率變了直接改" else "例如 2.4 或 0.775（最多四位小數）；不算利息填 0；之後利率變了在下面新增調整"
+                    )
+                }
                 HedgeDateField(
-                    label = if (isPledge) "借款日" else "撥款日",
+                    label = if (noLoan) "質押日" else if (isPledge) "借款日" else "撥款日",
                     date = form.startDate,
                     onDateChange = { update(form.copy(startDate = it)) }
                 )
@@ -141,7 +160,7 @@ fun DebtDialog(
                     OutlinedTextField(
                         value = form.symbolText,
                         onValueChange = { update(form.copy(symbolText = it)) },
-                        label = { Text("質押股票代號（選填）") },
+                        label = { Text(if (noLoan) "質押股票代號" else "質押股票代號（選填）") },
                         placeholder = { Text("例如 0050") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
@@ -149,8 +168,8 @@ fun DebtDialog(
                     HedgeNumberField(
                         value = form.sharesText,
                         onValueChange = { update(form.copy(sharesText = it)) },
-                        label = "質押股數（選填，1 張 = 1000 股）",
-                        supportingText = "代號和股數都填，才算得出維持率"
+                        label = if (noLoan) "質押股數（1 張 = 1000 股）" else "質押股數（選填，1 張 = 1000 股）",
+                        supportingText = if (noLoan) null else "代號和股數都填，才算得出維持率"
                     )
                 } else {
                     HedgeNumberField(
@@ -265,7 +284,7 @@ private fun DebtPreview(form: DebtForm, today: LocalDate) {
     val record = previewRecord(form) ?: previewRecord(form.withoutDrafts()) ?: return
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         when (record.type) {
-            DebtType.PLEDGE -> Text(
+            DebtType.PLEDGE -> if (!record.isCollateralOnly) Text(
                 "每月利息約 ${HedgeFormat.money(DebtCalculator.pledgeMonthlyInterest(record))}",
                 style = MaterialTheme.typography.bodyMedium
             )

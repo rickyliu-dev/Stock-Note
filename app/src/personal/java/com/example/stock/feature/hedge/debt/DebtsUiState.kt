@@ -12,6 +12,7 @@ import com.example.stock.core.domain.debt.PledgeGroup
 import com.example.stock.core.domain.debt.PledgeRatioMode
 import com.example.stock.core.domain.debt.RateChange
 import java.math.BigDecimal
+import java.math.RoundingMode
 import kotlinx.datetime.LocalDate
 
 /**
@@ -46,6 +47,10 @@ data class DebtRow(
     val alertLevel: PledgeAlertLevel?,
     val notStarted: Boolean
 ) {
+    /** 質押股票市值（元）= 股數 × 現價；沒填股票或沒有報價時 null */
+    val pledgedValue: Long?
+        get() = price?.let { p -> record.pledgedShares?.let { p.multiply(BigDecimal(it)).setScale(0, RoundingMode.HALF_UP).toLong() } }
+
     companion object {
         fun of(
             record: DebtRecord,
@@ -107,9 +112,17 @@ data class PledgeGroupRow(
     /** 只有一筆時兩種算法一樣，提醒直接寫在那一筆；多筆而且用整合時寫在公司那邊 */
     val rowsShowAlert: Boolean get() = !hasMany || !usesCombined
 
+    /** 維持率算法下面的說明：沒有維持率、或兩種算法沒差的時候 */
+    fun modeHint(): String? = when {
+        rows.isEmpty() -> "這家還沒有質押。"
+        combined.hasOnlyCollateral -> "這家現在只有擔保品、沒有借款，所以沒有維持率。"
+        !hasMany -> "現在只有一筆，兩種算出來一樣。"
+        else -> null
+    }
+
     /** 整合維持率下面的說明：缺了什麼、怎麼算的；沒有要說的就是空的 */
     fun combinedHints(): List<String> {
-        if (!hasMany || company.ratioMode != PledgeRatioMode.COMBINED) return emptyList()
+        if (!hasMany || company.ratioMode != PledgeRatioMode.COMBINED || combined.hasOnlyCollateral) return emptyList()
         return buildList {
             when {
                 combined.missingQuoteSymbols.isNotEmpty() -> add(
@@ -120,14 +133,22 @@ data class PledgeGroupRow(
                     "有 ${combined.missingStock.size} 筆沒填質押股票：借款照算、股票當 0，實際可能比較高。那筆如果另外有押股票，點進去補上。"
                 )
             }
-            if (combined.notStarted.isNotEmpty()) add("有 ${combined.notStarted.size} 筆借款日還沒到，借款和股票都先不算。")
+            if (combined.unpricedCollateral.isNotEmpty()) {
+                val symbols = combined.unpricedCollateral.mapNotNull { it.pledgedSymbol }.distinct().joinToString("、")
+                add("還沒有 $symbols 的報價，這筆擔保品先不算，實際維持率會更高；到首頁更新報價後就會算進去。")
+            }
+            if (combined.notStarted.isNotEmpty()) add("有 ${combined.notStarted.size} 筆日期還沒到，借款和股票都先不算。")
             val lower = lowerAloneCount()
             if (lower > 0) add("有 $lower 筆單獨看已經低於提醒線。這家如果不能整合計算，改選「單筆」。")
         }
     }
 
-    /** 整合看起來沒事，但單獨看落在更低那一段的有幾筆（怕這家其實不能整合） */
+    /**
+     * 整合看起來沒事，但單獨看落在更低那一段的有幾筆（怕這家其實不能整合）。
+     * 已經補了擔保品時不提醒：本來就是靠整家一起算才拉高的
+     */
     private fun lowerAloneCount(): Int {
+        if (combined.counted.any { it.isCollateralOnly }) return 0
         val level = combinedLevel ?: return 0
         return rows.count { row -> !row.notStarted && row.alertLevel != null && row.alertLevel > level }
     }

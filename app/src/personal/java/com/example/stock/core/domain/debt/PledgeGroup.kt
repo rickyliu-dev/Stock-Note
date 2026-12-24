@@ -7,12 +7,14 @@ import kotlinx.datetime.LocalDate
  * 一家公司的整合維持率（2026-12-23）。寧可算低或不算，不會因為缺資料看起來比較安全：
  * - 沒填質押股票的：借款照算、股票當 0，所以算出來只會偏低。
  * - 有填股票但還沒有報價的：不知道值多少，整個先不算（[percent] 是 null）。
- * - 借款日還沒到的：借款和股票都不算。
+ * - 只補擔保品的（沒有借款，2026-12-24）：股票市值算進去；還沒有報價時先不算那筆，維持率只會偏低。
+ * - 日期還沒到的：借款和股票都不算。
  *
- * @param percent 整合維持率（%）；缺報價、每一筆都沒填股票、或都還沒開始時 null
- * @param counted 有算進去的（借款日已經到的）
+ * @param percent 整合維持率（%）；有借款的那幾筆缺報價、沒有股票可以算、沒有借款、或都還沒開始時 null
+ * @param counted 有算進去的（日期已經到的）
  * @param missingStock [counted] 裡沒填質押股票的
- * @param missingQuoteSymbols [counted] 裡還沒有報價的股票代號
+ * @param missingQuoteSymbols [counted] 有借款的那幾筆裡，還沒有報價的股票代號
+ * @param unpricedCollateral [counted] 裡只補擔保品、但還沒有報價所以沒算進去的
  * @param notStarted 借款日還沒到、沒算進去的
  */
 data class PledgeCombinedRatio(
@@ -20,26 +22,30 @@ data class PledgeCombinedRatio(
     val counted: List<DebtRecord>,
     val missingStock: List<DebtRecord>,
     val missingQuoteSymbols: List<String>,
+    val unpricedCollateral: List<DebtRecord>,
     val notStarted: List<DebtRecord>
 ) {
     /** 算進去而且有填股票的 */
     val withStock: List<DebtRecord> get() = counted - missingStock.toSet()
 
+    /** 只有擔保品、沒有借款：不會有維持率，也不用提醒 */
+    val hasOnlyCollateral: Boolean get() = counted.isNotEmpty() && counted.all { it.isCollateralOnly }
+
     companion object {
         fun of(records: List<DebtRecord>, quotes: Map<String, BigDecimal>, today: LocalDate): PledgeCombinedRatio {
             val (notStarted, counted) = records.partition { today < it.startDate }
             val (withStock, missingStock) = counted.partition { it.pledgedSymbol != null && it.pledgedShares != null }
-            val missingQuotes = withStock.mapNotNull { it.pledgedSymbol }
-                .distinct()
-                .filter { (quotes[it]?.signum() ?: 0) <= 0 }
+            val (priced, unpriced) = withStock.partition { (quotes[it.pledgedSymbol]?.signum() ?: 0) > 0 }
+            val (unpricedCollateral, unpricedLoans) = unpriced.partition { it.isCollateralOnly }
+            val missingQuotes = unpricedLoans.mapNotNull { it.pledgedSymbol }.distinct()
             val loan = counted.sumOf { it.principal }
-            val percent = if (withStock.isEmpty() || missingQuotes.isNotEmpty() || loan <= 0L) {
+            val percent = if (priced.isEmpty() || missingQuotes.isNotEmpty() || loan <= 0L) {
                 null
             } else {
-                val value = withStock.sumOf { (it.pledgedShares ?: 0L) * (quotes[it.pledgedSymbol]?.toDouble() ?: 0.0) }
+                val value = priced.sumOf { (it.pledgedShares ?: 0L) * (quotes[it.pledgedSymbol]?.toDouble() ?: 0.0) }
                 value / loan * 100.0
             }
-            return PledgeCombinedRatio(percent, counted, missingStock, missingQuotes, notStarted)
+            return PledgeCombinedRatio(percent, counted, missingStock, missingQuotes, unpricedCollateral, notStarted)
         }
     }
 }
