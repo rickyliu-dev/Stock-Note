@@ -58,9 +58,13 @@ import com.example.stock.feature.hedge.common.hedgeProfitColor
 import com.example.stock.feature.hedge.common.HedgeFormat
 import com.example.stock.feature.hedge.common.HedgeHint
 import com.example.stock.core.domain.hedge.calc.ExpiredPositionDetector
+import com.example.stock.core.domain.hedge.calc.FuturesClosedPaging
 import com.example.stock.core.domain.hedge.calc.FuturesPositionGrouping
+import com.example.stock.core.domain.hedge.calc.HedgeMonthPaging
 import com.example.stock.core.domain.hedge.calc.SettlementDateCalculator
 import com.example.stock.feature.hedge.common.HedgeLabelValue
+import com.example.stock.feature.hedge.common.HedgeMonthPager
+import com.example.stock.feature.hedge.common.hedgePageTitle
 import com.example.stock.feature.hedge.common.HedgeScaffold
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -70,6 +74,7 @@ import kotlinx.datetime.toLocalDateTime
 /**
  * 期貨部位頁（避險功能架構 8.3）：未平倉／已平倉清單、新增、編輯、平倉、刪除，
  * 以及依「契約＋月份」輸入手動現價。清單是券商式精簡表格，可切換彙總／明細（雜項 28）。
+ * 2026-12-25：已平倉照平倉日期換頁，彙總一頁一年、明細一頁一個月（和選擇權已平倉一樣）。
  */
 @Composable
 fun FuturesPositionsScreen(
@@ -267,7 +272,8 @@ private fun OpenPositionList(
                     }
                 }
             }
-        }
+        },
+        totalContent = { TotalRow(uiState.open, "未實現損益合計") }
     ) { position ->
         TextButton(onClick = { onClose(position) }) { Text("平倉") }
         TextButton(onClick = { onEdit(position) }) { Text("編輯") }
@@ -289,11 +295,39 @@ private fun ClosedPositionList(
         }
         return
     }
+    // null = 最新的月份，這樣平倉到新月份時會直接看到；彙總和明細共用，切換時停在同一年
+    var selectedMonth by rememberSaveable { mutableStateOf<String?>(null) }
+    val months = remember(uiState.closed) { FuturesClosedPaging.months(uiState.closed) }
+    val current = HedgeMonthPaging.currentMonth(months, selectedMonth) ?: return
+    val page = HedgeMonthPaging.page(months, current, byYear = uiState.grouped)
+    val pageRows = remember(uiState.closed, page) { FuturesClosedPaging.rowsOf(uiState.closed, page) }
+
     PositionTable(
-        valuations = uiState.closed,
+        valuations = pageRows,
         grouped = uiState.grouped,
         isOpenTab = false,
-        today = uiState.today
+        today = uiState.today,
+        topContent = {
+            HedgeMonthPager(
+                current = current,
+                byYear = uiState.grouped,
+                page = page,
+                onSelect = { month -> selectedMonth = month.takeIf { it != months.first() } }
+            )
+        },
+        totalContent = {
+            // 只有一頁時和全部合計一樣，不重複列
+            if (page.isOnlyPage) {
+                TotalRow(uiState.closed, "已實現損益合計")
+            } else {
+                TotalRow(
+                    valuations = uiState.closed,
+                    label = "全部已實現損益合計",
+                    pageRows = pageRows,
+                    pageLabel = "${hedgePageTitle(current, byYear = uiState.grouped)}合計"
+                )
+            }
+        }
     ) { position ->
         TextButton(onClick = { onEdit(position) }) { Text("編輯") }
         TextButton(onClick = { onDelete(position) }) {
@@ -313,7 +347,8 @@ private fun PositionTable(
     grouped: Boolean,
     isOpenTab: Boolean,
     today: LocalDate,
-    topContent: (@Composable () -> Unit)? = null,
+    topContent: @Composable () -> Unit,
+    totalContent: @Composable () -> Unit,
     actions: @Composable (FuturesPosition) -> Unit
 ) {
     val expanded = remember { mutableStateMapOf<String, Boolean>() }
@@ -324,7 +359,7 @@ private fun PositionTable(
     LazyColumn(
         contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 88.dp)
     ) {
-        if (topContent != null) item(key = "top") { topContent() }
+        item(key = "top") { topContent() }
         item(key = "header") { TableHeader(isOpenTab) }
 
         if (grouped) {
@@ -380,7 +415,7 @@ private fun PositionTable(
             }
         }
 
-        item(key = "total") { TotalRow(valuations, isOpenTab) }
+        item(key = "total") { totalContent() }
     }
 }
 
@@ -554,13 +589,26 @@ private fun PositionDetails(
     }
 }
 
-/** 最下面一列：損益合計 */
+/** 最下面：損益合計。有換頁時（[pageLabel]）先列這一頁的合計，再列全部的 */
 @Composable
-private fun TotalRow(valuations: List<FuturesPositionValuation>, isOpen: Boolean) {
+private fun TotalRow(
+    valuations: List<FuturesPositionValuation>,
+    label: String,
+    pageRows: List<FuturesPositionValuation> = emptyList(),
+    pageLabel: String? = null
+) {
     val total = FuturesPositionGrouping.totalProfit(valuations)
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 12.dp)) {
+        if (pageLabel != null) {
+            val pageTotal = FuturesPositionGrouping.totalProfit(pageRows)
+            HedgeLabelValue(
+                label = pageLabel,
+                value = HedgeFormat.signedMoney(pageTotal),
+                valueColor = hedgeProfitColor(pageTotal)
+            )
+        }
         HedgeLabelValue(
-            label = if (isOpen) "未實現損益合計" else "已實現損益合計",
+            label = label,
             value = HedgeFormat.signedMoney(total),
             valueColor = hedgeProfitColor(total),
             emphasized = true

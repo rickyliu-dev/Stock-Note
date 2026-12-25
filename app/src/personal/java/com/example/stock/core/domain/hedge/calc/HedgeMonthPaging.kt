@@ -3,7 +3,7 @@ package com.example.stock.core.domain.hedge.calc
 import kotlinx.datetime.LocalDate
 
 /**
- * 表格照年、月換頁（2026-12-23，可花／買回紀錄、選擇權已平倉、整體資產的過去紀錄共用）：彙總一頁一年，明細一頁一個月。
+ * 表格照年、月換頁（2026-12-23，可花／買回紀錄、選擇權與期貨已平倉、整體資產的過去紀錄共用）：彙總一頁一年，明細一頁一個月。
  * 只在有紀錄的月份之間換，不會停在空的月份。月份格式都是 yyyyMM（畫面用 HedgeFormat.contractMonth 顯示）。
  *
  * 各函式的 months 是有紀錄的月份，新的在前、不重複。
