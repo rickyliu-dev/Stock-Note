@@ -22,6 +22,8 @@ import com.example.stock.core.util.CloudBackupInspection
 import com.example.stock.core.util.DriveAuthResult
 import com.example.stock.core.util.GoogleDriveManager
 import com.example.stock.core.util.LocalBackupManager
+import com.example.stock.core.util.PositionFileSync
+import com.example.stock.core.util.PositionFileSyncResult
 import com.example.stock.core.util.PreRestoreBackup
 import com.example.stock.core.util.RestoreResult
 import com.example.stock.feature.detail.DashboardMetricsBuilder
@@ -51,6 +53,7 @@ class SettingsViewModel @Inject constructor(
     private val localBackupManager: LocalBackupManager,
     private val preRestoreBackup: PreRestoreBackup,
     private val autoBackupScheduler: AutoBackupScheduler,
+    private val positionFileSync: PositionFileSync,
     settingsEntries: Set<@JvmSuppressWildcards SettingsEntry>
 ) : ViewModel() {
     private var saveJob: Job? = null
@@ -235,8 +238,14 @@ class SettingsViewModel @Inject constructor(
                     if (success) {
                         repository.setLastUpdateTimestamp(System.currentTimeMillis())
                     }
+                    // 部位檔另外處理：寫不上去只多說一句，備份的結果不變
+                    val positionFileNote = when (positionFileSync.sync()) {
+                        is PositionFileSyncResult.Failed,
+                        PositionFileSyncResult.NeedsPermission -> "（部位檔沒有更新）"
+                        else -> ""
+                    }
                     _isBackupLoading.value = false
-                    onResult(success, if (success) "備份成功！" else "備份失敗")
+                    onResult(success, (if (success) "備份成功！" else "備份失敗") + positionFileNote)
                 }
                 GoogleDriveAction.RESTORE -> {
                     // 先查雲端備份時間，不覆蓋；通過就等使用者在確認框按「還原」（雜項 22）

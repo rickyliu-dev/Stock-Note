@@ -13,14 +13,16 @@ private const val BASE_APPLICATION_ID = "com.example.stock"
  * - com.example.stock.personal       → baseName.personal.db
  * - com.example.stock.personal.debug → baseName.personal.debug.db
  *
+ * 部位檔（一般看得到的雲端硬碟）用同一套後綴，extension 改成 csv。
+ *
  * 呼叫時傳 BuildConfig.APPLICATION_ID，不要在各 flavor 寫死檔名。
  *
  * @throws IllegalArgumentException applicationId 不是 com.example.stock 或 com.example.stock.xxx
  */
-fun driveFileNameFor(baseName: String, applicationId: String): String {
+fun driveFileNameFor(baseName: String, applicationId: String, extension: String = "db"): String {
     require(applicationId == BASE_APPLICATION_ID || applicationId.startsWith("$BASE_APPLICATION_ID.")) {
         "applicationId 必須是 $BASE_APPLICATION_ID 或以 \"$BASE_APPLICATION_ID.\" 開頭：$applicationId"
     }
     val suffix = applicationId.removePrefix(BASE_APPLICATION_ID)
-    return "$baseName$suffix.db"
+    return "$baseName$suffix.$extension"
 }

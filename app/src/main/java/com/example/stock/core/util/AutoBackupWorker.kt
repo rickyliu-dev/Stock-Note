@@ -19,7 +19,8 @@ class AutoBackupWorker @AssistedInject constructor(
     @Assisted appContext: Context,
     @Assisted params: WorkerParameters,
     private val googleDriveManager: GoogleDriveManager,
-    private val settingsRepository: SettingsRepository
+    private val settingsRepository: SettingsRepository,
+    private val positionFileSync: PositionFileSync
 ) : CoroutineWorker(appContext, params) {
 
     companion object {
@@ -47,7 +48,12 @@ class AutoBackupWorker @AssistedInject constructor(
             }
         }
 
-        return if (googleDriveManager.backupDatabase(accessToken)) {
+        val backedUp = googleDriveManager.backupDatabase(accessToken)
+
+        // 部位檔跟著備份一起更新；沒選帳戶、沒同意權限或失敗都不影響備份的結果
+        Log.d(TAG, "部位檔: ${positionFileSync.sync()}")
+
+        return if (backedUp) {
             settingsRepository.setLastUpdateTimestamp(System.currentTimeMillis())
             Log.d(TAG, "自動備份完成")
             Result.success()

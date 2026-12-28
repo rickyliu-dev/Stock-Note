@@ -33,6 +33,7 @@ import com.example.stock.core.domain.model.AutoBackupInterval
 import com.example.stock.core.ui.component.SelectChip
 import com.example.stock.core.ui.theme.Red500
 import com.example.stock.core.util.DriveAuthResult
+import com.example.stock.feature.setting.positionfile.PositionFileCard
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -258,9 +259,12 @@ fun CloudBackupScreen(
                 }
             }
 
+            // 4. 部位檔（只有 Pro 有）
+            PositionFileCard(isSignedIn = currentAccount != null)
+
             Spacer(modifier = Modifier.height(32.dp))
 
-            // 4. 操作按鈕
+            // 5. 操作按鈕
             if (isBackupLoading) {
                 CircularProgressIndicator()
                 Text("正在處理中，請稍候...", modifier = Modifier.padding(top = 16.dp), color = Color.Gray)

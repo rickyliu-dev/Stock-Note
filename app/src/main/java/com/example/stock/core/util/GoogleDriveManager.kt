@@ -42,9 +42,9 @@ class GoogleDriveManager @Inject constructor(
 
     private val authorizationClient = Identity.getAuthorizationClient(context)
 
-    private fun authorizationRequest(email: String?): AuthorizationRequest =
+    private fun authorizationRequest(email: String?, scope: String): AuthorizationRequest =
         AuthorizationRequest.Builder()
-            .setRequestedScopes(listOf(Scope(DriveScopes.DRIVE_APPDATA)))
+            .setRequestedScopes(listOf(Scope(scope)))
             .apply { if (email != null) setAccount(Account(email, GOOGLE_ACCOUNT_TYPE)) }
             .build()
 
@@ -53,8 +53,18 @@ class GoogleDriveManager @Inject constructor(
      * email 為 null 時由 Google 決定帳號（必要時會回傳 NeedsResolution 讓使用者選帳號）；
      * 已授權過的帳號會直接回傳 Granted，不會跳畫面。
      */
-    suspend fun requestAuthorization(email: String?): DriveAuthResult = try {
-        authorizationClient.authorize(authorizationRequest(email)).await().toDriveAuthResult()
+    suspend fun requestAuthorization(email: String?): DriveAuthResult =
+        authorize(email, DriveScopes.DRIVE_APPDATA)
+
+    /**
+     * 要求部位檔用的 drive.file 授權（只能存取 App 自己建立的檔案）。
+     * 和備份的 appdata 分開要：兩個一起要的話，還沒同意新權限的人背景自動備份會被略過。
+     */
+    suspend fun requestPositionFileAuthorization(email: String): DriveAuthResult =
+        authorize(email, DriveScopes.DRIVE_FILE)
+
+    private suspend fun authorize(email: String?, scope: String): DriveAuthResult = try {
+        authorizationClient.authorize(authorizationRequest(email, scope)).await().toDriveAuthResult()
     } catch (e: Exception) {
         android.util.Log.e(TAG, "要求 Drive 授權失敗", e)
         DriveAuthResult.Failed(e.message ?: e.javaClass.simpleName)
