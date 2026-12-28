@@ -190,7 +190,8 @@ fun HomeScreen(
     val currentAccount = allAccounts.find { it.id == currentAccountId }
     val currentAccountName = currentAccount?.name ?: "預設帳戶"
 
-    val displayProfit = if (viewModel.isCumulative) {
+    val isCumulative by viewModel.isCumulative.collectAsStateWithLifecycle()
+    val displayProfit = if (isCumulative) {
         summary.cumulativeProfit
     } else {
         summary.unrealizedProfit
@@ -352,7 +353,7 @@ fun HomeScreen(
                         cashBalance = summary.cashBalance,
                         totalProfit = displayProfit,
                         dailyProfit = summary.dailyProfit,
-                        isCumulative = viewModel.isCumulative,
+                        isCumulative = isCumulative,
                         onToggleMode = { viewModel.toggleProfitMode() },
                         includeDividends = includeDividends,
                         onToggleDividends = { isChecked ->
@@ -524,7 +525,7 @@ fun HomeScreen(
                             Text("股價", modifier = Modifier.weight(1f), fontSize = 14.sp, color = Color.Gray, textAlign = TextAlign.End)
                             Text("均價", modifier = Modifier.weight(1f), fontSize = 14.sp, color = Color.Gray, textAlign = TextAlign.End)
                             Text(
-                                text = if (viewModel.isCumulative) "總損益" else "未實現損益",
+                                text = if (isCumulative) "總損益" else "未實現損益",
                                 modifier = Modifier.weight(1.1f),
                                 fontSize = 14.sp,
                                 color = Color.Gray,

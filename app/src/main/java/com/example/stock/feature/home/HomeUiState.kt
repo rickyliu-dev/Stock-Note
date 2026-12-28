@@ -14,5 +14,7 @@ data class HomeUiState(
     val closedTotalCount: Int = 0,
     val heldSymbols: List<String> = emptyList(),
     val isLoading: Boolean = true,
-    val currentAccountId: Long = 1L
+    val currentAccountId: Long = 1L,
+    // 損益顯示模式，跟 currentAccountId 是同一個帳戶的：true＝累積損益、false＝庫存損益
+    val isCumulative: Boolean = true
 )

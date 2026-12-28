@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.stock.core.domain.model.MarketConstants
+import com.example.stock.core.domain.model.AccountProfitModes
 import com.example.stock.core.domain.model.AutoBackupInterval
 import com.example.stock.core.domain.model.CostBasisMethod
 import com.example.stock.core.data.model.DashboardLayout
@@ -18,6 +19,7 @@ import com.example.stock.core.domain.model.HomeSort
 import com.example.stock.core.domain.model.HomeSortOrder
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -39,7 +41,10 @@ class SettingsRepositoryImpl @Inject constructor(
         val SHOW_PRE_DEDUCT_COST = booleanPreferencesKey("show_pre_deduct_cost")
         val DASHBOARD_SETTINGS = stringPreferencesKey("dashboard_settings_json")
         val INCLUDE_DIVIDENDS = booleanPreferencesKey("include_dividends")
+        // 舊版全部帳戶共用的損益模式：只讀不寫，給還沒切換過的帳戶當預設
         val CUMULATIVE_PROFIT_MODE = booleanPreferencesKey("cumulative_profit_mode")
+        // 各帳戶的損益模式，後面接帳戶 id
+        private const val ACCOUNT_PROFIT_MODE_PREFIX = "cumulative_profit_mode_account_"
         val COST_BASIS_METHOD = stringPreferencesKey("cost_basis_method")
         val CURRENT_ACCOUNT_ID = longPreferencesKey("current_account_id")
         val LAST_UPDATE_TIMESTAMP = longPreferencesKey("last_update_timestamp")
@@ -65,7 +70,7 @@ class SettingsRepositoryImpl @Inject constructor(
     }
 
     override val currentAccountIdFlow: Flow<Long> = dataStore.data.map { preferences ->
-        preferences[CURRENT_ACCOUNT_ID] ?: 1L
+        preferences.currentAccountId()
     }
 
     override suspend fun setCurrentAccountId(id: Long) {
@@ -127,15 +132,33 @@ class SettingsRepositoryImpl @Inject constructor(
         }
     }
 
-    // 損益顯示模式 (預設為累積損益)
-    override val cumulativeProfitModeFlow: Flow<Boolean> = dataStore.data.map { preferences ->
-        preferences[CUMULATIVE_PROFIT_MODE] ?: true
+    // 各帳戶的損益顯示模式 (預設為累積損益)
+    override val accountProfitModesFlow: Flow<AccountProfitModes> = dataStore.data
+        .map { it.accountProfitModes() }
+        .distinctUntilChanged()
+
+    override suspend fun setCumulativeProfitMode(accountId: Long, cumulative: Boolean) {
+        dataStore.edit { preferences ->
+            preferences[booleanPreferencesKey("$ACCOUNT_PROFIT_MODE_PREFIX$accountId")] = cumulative
+        }
     }
 
-    override suspend fun setCumulativeProfitMode(cumulative: Boolean) {
-        dataStore.edit { preferences ->
-            preferences[CUMULATIVE_PROFIT_MODE] = cumulative
-        }
+    // 帳戶與模式取自同一份設定，切換帳戶時不會拿到上一個帳戶的模式
+    override val cumulativeProfitModeFlow: Flow<Boolean> = dataStore.data
+        .map { it.accountProfitModes().isCumulative(it.currentAccountId()) }
+        .distinctUntilChanged()
+
+    private fun Preferences.currentAccountId(): Long = this[CURRENT_ACCOUNT_ID] ?: 1L
+
+    private fun Preferences.accountProfitModes(): AccountProfitModes {
+        val byAccount = asMap().entries.mapNotNull { (key, value) ->
+            val accountId = key.name
+                .takeIf { it.startsWith(ACCOUNT_PROFIT_MODE_PREFIX) }
+                ?.removePrefix(ACCOUNT_PROFIT_MODE_PREFIX)
+                ?.toLongOrNull()
+            if (accountId != null && value is Boolean) accountId to value else null
+        }.toMap()
+        return AccountProfitModes(default = this[CUMULATIVE_PROFIT_MODE] ?: true, byAccount = byAccount)
     }
 
     // 🟢 成本計算方法

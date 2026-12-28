@@ -51,7 +51,7 @@ class DetailViewModel @Inject constructor(
     val compactTransactionCard: StateFlow<Boolean> = settingsRepository.compactTransactionCardFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
-    // 累積／庫存損益模式跟隨首頁的切換 (存在設定裡)
+    // 累積／庫存損益模式跟隨首頁目前帳戶的切換 (每個帳戶各記一份，存在設定裡)
     val isCumulativeFlow: StateFlow<Boolean> = settingsRepository.cumulativeProfitModeFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
 

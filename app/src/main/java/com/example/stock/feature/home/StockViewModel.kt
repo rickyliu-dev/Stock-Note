@@ -140,15 +140,17 @@ class StockViewModel @Inject constructor(
 
     val toastMessage = MutableSharedFlow<String>()
 
-    // 累積／庫存損益模式存在設定裡：詳情頁跟著同一個設定，重開 App 也會保留
-    val isCumulativeFlow: StateFlow<Boolean> = settingsRepository.cumulativeProfitModeFlow
-        .stateIn(viewModelScope, SharingStarted.Eagerly, true)
-    var isCumulative by mutableStateOf(true)
-        private set
+    // 累積／庫存損益模式：每個帳戶各記一份，存在設定裡；詳情頁跟著同一個設定，重開 App 也會保留。
+    // 跟帳戶、金額一起從 uiState 取，切換帳戶時不會先閃出上一個帳戶的模式
+    val isCumulative: StateFlow<Boolean> = uiState.map { it.isCumulative }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
 
+    /** 切換畫面上這個帳戶的模式，其他帳戶不變 */
     fun toggleProfitMode() {
+        val shown = _uiState.value
+        if (shown.isLoading) return // 還不知道目前是哪個帳戶
         viewModelScope.launch {
-            settingsRepository.setCumulativeProfitMode(!isCumulativeFlow.value)
+            settingsRepository.setCumulativeProfitMode(shown.currentAccountId, !shown.isCumulative)
         }
     }
 
@@ -168,7 +170,6 @@ class StockViewModel @Inject constructor(
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
     init {
-        isCumulativeFlow.onEach { isCumulative = it }.launchIn(viewModelScope)
         setupDataStreams()
         loadInitialData()
         startAutoUpdateCycle()
@@ -239,8 +240,9 @@ class StockViewModel @Inject constructor(
             settingsRepository.includeDividendsFlow,
             repository.allAccounts,
             queryAndSortFlow,
-            isCumulativeFlow
-        ) { (accId, calcResult), includeDiv, accounts, (rawQuery, sort), isCum ->
+            settingsRepository.accountProfitModesFlow
+        ) { (accId, calcResult), includeDiv, accounts, (rawQuery, sort), profitModes ->
+            val isCum = profitModes.isCumulative(accId)
             val query = rawQuery.trim()
             val currentAccount = accounts.find { it.id == accId }
 
@@ -327,7 +329,8 @@ class StockViewModel @Inject constructor(
                 // 更新股價要涵蓋全部持股，不受搜尋篩選影響
                 heldSymbols = calcResult.positions.values.filter { it.shares > 0 }.map { it.symbol },
                 isLoading = false,
-                currentAccountId = accId
+                currentAccountId = accId,
+                isCumulative = isCum
             )
         }.flowOn(Dispatchers.Default)
         .onEach { newState ->

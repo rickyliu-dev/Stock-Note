@@ -1,6 +1,7 @@
 package com.example.stock.core.domain.repository
 
 import com.example.stock.core.domain.model.MarketConstants
+import com.example.stock.core.domain.model.AccountProfitModes
 import com.example.stock.core.domain.model.AutoBackupInterval
 import com.example.stock.core.domain.model.CostBasisMethod
 import com.example.stock.core.domain.model.DashboardSettingItem
@@ -32,9 +33,12 @@ interface SettingsRepository {
     val includeDividendsFlow: Flow<Boolean>
     suspend fun setIncludeDividends(include: Boolean)
 
-    // 損益顯示模式：true＝累積損益、false＝庫存損益；首頁與詳情頁共用
+    // 損益顯示模式：true＝累積損益、false＝庫存損益；每個帳戶各記一份
+    val accountProfitModesFlow: Flow<AccountProfitModes>
+    suspend fun setCumulativeProfitMode(accountId: Long, cumulative: Boolean)
+
+    // 目前帳戶的損益顯示模式：詳情頁與設定頁預覽跟著首頁的帳戶走
     val cumulativeProfitModeFlow: Flow<Boolean>
-    suspend fun setCumulativeProfitMode(cumulative: Boolean)
 
     // 沖銷方式：決定已實現損益、剩餘成本與每筆買入的預估損益 (預設平均成本法)
     val costBasisMethodFlow: Flow<CostBasisMethod>
