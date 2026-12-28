@@ -1,14 +1,11 @@
 package com.example.stock.feature.hedge.transfers
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.CircularProgressIndicator
@@ -36,7 +33,7 @@ import com.example.stock.feature.hedge.common.HedgeHint
 import com.example.stock.feature.hedge.common.HedgeScaffold
 
 /**
- * 期貨出入金頁（卡 56，架構 8.x）：清單、新增、點一筆修改或刪除。
+ * 期貨出入金頁（卡 56，架構 8.x）：清單（FuturesCashTransferList，照年、月換頁）、新增、點一筆修改或刪除。
  * 每一筆都和核心現金帳戶的入金／出金成對；刪除會一起刪核心那筆。推估權益數與對帳留給卡 42。
  */
 @Composable
@@ -75,20 +72,20 @@ fun FuturesCashTransfersScreen(
                 HedgeHint("還沒有期貨出入金紀錄。可以從週檢視頁維持率區的「記錄出金／記錄補回」，或按右下角新增。")
             }
 
-            else -> LazyColumn(modifier = Modifier.fillMaxSize().padding(padding)) {
-                item { RewardBalanceHeader(uiState.rewardBalance, uiState.rewardPct) }
-                item {
+            else -> FuturesCashTransferList(
+                rows = rows,
+                grouped = uiState.grouped,
+                onGroupedChange = viewModel::setGrouped,
+                onClick = { editingId = it.transfer.id },
+                modifier = Modifier.fillMaxSize().padding(padding)
+            ) {
+                Column {
+                    RewardBalanceHeader(uiState.rewardBalance, uiState.rewardPct)
                     HedgeHint(
                         "每一筆都和現金帳戶的入金／出金成對記錄；點一筆可以修改或刪除（現金帳戶那筆會一起改、一起刪）。維持率會直接跟著變；日期比上次輸入維持率早的不會，那些已經在你填的數字裡。",
                         modifier = Modifier.padding(16.dp)
                     )
                 }
-                // 底部留白，最後一筆不被新增鈕擋住
-                items(rows, key = { it.transfer.id }) { row ->
-                    TransferRowItem(row = row, onClick = { editingId = row.transfer.id })
-                    HorizontalDivider()
-                }
-                item { Box(Modifier.padding(40.dp)) }
             }
         }
     }
@@ -174,40 +171,4 @@ private fun RewardBalanceHeader(balance: Long, rewardPct: Long) {
         HedgeHint("空單取利出金的 $rewardPct% 自動進這裡，只能花，不算進備用金池和可買現貨。")
     }
     HorizontalDivider()
-}
-
-@Composable
-private fun TransferRowItem(row: FuturesCashTransferRow, onClick: () -> Unit) {
-    val transfer = row.transfer
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 10.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("${transfer.date}　${transfer.direction.label}", modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-            Text(HedgeFormat.money(transfer.amount), style = MaterialTheme.typography.titleMedium)
-        }
-        if (transfer.isShortProfit) {
-            HedgeHint("空單取利：獎勵帳戶 ${HedgeFormat.money(transfer.rewardAmount)}，回現金帳戶 ${HedgeFormat.money(transfer.cashAmount)}")
-        }
-        if (transfer.hasCashLeg) {
-            Text(
-                text = row.accountName ?: "帳戶已刪除",
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (row.isAccountDeleted) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        } else {
-            // 2026-12-16：收租可花／撥捐款連動的出金只記期貨這邊，錢自己提領、在記帳軟體轉帳
-            Text(
-                text = "只記期貨出金，沒有記進現金帳戶",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        if (transfer.note.isNotBlank()) HedgeHint(transfer.note)
-        if (row.isCoreTransactionMissing) HedgeHint("核心交易已不存在（現金帳戶那筆已被刪除）", isError = true)
-        row.linkedOptionKind?.let { HedgeHint("連動收租「${it.label}」：改日期或金額時那筆跟著改，刪除時一起刪") }
-    }
 }

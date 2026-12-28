@@ -3,6 +3,7 @@ package com.example.stock.feature.hedge.transfers
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.stock.core.domain.hedge.model.FuturesCashTransferDirection
+import com.example.stock.core.domain.hedge.repository.FuturesDisplayPreferences
 import com.example.stock.core.domain.hedge.repository.HedgeClock
 import com.example.stock.core.domain.hedge.repository.HedgeRulesRepository
 import com.example.stock.core.domain.hedge.usecase.DeleteFuturesCashTransferUseCase
@@ -32,24 +33,32 @@ class FuturesCashTransfersViewModel @Inject constructor(
     private val getDefaultAccount: GetDefaultTransferAccountUseCase,
     private val clock: HedgeClock,
     rulesRepository: HedgeRulesRepository,
-    observeRewardBalance: ObserveShortProfitRewardBalanceUseCase
+    observeRewardBalance: ObserveShortProfitRewardBalanceUseCase,
+    private val displayPreferences: FuturesDisplayPreferences
 ) : ViewModel() {
 
     val uiState: StateFlow<FuturesCashTransfersUiState> = combine(
         observeTransfers(),
         observeCashAccounts(),
         rulesRepository.observe(),
-        observeRewardBalance()
-    ) { rows, accounts, rules, rewardBalance ->
+        observeRewardBalance(),
+        displayPreferences.cashTransferGroupedFlow
+    ) { rows, accounts, rules, rewardBalance, grouped ->
         FuturesCashTransfersUiState(
             rows = rows,
             accounts = accounts.filter { it.included },
             rewardPct = rules.shortProfitRewardPct,
-            rewardBalance = rewardBalance
+            rewardBalance = rewardBalance,
+            grouped = grouped
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), FuturesCashTransfersUiState())
 
     fun today(): LocalDate = clock.today()
+
+    /** 清單的彙總／明細，記在設定裡 */
+    fun setGrouped(grouped: Boolean) {
+        viewModelScope.launch { displayPreferences.setCashTransferGrouped(grouped) }
+    }
 
     /** 新增時預設帶入的帳戶（已確認 3） */
     fun loadDefaultAccount(onLoaded: (Long?) -> Unit) {

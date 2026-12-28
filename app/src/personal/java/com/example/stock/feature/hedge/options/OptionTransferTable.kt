@@ -1,13 +1,11 @@
 package com.example.stock.feature.hedge.options
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -17,10 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.stock.core.domain.hedge.calc.HedgeMonthPaging
 import com.example.stock.core.domain.hedge.calc.OptionTransferGrouping
@@ -28,9 +23,10 @@ import com.example.stock.core.domain.hedge.model.OptionIncomeTransfer
 import com.example.stock.core.domain.hedge.model.OptionIncomeTransferKind
 import com.example.stock.feature.hedge.common.HedgeDisplayModeToggle
 import com.example.stock.feature.hedge.common.HedgeFormat
-import com.example.stock.feature.hedge.common.HedgeHeaderCell
 import com.example.stock.feature.hedge.common.HedgeHint
 import com.example.stock.feature.hedge.common.HedgeMonthPager
+import com.example.stock.feature.hedge.common.HedgeTwoAmountHeader
+import com.example.stock.feature.hedge.common.HedgeTwoAmountRow
 
 /**
  * 可花／買回紀錄的精簡表格（2026-12-23，樣式和已平倉 OptionClosedTable 一樣）：可花、買回現貨各一欄。
@@ -68,17 +64,21 @@ fun OptionTransferTable(
             page = page,
             onSelect = { month -> selectedMonth = month.takeIf { it != months.first() } }
         )
-        TransferTableHeader(firstColumn = if (grouped) "月份" else "日期")
+        HedgeTwoAmountHeader(
+            title = if (grouped) "月份" else "日期",
+            first = OptionIncomeTransferKind.SPEND.label,
+            second = OptionIncomeTransferKind.BUY_BACK.label
+        )
 
         pageGroups.forEach { group ->
             if (grouped) {
                 val key = "g:${group.month}"
                 val isExpanded = expanded[key] == true
-                TransferCells(
+                HedgeTwoAmountRow(
                     title = HedgeFormat.contractMonth(group.month),
                     subtitle = if (isExpanded) "收合" else "${group.transfers.size} 筆",
-                    spend = group.spend,
-                    buyBack = group.buyBack,
+                    first = group.spend,
+                    second = group.buyBack,
                     onClick = { expanded[key] = !isExpanded }
                 )
                 if (isExpanded) {
@@ -96,11 +96,11 @@ fun OptionTransferTable(
                 }
             }
         }
-        TransferCells(
+        HedgeTwoAmountRow(
             title = "合計",
             subtitle = "",
-            spend = pageGroups.sumOf { it.spend },
-            buyBack = pageGroups.sumOf { it.buyBack },
+            first = pageGroups.sumOf { it.spend },
+            second = pageGroups.sumOf { it.buyBack },
             onClick = null
         )
     }
@@ -131,21 +131,6 @@ private fun MissingCoreHint(transfers: List<OptionIncomeTransfer>, missingCoreTr
     HedgeHint("${dates.joinToString("、")} 的買回，現貨帳戶裡的買進已經被刪掉了，點開那筆看說明。", isError = true)
 }
 
-@Composable
-private fun TransferTableHeader(firstColumn: String) {
-    Column {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            HedgeHeaderCell(firstColumn, TITLE_WEIGHT)
-            HedgeHeaderCell(OptionIncomeTransferKind.SPEND.label, AMOUNT_WEIGHT, TextAlign.End)
-            HedgeHeaderCell(OptionIncomeTransferKind.BUY_BACK.label, AMOUNT_WEIGHT, TextAlign.End)
-        }
-        HorizontalDivider()
-    }
-}
-
 /** 一筆紀錄：金額放在自己那一欄，日期下面也寫類型；點開看備註、連動說明和刪除 */
 @Composable
 private fun TransferRow(
@@ -157,11 +142,11 @@ private fun TransferRow(
     val key = "t:${transfer.id}"
     val isExpanded = expanded[key] == true
     Column {
-        TransferCells(
+        HedgeTwoAmountRow(
             title = "${transfer.date.monthNumber}/${transfer.date.dayOfMonth}",
             subtitle = transfer.kind.label,
-            spend = transfer.amount.takeIf { transfer.kind == OptionIncomeTransferKind.SPEND } ?: 0L,
-            buyBack = transfer.amount.takeIf { transfer.kind == OptionIncomeTransferKind.BUY_BACK } ?: 0L,
+            first = transfer.amount.takeIf { transfer.kind == OptionIncomeTransferKind.SPEND } ?: 0L,
+            second = transfer.amount.takeIf { transfer.kind == OptionIncomeTransferKind.BUY_BACK } ?: 0L,
             onClick = { expanded[key] = !isExpanded }
         )
         if (isExpanded) {
@@ -177,40 +162,3 @@ private fun TransferRow(
         }
     }
 }
-
-/** 表格的一列；金額是 0 時顯示「—」。[onClick] 是 null 代表合計列，不能點 */
-@Composable
-private fun TransferCells(title: String, subtitle: String, spend: Long, buyBack: Long, onClick: (() -> Unit)?) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(horizontal = 8.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(modifier = Modifier.weight(TITLE_WEIGHT)) {
-            Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, maxLines = 1)
-            if (subtitle.isNotEmpty()) {
-                Text(
-                    subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1
-                )
-            }
-        }
-        listOf(spend, buyBack).forEach { amount ->
-            Text(
-                text = if (amount == 0L) "—" else HedgeFormat.money(amount),
-                modifier = Modifier.weight(AMOUNT_WEIGHT),
-                textAlign = TextAlign.End,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1
-            )
-        }
-    }
-}
-
-private const val TITLE_WEIGHT = 1.3f
-private const val AMOUNT_WEIGHT = 1.3f

@@ -35,10 +35,17 @@ class FuturesDisplayPreferencesImpl @Inject constructor(
         dataStore.edit { it[OPTION_TRANSFER_GROUPED] = grouped }
     }
 
+    override val cashTransferGroupedFlow: Flow<Boolean> = dataStore.data.map { it[CASH_TRANSFER_GROUPED] ?: false }
+
+    override suspend fun setCashTransferGrouped(grouped: Boolean) {
+        dataStore.edit { it[CASH_TRANSFER_GROUPED] = grouped }
+    }
+
     private companion object {
         val GROUPED = booleanPreferencesKey("hedge_futures_positions_grouped")
         // 2026-12-18 改預設為彙總時換新 key，舊的「明細」選擇不沿用
         val OPTION_CLOSED_GROUPED = booleanPreferencesKey("hedge_option_closed_grouped_v2")
         val OPTION_TRANSFER_GROUPED = booleanPreferencesKey("hedge_option_transfer_grouped")
+        val CASH_TRANSFER_GROUPED = booleanPreferencesKey("hedge_cash_transfer_grouped")
     }
 }

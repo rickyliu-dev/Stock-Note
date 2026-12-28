@@ -18,4 +18,9 @@ interface FuturesDisplayPreferences {
     val optionTransferGroupedFlow: Flow<Boolean>
 
     suspend fun setOptionTransferGrouped(grouped: Boolean)
+
+    /** 期貨出入金清單的彙總／明細（2026-12-28）：true = 一頁一年照月份彙總。預設明細 */
+    val cashTransferGroupedFlow: Flow<Boolean>
+
+    suspend fun setCashTransferGrouped(grouped: Boolean)
 }
