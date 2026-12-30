@@ -290,9 +290,9 @@ object OptionFormulaText {
                 ),
                 FormulaItem(
                     "滾回備用金池",
-                    "分給買回的（取利 ＋ 退回的預留金 ＋ 租金）− 以前已買回的。錢留在池子裡，不用另外記；" +
+                    "分給買回的累計：取利 ＋ 退回的預留金 ＋ 租金。不是池子現在的餘額，也不用另外記；" +
                         "能買回多少看期貨分頁「備用金池」的可買回。",
-                    "(${m(a.takeProfitBuyBack)} ＋ ${m(a.reserveBuyBack)} ＋ ${m(a.rentBuyBack)}) − ${m(a.boughtBack)} = ${m(a.rolledIntoPool)}"
+                    "${m(a.takeProfitBuyBack)} ＋ ${m(a.reserveBuyBack)} ＋ ${m(a.rentBuyBack)} = ${m(a.buyBackShare)}"
                 )
             )
         )

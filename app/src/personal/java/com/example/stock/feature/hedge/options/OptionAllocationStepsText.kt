@@ -54,16 +54,11 @@ object OptionAllocationStepsText {
         }
     }
 
-    /** 滾回備用金池的錢（2026-12-30）：三個來源加起來，減掉改版前已經買回的 */
+    /** 累計滾回備用金池的錢（2026-12-30）：三個來源加起來 */
     private fun poolStep(a: OptionIncomeAllocation): String {
         val m = HedgeFormat::money
-        val share = "滾回備用金池：取利 ${m(a.takeProfitBuyBack)} ＋ 退回的預留金 ${m(a.reserveBuyBack)} ＋ 租金 ${m(a.rentBuyBack)}" +
-            " = ${m(a.buyBackShare)}"
-        return when {
-            a.boughtBack == 0L -> "$share。"
-            a.rolledIntoPool >= 0L -> "$share，減掉以前已買回的 ${m(a.boughtBack)}，滾回池子的是 ${m(a.rolledIntoPool)}。"
-            else -> "$share，以前已買回 ${m(a.boughtBack)}，比分到的多 ${m(-a.rolledIntoPool)}，所以沒有滾回池子。"
-        }
+        return "滾回備用金池：取利 ${m(a.takeProfitBuyBack)} ＋ 退回的預留金 ${m(a.reserveBuyBack)} ＋ 租金 ${m(a.rentBuyBack)}" +
+            " = ${m(a.buyBackShare)}。這是到目前為止累計滾回的，不是池子現在的餘額。"
     }
 
     private fun owedText(owed: Long): String =

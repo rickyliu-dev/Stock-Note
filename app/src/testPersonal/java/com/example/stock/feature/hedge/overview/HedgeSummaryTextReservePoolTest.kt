@@ -1,5 +1,6 @@
 package com.example.stock.feature.hedge.overview
 
+import com.example.stock.core.domain.hedge.fake.FakeOptionReserveClearRepository
 import com.example.stock.core.domain.hedge.fake.HedgeTestEnvironment
 import com.example.stock.core.domain.hedge.model.HedgeCashAccountConfig
 import com.example.stock.core.domain.hedge.model.MarginRecord
@@ -8,6 +9,7 @@ import com.example.stock.core.domain.hedge.model.OptionIncomeTransferKind
 import com.example.stock.core.domain.hedge.model.OptionSpread
 import com.example.stock.core.domain.hedge.model.OptionSpreadType
 import com.example.stock.core.domain.hedge.model.SpotAccount
+import com.example.stock.core.domain.hedge.usecase.ObserveOptionRentUseCase
 import java.math.BigDecimal
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -71,6 +73,19 @@ class HedgeSummaryTextReservePoolTest {
         setUp(cash = 50_000L, equity = 95_000L)
         env.optionTransfers.add(OptionIncomeTransfer(date = day, kind = OptionIncomeTransferKind.BUY_BACK, amount = 7_736L))
         assertEquals("可買回 45,010", card().extra)
+    }
+
+    @Test
+    fun `以前的買回紀錄留在資料庫 但選擇權頁拿不到`() = runTest {
+        env.setBaseValue(300_000L)
+        env.optionTransfers.add(OptionIncomeTransfer(date = day, kind = OptionIncomeTransferKind.BUY_BACK, amount = 7_736L))
+        env.optionTransfers.add(OptionIncomeTransfer(date = day, kind = OptionIncomeTransferKind.SPEND, amount = 600L))
+        val observe = ObserveOptionRentUseCase(
+            env.optionSpreads, env.optionConfig, env.optionTransfers, FakeOptionReserveClearRepository(), env.observeOverview, env.clock
+        )
+
+        assertEquals(listOf(OptionIncomeTransferKind.SPEND), observe().first().transfers.map { it.kind })
+        assertEquals(2, env.optionTransfers.items.value.size)
     }
 
     @Test

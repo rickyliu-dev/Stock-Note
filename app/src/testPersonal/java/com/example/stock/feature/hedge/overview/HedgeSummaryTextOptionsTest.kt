@@ -47,7 +47,7 @@ class HedgeSummaryTextOptionsTest {
             takeProfitTotal = 0L, reserved = 0L, takeProfitSplits = emptyList(), reserveSplits = emptyList(),
             rentSplits = emptyList(), legacyReserveInRent = 0L, lossBeyondReserve = 0L,
             // 沒有應得時，可花欠額 = −已花
-            spent = -spendOwed, donatedTotal = 0L, boughtBack = 0L, donation = donation
+            spent = -spendOwed, donatedTotal = 0L, donation = donation
         ),
         transfers = emptyList()
     )

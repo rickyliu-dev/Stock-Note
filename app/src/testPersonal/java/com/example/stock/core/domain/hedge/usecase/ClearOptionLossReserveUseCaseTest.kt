@@ -1,6 +1,5 @@
 package com.example.stock.core.domain.hedge.usecase
 
-import com.example.stock.core.domain.hedge.fake.FakeCoreSpotBuyWriter
 import com.example.stock.core.domain.hedge.fake.FakeOptionIncomeTransferRepository
 import com.example.stock.core.domain.hedge.fake.FakeOptionRentConfigRepository
 import com.example.stock.core.domain.hedge.fake.FakeOptionReserveClearRepository
@@ -28,7 +27,7 @@ class ClearOptionLossReserveUseCaseTest {
     private val config = FakeOptionRentConfigRepository()
     private val clears = FakeOptionReserveClearRepository()
     private val observe = ObserveOptionRentUseCase(
-        spreads, config, FakeOptionIncomeTransferRepository(), clears, env.observeOverview, env.clock, FakeCoreSpotBuyWriter()
+        spreads, config, FakeOptionIncomeTransferRepository(), clears, env.observeOverview, env.clock
     )
     private val clear = ClearOptionLossReserveUseCase(observe, clears, env.clock)
     private val save = SaveOptionSpreadUseCase(spreads, config)
@@ -68,7 +67,7 @@ class ClearOptionLossReserveUseCaseTest {
         assertFalse(after.showsLossReserve)
         assertEquals(before.allocation, after.allocation.copy(lossReserveCleared = 0L))
         assertEquals(before.allocation.spendOwed, after.allocation.spendOwed)
-        assertEquals(before.allocation.rolledIntoPool, after.allocation.rolledIntoPool)
+        assertEquals(before.allocation.buyBackShare, after.allocation.buyBackShare)
         assertEquals(before.cumulativeNetRent, after.cumulativeNetRent)
         assertTrue(env.futuresTransfers.transfers.value.isEmpty())
 

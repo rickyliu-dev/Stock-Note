@@ -158,8 +158,7 @@ fun OptionCashDetail(
             overview = overview,
             onRecord = { dialogs.transferKind = it },
             onClearReserve = { dialogs.confirmClearReserve = true },
-            onUndoClear = { dialogs.confirmUndoClear = it },
-            onDeleteTransfer = { dialogs.confirmDeleteTransfer = it }
+            onUndoClear = { dialogs.confirmUndoClear = it }
         )
         HedgeSectionCard(title = "可花紀錄") {
             if (transfers.isEmpty()) {
@@ -204,7 +203,6 @@ fun OptionDonationDetail(overview: OptionRentOverview, dialogs: OptionRentDialog
         }
         TransferList(
             transfers = overview.transfers.filter { it.kind == OptionIncomeTransferKind.DONATE },
-            missingCoreTransferIds = overview.missingCoreTransferIds,
             onDeleteTransfer = { dialogs.confirmDeleteTransfer = it }
         )
     }
@@ -316,15 +314,14 @@ private fun TrialSection(budget: OptionRiskBudget, config: OptionRentConfig, ind
  * 取利、退回的預留金、租金、應得／已花等數字收進「怎麼算的」，點開才看到（OptionAllocationStepsText）。計算不變。
  * 2026-12-24：虧損準備餘額可以歸零（只清帳面）；設定不留存、餘額又是 0 時那行藏起來。
  * 歸零紀錄和還原放在「怎麼算的」裡，那行藏起來後也找得到。
- * 2026-12-30（Ricky）：拿掉買回欠額和「記錄買回」。分給買回的錢滾回備用金池，「怎麼算的」照樣列出各是多少，以前的買回紀錄也收在那裡。
+ * 2026-12-30（Ricky）：拿掉買回欠額和「記錄買回」。分給買回的錢滾回備用金池，「怎麼算的」照樣列出各是多少；以前的買回紀錄不顯示也不扣。
  */
 @Composable
 private fun AllocationSection(
     overview: OptionRentOverview,
     onRecord: (OptionIncomeTransferKind) -> Unit,
     onClearReserve: () -> Unit,
-    onUndoClear: (OptionReserveClear) -> Unit,
-    onDeleteTransfer: (OptionIncomeTransfer) -> Unit
+    onUndoClear: (OptionReserveClear) -> Unit
 ) {
     val allocation = overview.allocation
     val error = MaterialTheme.colorScheme.error
@@ -365,11 +362,6 @@ private fun AllocationSection(
                 Text("${i + 1}. $step", style = MaterialTheme.typography.bodyMedium)
             }
             text.notes.forEach { HedgeHint(it) }
-            PastBuyBacks(
-                transfers = overview.transfers.filter { it.kind == OptionIncomeTransferKind.BUY_BACK },
-                missingCoreTransferIds = overview.missingCoreTransferIds,
-                onDelete = onDeleteTransfer
-            )
             overview.reserveClears.forEach { clear ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -382,25 +374,6 @@ private fun AllocationSection(
             }
         }
     }
-}
-
-/** 以前記的買回（2026-12-30 起不再新增）：平常收著，點開看每筆，可以刪。沒有就不顯示 */
-@Composable
-private fun PastBuyBacks(
-    transfers: List<OptionIncomeTransfer>,
-    missingCoreTransferIds: Set<Long>,
-    onDelete: (OptionIncomeTransfer) -> Unit
-) {
-    if (transfers.isEmpty()) return
-    var showing by rememberSaveable { mutableStateOf(false) }
-    TextButton(onClick = { showing = !showing }) {
-        Text("以前的買回紀錄（${transfers.size} 筆，${HedgeFormat.money(transfers.sumOf { it.amount })}）")
-        Icon(
-            imageVector = if (showing) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-            contentDescription = null
-        )
-    }
-    if (showing) TransferList(transfers, missingCoreTransferIds, onDeleteTransfer = onDelete)
 }
 
 /** 可花欠額：左邊大字數字，右邊記錄按鈕。負數（多花）用紅字 */
@@ -442,18 +415,17 @@ internal fun StrikeSuggestionLine(type: OptionSpreadType, index: BigDecimal?, co
     HedgeHint(StrikeSuggestionText.basis(suggestion, index, config.strikeDistanceBp))
 }
 
-/** 捐款和以前買回的紀錄清單，每筆可以刪（可花用 OptionTransferTable） */
+/** 捐款紀錄清單，每筆可以刪（可花用 OptionTransferTable） */
 @Composable
 private fun TransferList(
     transfers: List<OptionIncomeTransfer>,
-    missingCoreTransferIds: Set<Long>,
     onDeleteTransfer: (OptionIncomeTransfer) -> Unit
 ) {
     transfers.forEach { transfer ->
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
                 Text("${transfer.date}　${transfer.kind.label}　${HedgeFormat.money(transfer.amount)}", style = MaterialTheme.typography.bodyMedium)
-                TransferHints(transfer, isCoreMissing = transfer.id in missingCoreTransferIds)
+                TransferHints(transfer)
             }
             TextButton(onClick = { onDeleteTransfer(transfer) }) { Text("刪除") }
         }

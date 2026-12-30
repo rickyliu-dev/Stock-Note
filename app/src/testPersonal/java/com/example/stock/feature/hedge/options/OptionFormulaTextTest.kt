@@ -124,7 +124,7 @@ class OptionFormulaTextTest {
             takeProfitTotal = 3_000L, reserved = 1_500L,
             takeProfitSplits = listOf(OptionSpendSplit(spendBp = 5_000L, amount = 1_500L, spend = 750L)),
             reserveSplits = emptyList(), rentSplits = emptyList(), legacyReserveInRent = 0L,
-            lossBeyondReserve = 0L, spent = 0L, donatedTotal = 300L, boughtBack = 0L,
+            lossBeyondReserve = 0L, spent = 0L, donatedTotal = 300L,
             donation = OptionDonationProgress(year = 2026, target = 3_600L, donated = 300L, remaining = 3_300L)
         )
         val text = OptionFormulaText.allocation(allocation, config)
@@ -144,7 +144,7 @@ class OptionFormulaTextTest {
             ),
             reserveSplits = listOf(OptionSpendSplit(spendBp = 0L, amount = 1_500L, spend = 0L)),
             rentSplits = listOf(OptionRentSplit(keepBp = 3_333L, buyBackBp = 3_333L, amount = 2_000L, keep = 667L, buyBack = 667L)),
-            legacyReserveInRent = 1_500L, lossBeyondReserve = 0L, spent = 0L, donatedTotal = 0L, boughtBack = 0L,
+            legacyReserveInRent = 1_500L, lossBeyondReserve = 0L, spent = 0L, donatedTotal = 0L,
             donation = OptionDonationProgress(year = 2026, target = 3_600L, donated = 0L, remaining = 3_600L)
         )
         val text = OptionFormulaText.allocation(allocation, config.copy(takeProfitSpendBp = 3_000L))
@@ -154,7 +154,7 @@ class OptionFormulaTextTest {
         )
         assertTrue(text.items.first { it.name == "取利的可花／滾回池子" }.formula.contains("現在設定 30%"))
         assertTrue(text.mine("租金").startsWith("2,000，其中 1,500 是改版前"))
-        assertEquals("(2,250 ＋ 1,500 ＋ 667) − 0 = 4,417", text.mine("滾回備用金池"))
+        assertEquals("2,250 ＋ 1,500 ＋ 667 = 4,417", text.mine("滾回備用金池"))
         assertEquals("667 − 0 − 0 = 667", text.mine("虧損準備餘額"))
         val cleared = OptionFormulaText.allocation(allocation.copy(lossReserveCleared = 667L), config)
         assertEquals("667 − 0 − 667 = 0", cleared.mine("虧損準備餘額"))

@@ -30,7 +30,7 @@ import com.example.stock.feature.hedge.common.HedgeAmountRow
 
 /**
  * 可花紀錄的精簡表格（2026-12-23，樣式和已平倉 OptionClosedTable 一樣）。
- * 2026-12-30（Ricky）：只留可花一欄；以前的買回紀錄收進資金分配的「怎麼算的」。
+ * 2026-12-30（Ricky）：只留可花一欄，以前的買回紀錄不再顯示。
  * 彙總一頁一年、一個月一列，點開列出那個月的各筆；明細一頁一個月、一筆一列。
  * 每筆點一下展開備註、有沒有連動期貨出金，和「刪除」。左右箭頭換年或換月，只停在有紀錄的月份。
  * 放在可以捲動的詳細頁裡，所以用一般的 Column，不用 LazyColumn。
@@ -105,20 +105,10 @@ fun OptionTransferTable(
     }
 }
 
-/** 一筆可花／買回／捐款的備註與連動說明；捐款頁和以前買回的清單也用這個 */
+/** 一筆可花／捐款的備註與連動說明；捐款頁的清單也用這個 */
 @Composable
-internal fun TransferHints(transfer: OptionIncomeTransfer, isCoreMissing: Boolean) {
+internal fun TransferHints(transfer: OptionIncomeTransfer) {
     if (transfer.note.isNotBlank()) HedgeHint(transfer.note)
-    if (transfer.kind == OptionIncomeTransferKind.BUY_BACK) {
-        when {
-            isCoreMissing -> HedgeHint(
-                "現貨帳戶裡那筆買進已經被刪掉了，這筆還算在以前的買回裡；不要的話把這筆也刪掉。",
-                isError = true
-            )
-            transfer.coreTransactionId != null -> HedgeHint("舊紀錄，已一起記成現貨買進")
-            transfer.futuresTransferId == null -> HedgeHint("只記了買回，沒有連動期貨出金")
-        }
-    }
     if (transfer.futuresTransferId != null) HedgeHint("已一起記成期貨出金")
 }
 
@@ -144,7 +134,7 @@ private fun TransferRow(
                 modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                TransferHints(transfer, isCoreMissing = false)
+                TransferHints(transfer)
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     TextButton(onClick = { onDelete(transfer) }) { Text("刪除") }
                 }

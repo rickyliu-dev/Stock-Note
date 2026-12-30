@@ -16,7 +16,7 @@ class OptionAllocationStepsTextTest {
         takeProfitSplits = listOf(OptionSpendSplit(spendBp = 5_000L, amount = 4_699L, spend = 2_350L)),
         reserveSplits = listOf(OptionSpendSplit(spendBp = 0L, amount = 1_000L, spend = 0L)),
         rentSplits = listOf(OptionRentSplit(keepBp = 3_333L, buyBackBp = 3_333L, amount = 6_243L, keep = 2_081L, buyBack = 2_081L)),
-        legacyReserveInRent = 6_000L, lossBeyondReserve = 138L, spent = 0L, donatedTotal = 0L, boughtBack = 0L,
+        legacyReserveInRent = 6_000L, lossBeyondReserve = 138L, spent = 0L, donatedTotal = 0L,
         donation = OptionDonationProgress(year = 2026, target = 3_600L, donated = 0L, remaining = 3_600L)
     )
 
@@ -34,15 +34,8 @@ class OptionAllocationStepsTextTest {
         assertTrue(text.steps[2].contains("+1,943"))
         assertTrue(text.steps[3].contains("2,350 ＋ 0 ＋ 2,081 = 4,431"))
         assertTrue(text.steps[3].contains("還要拿出來 4,431"))
-        assertEquals("滾回備用金池：取利 2,349 ＋ 退回的預留金 1,000 ＋ 租金 2,081 = 5,430。", text.steps[4])
+        assertEquals("滾回備用金池：取利 2,349 ＋ 退回的預留金 1,000 ＋ 租金 2,081 = 5,430。這是到目前為止累計滾回的，不是池子現在的餘額。", text.steps[4])
         assertEquals(4, text.notes.size)
-    }
-
-    @Test
-    fun pastBuyBacksAreNotCountedAsRolledIntoPool() {
-        fun step(boughtBack: Long) = OptionAllocationStepsText.of(allocation.copy(boughtBack = boughtBack), 0L).steps[4]
-        assertTrue(step(5_000L).endsWith("= 5,430，減掉以前已買回的 5,000，滾回池子的是 430。"))
-        assertTrue(step(6_000L).endsWith("以前已買回 6,000，比分到的多 570，所以沒有滾回池子。"))
     }
 
     @Test

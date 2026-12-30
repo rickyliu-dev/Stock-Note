@@ -1,6 +1,7 @@
 package com.example.stock.core.domain.hedge.calc
 
 import com.example.stock.core.domain.hedge.model.OptionIncomeTransfer
+import com.example.stock.core.domain.hedge.model.OptionIncomeTransferKind
 import com.example.stock.core.domain.hedge.model.OptionRentConfig
 import com.example.stock.core.domain.hedge.model.OptionRentOverview
 import com.example.stock.core.domain.hedge.model.OptionReserveClear
@@ -31,7 +32,8 @@ object OptionRentOverviewBuilder {
             budget = OptionRiskBudgetCalculator.budget(longNotional, shortNotional, openRows, config),
             cumulativeNetRent = closedRows.sumOf { it.spread.realizedPnl ?: 0L },
             allocation = OptionIncomeAllocationCalculator.allocate(rows, transfers, config, year, reserveClears),
-            transfers = transfers.sortedWith(compareByDescending<OptionIncomeTransfer> { it.date }.thenByDescending { it.id }),
+            // 以前的買回紀錄留在資料庫，畫面不再用（2026-12-30）
+            transfers = transfers.filter { it.kind != OptionIncomeTransferKind.BUY_BACK }.sortedWith(compareByDescending<OptionIncomeTransfer> { it.date }.thenByDescending { it.id }),
             reserveClears = reserveClears.sortedWith(compareByDescending<OptionReserveClear> { it.date }.thenByDescending { it.id })
         )
     }

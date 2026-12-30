@@ -21,7 +21,6 @@ package com.example.stock.core.domain.hedge.model
  * @param lossReserveCleared 已經歸零的虧損準備（元，≥ 0，2026-12-24），最多清到留存那麼多
  * @param spent 累計可花紀錄（不含捐款）
  * @param donatedTotal 累計捐款（從可花出）
- * @param boughtBack 累計買回現貨紀錄（2026-12-30 起不再新增，只剩以前記的）
  * @param donation 今年的捐款進度
  */
 data class OptionIncomeAllocation(
@@ -34,7 +33,6 @@ data class OptionIncomeAllocation(
     val lossBeyondReserve: Long,
     val spent: Long,
     val donatedTotal: Long,
-    val boughtBack: Long,
     val donation: OptionDonationProgress,
     val lossReserveCleared: Long = 0L
 ) {
@@ -59,15 +57,12 @@ data class OptionIncomeAllocation(
     /** 可花應得 */
     val spendShare: Long get() = takeProfitSpend + reserveSpend + rentSpend
 
-    /** 買回現貨應得 */
+    /**
+     * 累計滾回備用金池的錢（2026-12-30）= 分給買回的合計。只讓他知道哪些錢滾回池子，不是池子現在的餘額，也不是要還的欠額；
+     * 能買多少看 ReservePool.buyable。以前的買回紀錄留在資料庫，不顯示也不扣
+     */
     val buyBackShare: Long get() = takeProfitBuyBack + reserveBuyBack + rentBuyBack
 
     /** 可花欠額 = 應得 − 已花 − 已捐；負數代表多花了 */
     val spendOwed: Long get() = spendShare - spent - donatedTotal
-
-    /**
-     * 滾回備用金池的錢（2026-12-30，原本叫買回欠額）= 分給買回的 − 改版前已經買回的。只讓他知道池子裡多了哪些錢，不是要還的欠額；
-     * 之後從池子買現貨不會再扣它。能買多少看 ReservePool.buyable。負數代表以前買回的比分到的多
-     */
-    val rolledIntoPool: Long get() = buyBackShare - boughtBack
 }

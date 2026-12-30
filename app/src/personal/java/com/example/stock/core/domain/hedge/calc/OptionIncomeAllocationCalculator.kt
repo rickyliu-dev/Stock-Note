@@ -60,7 +60,6 @@ object OptionIncomeAllocationCalculator {
             lossBeyondReserve = settled.sumOf { maxOf(-it.returned, 0L) },
             spent = total(OptionIncomeTransferKind.SPEND),
             donatedTotal = total(OptionIncomeTransferKind.DONATE),
-            boughtBack = total(OptionIncomeTransferKind.BUY_BACK),
             donation = donationProgress(transfers, config, year),
             // 最多清到留存那麼多：歸零後又修改或刪掉以前的組，留存變少時，餘額不會憑空變成負的
             lossReserveCleared = minOf(reserveClears.sumOf { it.amount }, rentSplits.sumOf { it.keep })

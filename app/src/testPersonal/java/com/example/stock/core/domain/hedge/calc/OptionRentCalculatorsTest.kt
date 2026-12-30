@@ -374,7 +374,7 @@ class OptionRentCalculatorsTest {
     }
 
     @Test
-    fun `已記的可花 捐款和買回扣掉後是欠額 多花是負數`() {
+    fun `已記的可花和捐款扣掉後是欠額 多花是負數 以前的買回不扣`() {
         val a = allocate(
             example(),
             example(closeDate = day, realized = 500L, takeProfit = null, id = 2L),
@@ -384,13 +384,12 @@ class OptionRentCalculatorsTest {
                 transfer(OptionIncomeTransferKind.BUY_BACK, 300L)
             )
         )
-        // 可花 750 ＋ 166 = 916，買回 750 ＋ 167 = 917
+        // 可花 750 ＋ 166 = 916，滾回備用金池 750 ＋ 167 = 917
         assertEquals(916L, a.spendShare)
         assertEquals(917L, a.buyBackShare)
         assertEquals(700L, a.spent)
         assertEquals(300L, a.donatedTotal)
         assertEquals(-84L, a.spendOwed)
-        assertEquals(617L, a.rolledIntoPool)
     }
 
     @Test
