@@ -7,6 +7,7 @@ import com.example.stock.core.domain.swing.fake.SwingTestData
 import com.example.stock.core.domain.swing.fake.SwingTestData.Q3
 import com.example.stock.core.domain.swing.fake.SwingTestData.Q4
 import com.example.stock.core.domain.swing.fake.SwingTestData.SWING_ID
+import com.example.stock.core.domain.swing.model.SwingAccountOpening
 import com.example.stock.core.domain.swing.model.SwingAccountValues
 import com.example.stock.core.domain.swing.model.SwingCashFlow
 import com.example.stock.core.domain.swing.model.SwingCashFlowType
@@ -27,8 +28,8 @@ class ObserveSwingOverviewUseCaseTest {
     private val repository = FakeSwingRepository()
     private val source = FakeSwingAccountSource()
     private val clock = FakeSwingClock(LocalDate(2026, 12, 5))
-    private val observe = ObserveSwingOverviewUseCase(repository, source, clock)
-    private val observeDue = ObserveDueSwingQuartersUseCase(repository, clock)
+    private val observe = ObserveSwingOverviewUseCase(repository, source, clock, AssignLegacySwingRecordsUseCase(repository, source))
+    private val observeDue = ObserveDueSwingQuartersUseCase(repository, source, clock, AssignLegacySwingRecordsUseCase(repository, source))
 
     @Before
     fun setUp() {
@@ -45,11 +46,13 @@ class ObserveSwingOverviewUseCaseTest {
 
     private suspend fun withQ3() {
         repository.saveSettlement(SwingTestData.q3Settlement)
-        repository.addWithdrawalMark(SwingWithdrawalMark(3L, Q3))
+        repository.addWithdrawalMark(SwingWithdrawalMark(3L, SWING_ID, Q3))
     }
 
     @Test
-    fun `還沒有結算紀錄時要先補登 沒有即時試算也不詢問`() = runTest {
+    fun `很久以前就有的帳戶還沒有結算紀錄時要先補登 沒有即時試算也不詢問`() = runTest {
+        source.openings.value = mapOf(SWING_ID to SwingAccountOpening(LocalDate(2025, 1, 5), 0L))
+
         val overview = observe().first()
 
         assertTrue(overview.needsFirstSettlement)
@@ -116,8 +119,8 @@ class ObserveSwingOverviewUseCaseTest {
         withQ3()
         clock.date = LocalDate(2027, 1, 1)
 
-        assertEquals(listOf(Q4), observeDue(SWING_ID).first())
-        assertTrue(observeDue(1L).first().isEmpty())
+        assertEquals(listOf(Q4), observeDue(SWING_ID).first().quarters)
+        assertTrue(observeDue(1L).first().quarters.isEmpty())
     }
 
     @Test

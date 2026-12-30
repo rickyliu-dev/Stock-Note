@@ -32,6 +32,19 @@ class SwingDuePrompt @Inject constructor() : AccountPrompt {
 
         LaunchedEffect(accountId) { viewModel.onAccountEntered(accountId) }
 
+        if (state.needsLegacyOwner) {
+            AlertDialog(
+                onDismissRequest = {},
+                title = { Text("先確認舊的季結算") },
+                text = { SwingHint("季結算改成每個帳戶分開算。請確認以前的結算紀錄是哪個帳戶的，確認後才會詢問到期的季。") },
+                confirmButton = {
+                    // 不算「已取消」：確認完回到首頁，有到期的季就接著問
+                    TextButton(onClick = { onNavigate(SwingRoutes.GRAPH) }) { Text("前往確認") }
+                },
+                dismissButton = { TextButton(onClick = viewModel::dismiss) { Text("稍後") } }
+            )
+            return
+        }
         val draft = state.draft ?: return
         val result = draft.result
         val missingValues = draft.endValuesDate == null
@@ -41,6 +54,12 @@ class SwingDuePrompt @Inject constructor() : AccountPrompt {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     SwingHint("${draft.quarter} 已經結束。要現在記錄提領嗎？確認後會在這個帳戶記一筆今天的出金。")
+                    if (draft.isFirst) {
+                        SwingHint(
+                            "這是這個帳戶的第一次結算：季初起點 ${SwingFormat.money(draft.input.startBase)}、" +
+                                "當季入金減出金 ${SwingFormat.signedMoney(draft.input.newCapital)}。不對的話按「查看／修改數值」。"
+                        )
+                    }
                     SwingLabelValue("應分配分紅 J", SwingFormat.money(result.entitledDividend))
                     SwingLabelValue("可提領 K", SwingFormat.money(result.withdrawable), emphasized = true)
                     if (missingValues) {

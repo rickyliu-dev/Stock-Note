@@ -1,5 +1,6 @@
 package com.example.stock.core.data.swing
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -18,5 +19,8 @@ data class SwingWithdrawalMarkEntity(
     @PrimaryKey
     val transactionId: Long,
     val year: Int,
-    val quarter: Int
+    val quarter: Int,
+    /** 哪個帳戶的結算（v42），0 = 舊紀錄還沒確認 */
+    @ColumnInfo(defaultValue = "0")
+    val accountId: Long
 )

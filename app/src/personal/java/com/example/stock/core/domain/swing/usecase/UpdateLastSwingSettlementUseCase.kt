@@ -18,9 +18,9 @@ class UpdateLastSwingSettlementUseCase @Inject constructor(
 
     /** @throws com.example.stock.core.domain.swing.model.SwingInputException 不是最後一季或輸入不合法 */
     suspend operator fun invoke(command: SwingSettlementCommand) {
-        val settlements = repository.observeSettlements().first()
-        SwingSettlementRules.requireLast(command.quarter, settlements)
-        val original = settlements.last()
+        val original = SwingSettlementRules.requireLast(
+            command.accountId, command.quarter, repository.observeSettlements().first()
+        )
         repository.saveSettlement(SwingSettlementBuilder.build(command, original.allocations.toBuckets(), original.settledDate))
     }
 }

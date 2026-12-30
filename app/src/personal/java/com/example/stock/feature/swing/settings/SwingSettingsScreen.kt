@@ -82,7 +82,8 @@ fun SwingSettingsScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             SwingSectionCard(title = "波段帳戶") {
-                SwingHint("只能選新台幣、有開現金管理的帳戶。選了之後，切換到這個帳戶時會詢問到期的季結算。")
+                SwingHint("只能選新台幣、有開現金管理的帳戶。選了之後，切換到這個帳戶時會詢問到期的季結算。" +
+                    "每個帳戶的結算分開算：換成別的帳戶會從它自己的第一季開始，原本帳戶的紀錄留著，換回來就接著算。")
                 AccountOption(name = "不選", selected = state.accountId == null, enabled = true) { viewModel.selectAccount(null) }
                 state.accounts.forEach { account ->
                     AccountOption(

@@ -16,4 +16,8 @@ interface SwingDebtRepaymentDao {
 
     @Query("DELETE FROM swing_debt_repayment WHERE id = :id")
     suspend fun delete(id: Long)
+
+    /** 還沒確認帳戶的舊紀錄（0）歸給某個帳戶 */
+    @Query("UPDATE swing_debt_repayment SET accountId = :accountId WHERE accountId = 0")
+    suspend fun assignLegacy(accountId: Long)
 }

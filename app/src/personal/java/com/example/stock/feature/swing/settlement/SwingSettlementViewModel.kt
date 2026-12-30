@@ -8,6 +8,7 @@ import com.example.stock.core.domain.swing.calc.SwingSettlementCalculator
 import com.example.stock.core.domain.swing.model.SwingAllocationBucket
 import com.example.stock.core.domain.swing.model.SwingInputException
 import com.example.stock.core.domain.swing.model.SwingQuarter
+import com.example.stock.core.domain.swing.model.SwingRecordOwner
 import com.example.stock.core.domain.swing.model.SwingSettlementCommand
 import com.example.stock.core.domain.swing.model.toBuckets
 import com.example.stock.core.domain.swing.usecase.ObserveSwingOverviewUseCase
@@ -54,6 +55,9 @@ class SwingSettlementViewModel @Inject constructor(
 
     private var buckets: List<SwingAllocationBucket> = emptyList()
 
+    /** 載入時的帳戶，存的時候一起送出去檢查 */
+    private var accountId = SwingRecordOwner.UNASSIGNED
+
     init {
         viewModelScope.launch { load() }
     }
@@ -64,15 +68,18 @@ class SwingSettlementViewModel @Inject constructor(
             when (mode) {
                 SwingSettlementMode.NEW -> {
                     val draft = prepareSettlement(quarter)
+                    accountId = draft.accountId
                     _uiState.update {
                         it.copy(
                             isLoading = false,
-                            // 補登第一季時實際提領早就發生了，預設不在核心再記一筆
+                            // 補登以前的季時實際提領早就發生了，預設不在核心再記一筆
                             form = SwingSettlementForm.from(
                                 draft.input, draft.benchmarkStartPriceTimes100, draft.benchmarkEndPriceTimes100,
-                                recordWithdrawal = !draft.isFirst
+                                recordWithdrawal = !draft.isBackfill
                             ),
                             isFirst = draft.isFirst,
+                            startBaseDate = draft.startBaseDate,
+                            isBackfill = draft.isBackfill,
                             profitShareBp = draft.input.profitShareBp,
                             cashCapBp = draft.input.cashCapBp,
                             endValuesDate = draft.endValuesDate,
@@ -83,10 +90,12 @@ class SwingSettlementViewModel @Inject constructor(
                 }
 
                 SwingSettlementMode.EDIT -> {
-                    val history = observeOverview().first().history
-                    val row = history.lastOrNull()?.takeIf { it.settlement.quarter == quarter }
+                    val overview = observeOverview().first()
+                    val history = overview.history
+                    val row = history.lastOrNull()?.takeIf { overview.isViewingSelected && it.settlement.quarter == quarter }
                         ?: throw SwingInputException("只能修改最後一季")
                     val settlement = row.settlement
+                    accountId = settlement.accountId
                     // 修改舊的一季：照結算當時的分配項目，不用現在設定的（和存檔一樣）
                     buckets = settlement.allocations.toBuckets()
                     _uiState.update {
@@ -144,6 +153,7 @@ class SwingSettlementViewModel @Inject constructor(
             _uiState.update { it.copy(isSaving = false, saveError = error, saved = error == null) }
         }) {
             val command = SwingSettlementCommand(
+                accountId = accountId,
                 quarter = quarter,
                 input = state.form.toInput(state.profitShareBp, state.cashCapBp),
                 benchmarkStartPriceTimes100 = SwingInputParser.optionalPriceTimes100(state.form.benchmarkStart, "0050 季初價格"),

@@ -45,7 +45,7 @@ fun SwingSettlementScreen(
     LaunchedEffect(state.saved) { if (state.saved) onBack() }
 
     val title = when (state.mode) {
-        SwingSettlementMode.NEW -> if (state.isFirst) "補登 ${state.quarter}" else "結算 ${state.quarter}"
+        SwingSettlementMode.NEW -> if (state.isBackfill) "補登 ${state.quarter}" else "結算 ${state.quarter}"
         SwingSettlementMode.EDIT -> "修改 ${state.quarter}"
     }
     SwingScaffold(
@@ -88,7 +88,14 @@ private fun SettlementContent(state: SwingSettlementUiState, viewModel: SwingSet
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         if (state.isFirst) {
-            SwingHint("第一季：季初實質起點與前季欠帳要手動輸入，之後的季會自動接上一季。")
+            SwingHint(
+                when {
+                    state.mode == SwingSettlementMode.EDIT -> "第一季：季初實質起點與前季欠帳可以改，之後的季會自動接上一季。"
+                    state.startBaseDate != null ->
+                        "這個帳戶的第一季：季初實質起點帶入 ${state.startBaseDate} 的錢，當季的入金算在新投入資金。不對可以改，之後的季會自動接上一季。"
+                    else -> "第一季：季初實質起點與前季欠帳要手動輸入，之後的季會自動接上一季。"
+                }
+            )
         }
         SwingNumberField(form.startBase, { v -> viewModel.updateForm { it.copy(startBase = v) } }, "季初實質起點 B",
             enabled = state.isFirst, supportingText = if (state.isFirst) null else "上一季的季末留存")

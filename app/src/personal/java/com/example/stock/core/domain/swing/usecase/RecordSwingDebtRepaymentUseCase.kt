@@ -5,6 +5,7 @@ import com.example.stock.core.domain.swing.model.SwingCashFlowType
 import com.example.stock.core.domain.swing.model.SwingDebtRepayment
 import com.example.stock.core.domain.swing.model.SwingInputException
 import com.example.stock.core.domain.swing.model.SwingSettlement
+import com.example.stock.core.domain.swing.model.ofAccount
 import com.example.stock.core.domain.swing.repository.SwingAccountSource
 import com.example.stock.core.domain.swing.repository.SwingClock
 import com.example.stock.core.domain.swing.repository.SwingRepository
@@ -28,7 +29,7 @@ class RecordSwingDebtRepaymentUseCase @Inject constructor(
     /** 在核心新增一筆出金，並記成償還 */
     suspend fun recordNew(date: LocalDate, amount: Long, note: String = "") {
         val accountId = requireAccountId()
-        requireDate(date, requireLastSettlement())
+        requireDate(date, requireLastSettlement(accountId))
         if (amount <= 0L) throw SwingInputException("償還金額要大於 0")
 
         val transactionId = accountSource.addWithdrawal(
@@ -39,7 +40,7 @@ class RecordSwingDebtRepaymentUseCase @Inject constructor(
         )
         try {
             repository.addDebtRepayment(
-                SwingDebtRepayment(0L, date, amount, transactionId, createdCoreWithdrawal = true, note = note)
+                SwingDebtRepayment(0L, accountId, date, amount, transactionId, createdCoreWithdrawal = true, note = note)
             )
         } catch (e: CancellationException) {
             throw e
@@ -53,7 +54,7 @@ class RecordSwingDebtRepaymentUseCase @Inject constructor(
     /** 把核心本來就有的一筆出金記成償還（不再新增出金） */
     suspend fun linkExisting(transactionId: Long, note: String = "") {
         val accountId = requireAccountId()
-        val last = requireLastSettlement()
+        val last = requireLastSettlement(accountId)
         val flow = accountSource.observeCashFlows(accountId).first()
             .firstOrNull { it.transactionId == transactionId && it.type == SwingCashFlowType.WITHDRAW }
             ?: throw SwingInputException("找不到這筆出金")
@@ -64,15 +65,15 @@ class RecordSwingDebtRepaymentUseCase @Inject constructor(
         if (flow.amount <= 0L) throw SwingInputException("償還金額要大於 0")
 
         repository.addDebtRepayment(
-            SwingDebtRepayment(0L, flow.date, flow.amount, transactionId, createdCoreWithdrawal = false, note = note)
+            SwingDebtRepayment(0L, accountId, flow.date, flow.amount, transactionId, createdCoreWithdrawal = false, note = note)
         )
     }
 
     private suspend fun requireAccountId(): Long =
         repository.observeSettings().first().swingAccountId ?: throw SwingInputException("請先在設定選擇波段帳戶")
 
-    private suspend fun requireLastSettlement(): SwingSettlement =
-        repository.observeSettlements().first().lastOrNull()
+    private suspend fun requireLastSettlement(accountId: Long): SwingSettlement =
+        repository.observeSettlements().first().ofAccount(accountId).lastOrNull()
             ?: throw SwingInputException("還沒有任何結算紀錄，沒有欠帳可以還")
 
     private fun requireDate(date: LocalDate, last: SwingSettlement) {

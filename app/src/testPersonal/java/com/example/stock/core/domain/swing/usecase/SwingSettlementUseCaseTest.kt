@@ -64,7 +64,7 @@ class SwingSettlementUseCaseTest {
 
     private suspend fun withQ3() {
         repository.saveSettlement(SwingTestData.q3Settlement)
-        repository.addWithdrawalMark(SwingWithdrawalMark(3L, Q3))
+        repository.addWithdrawalMark(SwingWithdrawalMark(3L, SWING_ID, Q3))
     }
 
     // ---------- 預設值 ----------
@@ -124,7 +124,7 @@ class SwingSettlementUseCaseTest {
 
     @Test
     fun `補登 Q3 不記錄提領 存下凍結值與分配明細`() = runTest {
-        settle(SwingSettlementCommand(Q3, SwingTestData.q3Input, 10_935L, 11_240L, recordWithdrawal = false))
+        settle(SwingSettlementCommand(SWING_ID, Q3, SwingTestData.q3Input, 10_935L, 11_240L, recordWithdrawal = false))
 
         val saved = repository.settlements.value.single()
         assertEquals(SwingTestData.q3Input, saved.input)
@@ -139,7 +139,7 @@ class SwingSettlementUseCaseTest {
         withQ3()
         val draft = prepare(Q4)
 
-        settle(SwingSettlementCommand(Q4, draft.input, null, null, recordWithdrawal = true))
+        settle(SwingSettlementCommand(SWING_ID, Q4, draft.input, null, null, recordWithdrawal = true))
 
         assertEquals(listOf(Q3, Q4), repository.settlements.value.map { it.quarter })
         val mark = repository.marks.value.single { it.quarter == Q4 }
@@ -154,7 +154,7 @@ class SwingSettlementUseCaseTest {
         withQ3()
         val draft = prepare(Q4)
 
-        settle(SwingSettlementCommand(Q4, draft.input.copy(withdrawn = 0L), null, null, recordWithdrawal = true))
+        settle(SwingSettlementCommand(SWING_ID, Q4, draft.input.copy(withdrawn = 0L), null, null, recordWithdrawal = true))
 
         assertEquals(2, repository.settlements.value.size)
         assertTrue(source.notes.isEmpty())
@@ -167,7 +167,7 @@ class SwingSettlementUseCaseTest {
         source.failAddWithdrawal = true
 
         assertThrows(IllegalStateException::class.java) {
-            kotlinx.coroutines.runBlocking { settle(SwingSettlementCommand(Q4, draft.input, null, null, recordWithdrawal = true)) }
+            kotlinx.coroutines.runBlocking { settle(SwingSettlementCommand(SWING_ID, Q4, draft.input, null, null, recordWithdrawal = true)) }
         }
         assertEquals(listOf(Q3), repository.settlements.value.map { it.quarter })
     }
@@ -179,11 +179,11 @@ class SwingSettlementUseCaseTest {
 
         assertThrows(SwingInputException::class.java) {
             kotlinx.coroutines.runBlocking {
-                settle(SwingSettlementCommand(Q4, draft.input.copy(withdrawn = draft.input.withdrawn + 1), null, null, false))
+                settle(SwingSettlementCommand(SWING_ID, Q4, draft.input.copy(withdrawn = draft.input.withdrawn + 1), null, null, false))
             }
         }
         assertThrows(SwingInputException::class.java) {
-            kotlinx.coroutines.runBlocking { settle(SwingSettlementCommand(Q3, SwingTestData.q3Input, null, null, false)) }
+            kotlinx.coroutines.runBlocking { settle(SwingSettlementCommand(SWING_ID, Q3, SwingTestData.q3Input, null, null, false)) }
         }
         assertEquals(listOf(Q3), repository.settlements.value.map { it.quarter })
     }
@@ -194,7 +194,7 @@ class SwingSettlementUseCaseTest {
     fun `修改最後一季保留原本的結算日期`() = runTest {
         withQ3()
 
-        updateLast(SwingSettlementCommand(Q3, SwingTestData.q3Input.copy(withdrawn = 500L), 10_935L, 11_240L, false))
+        updateLast(SwingSettlementCommand(SWING_ID, Q3, SwingTestData.q3Input.copy(withdrawn = 500L), 10_935L, 11_240L, false))
 
         val saved = repository.settlements.value.single()
         assertEquals(500L, saved.input.withdrawn)
@@ -208,7 +208,7 @@ class SwingSettlementUseCaseTest {
         val original = SwingTestData.q3Settlement.allocations
         repository.buckets.value = listOf(SwingAllocationBucket(name = "全部現金", ratioBp = 10_000L, sortOrder = 0))
 
-        updateLast(SwingSettlementCommand(Q3, SwingTestData.q3Input, 10_935L, 11_240L, false))
+        updateLast(SwingSettlementCommand(SWING_ID, Q3, SwingTestData.q3Input, 10_935L, 11_240L, false))
 
         assertEquals(original, repository.settlements.value.single().allocations)
     }
@@ -216,21 +216,21 @@ class SwingSettlementUseCaseTest {
     @Test
     fun `只能修改與刪除最後一季`() = runTest {
         withQ3()
-        settle(SwingSettlementCommand(Q4, prepare(Q4).input, null, null, recordWithdrawal = false))
+        settle(SwingSettlementCommand(SWING_ID, Q4, prepare(Q4).input, null, null, recordWithdrawal = false))
 
         assertThrows(SwingInputException::class.java) {
-            kotlinx.coroutines.runBlocking { updateLast(SwingSettlementCommand(Q3, SwingTestData.q3Input, null, null, false)) }
+            kotlinx.coroutines.runBlocking { updateLast(SwingSettlementCommand(SWING_ID, Q3, SwingTestData.q3Input, null, null, false)) }
         }
-        assertThrows(SwingInputException::class.java) { kotlinx.coroutines.runBlocking { deleteLast(Q3) } }
+        assertThrows(SwingInputException::class.java) { kotlinx.coroutines.runBlocking { deleteLast(SWING_ID, Q3) } }
     }
 
     @Test
     fun `刪除最後一季時一併刪掉核心的分紅提領出金與標記`() = runTest {
         withQ3()
-        settle(SwingSettlementCommand(Q4, prepare(Q4).input, null, null, recordWithdrawal = true))
+        settle(SwingSettlementCommand(SWING_ID, Q4, prepare(Q4).input, null, null, recordWithdrawal = true))
         val transactionId = repository.marks.value.single { it.quarter == Q4 }.transactionId
 
-        deleteLast(Q4)
+        deleteLast(SWING_ID, Q4)
 
         assertEquals(listOf(Q3), repository.settlements.value.map { it.quarter })
         assertTrue(repository.marks.value.none { it.quarter == Q4 })

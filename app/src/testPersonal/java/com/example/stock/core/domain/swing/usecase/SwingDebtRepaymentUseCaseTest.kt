@@ -38,7 +38,7 @@ class SwingDebtRepaymentUseCaseTest {
     private val delete = DeleteSwingDebtRepaymentUseCase(repository, source)
     private val prepare = PrepareSwingSettlementUseCase(repository, source, clock)
     private val settle = SettleSwingQuarterUseCase(repository, source, clock)
-    private val observe = ObserveSwingOverviewUseCase(repository, source, clock)
+    private val observe = ObserveSwingOverviewUseCase(repository, source, clock, AssignLegacySwingRecordsUseCase(repository, source))
 
     private fun flow(id: Long, date: LocalDate, type: SwingCashFlowType, amount: Long) = SwingCashFlow(id, date, type, amount)
 
@@ -61,7 +61,7 @@ class SwingDebtRepaymentUseCaseTest {
 
     private suspend fun withQ3() {
         repository.saveSettlement(SwingTestData.q3Settlement)
-        repository.addWithdrawalMark(SwingWithdrawalMark(3L, Q3))
+        repository.addWithdrawalMark(SwingWithdrawalMark(3L, SWING_ID, Q3))
     }
 
     @Test
@@ -111,7 +111,7 @@ class SwingDebtRepaymentUseCaseTest {
         val draft = prepare(Q4)
         assertEquals(-2_148L, draft.input.carriedDebt)
 
-        settle(SwingSettlementCommand(Q4, draft.input, null, null, recordWithdrawal = false))
+        settle(SwingSettlementCommand(SWING_ID, Q4, draft.input, null, null, recordWithdrawal = false))
         assertEquals(Q4, repository.settlements.value.last().quarter)
     }
 
@@ -174,7 +174,7 @@ class SwingDebtRepaymentUseCaseTest {
 
         record.linkExisting(4L)
         clock.date = LocalDate(2027, 1, 5)
-        settle(SwingSettlementCommand(Q4, prepare(Q4).input, null, null, recordWithdrawal = false))
+        settle(SwingSettlementCommand(SWING_ID, Q4, prepare(Q4).input, null, null, recordWithdrawal = false))
         val id = repository.repayments.value.single().id
         assertThrows(SwingInputException::class.java) { kotlinx.coroutines.runBlocking { delete(id) } }
     }

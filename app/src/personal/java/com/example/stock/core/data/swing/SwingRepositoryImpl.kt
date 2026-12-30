@@ -53,8 +53,8 @@ class SwingRepositoryImpl @Inject constructor(
         settlementDao.observeAll(),
         settlementDao.observeAllAllocations()
     ) { settlements, allocations ->
-        val allocationsByQuarter = allocations.groupBy { it.year to it.quarter }
-        settlements.map { it.toModel(allocationsByQuarter[it.year to it.quarter].orEmpty()) }
+        val allocationsByQuarter = allocations.groupBy { Triple(it.accountId, it.year, it.quarter) }
+        settlements.map { it.toModel(allocationsByQuarter[Triple(it.accountId, it.year, it.quarter)].orEmpty()) }
     }
 
     override suspend fun saveSettlement(settlement: SwingSettlement) {
@@ -62,27 +62,29 @@ class SwingRepositoryImpl @Inject constructor(
         settlementDao.save(
             settlement.toEntity(),
             settlement.allocations.map {
-                SwingSettlementAllocationEntity(quarter.year, quarter.quarter, it.sortOrder, it.name, it.ratioBp, it.amount)
+                SwingSettlementAllocationEntity(
+                    settlement.accountId, quarter.year, quarter.quarter, it.sortOrder, it.name, it.ratioBp, it.amount
+                )
             }
         )
     }
 
-    override suspend fun deleteSettlement(quarter: SwingQuarter) {
-        settlementDao.delete(quarter.year, quarter.quarter)
+    override suspend fun deleteSettlement(accountId: Long, quarter: SwingQuarter) {
+        settlementDao.delete(accountId, quarter.year, quarter.quarter)
     }
 
     override fun observeWithdrawalMarks(): Flow<List<SwingWithdrawalMark>> =
         markDao.observeAll().map { list -> list.map { it.toModel() } }
 
-    override suspend fun findWithdrawalMarks(quarter: SwingQuarter): List<SwingWithdrawalMark> =
-        markDao.findByQuarter(quarter.year, quarter.quarter).map { it.toModel() }
+    override suspend fun findWithdrawalMarks(accountId: Long, quarter: SwingQuarter): List<SwingWithdrawalMark> =
+        markDao.findByQuarter(accountId, quarter.year, quarter.quarter).map { it.toModel() }
 
     override suspend fun addWithdrawalMark(mark: SwingWithdrawalMark) {
-        markDao.insert(SwingWithdrawalMarkEntity(mark.transactionId, mark.quarter.year, mark.quarter.quarter))
+        markDao.insert(SwingWithdrawalMarkEntity(mark.transactionId, mark.quarter.year, mark.quarter.quarter, mark.accountId))
     }
 
-    override suspend fun deleteWithdrawalMarks(quarter: SwingQuarter) {
-        markDao.deleteByQuarter(quarter.year, quarter.quarter)
+    override suspend fun deleteWithdrawalMarks(accountId: Long, quarter: SwingQuarter) {
+        markDao.deleteByQuarter(accountId, quarter.year, quarter.quarter)
     }
 
     override fun observeDebtRepayments(): Flow<List<SwingDebtRepayment>> =
@@ -90,6 +92,7 @@ class SwingRepositoryImpl @Inject constructor(
             list.map {
                 SwingDebtRepayment(
                     id = it.id,
+                    accountId = it.accountId,
                     date = LocalDate.parse(it.date),
                     amount = it.amount,
                     transactionId = it.transactionId,
@@ -106,7 +109,8 @@ class SwingRepositoryImpl @Inject constructor(
                 amount = repayment.amount,
                 transactionId = repayment.transactionId,
                 createdCoreWithdrawal = repayment.createdCoreWithdrawal,
-                note = repayment.note.trim()
+                note = repayment.note.trim(),
+                accountId = repayment.accountId
             )
         )
 
@@ -114,13 +118,21 @@ class SwingRepositoryImpl @Inject constructor(
         debtRepaymentDao.delete(id)
     }
 
+    // 三張表分開更新：結算放最後，中途失敗時下次打開還會再歸一次（已經歸好的不會重複改）
+    override suspend fun assignLegacyRecords(accountId: Long) {
+        markDao.assignLegacy(accountId)
+        debtRepaymentDao.assignLegacy(accountId)
+        settlementDao.assignLegacy(accountId)
+    }
+
     private fun SwingAllocationBucket.toEntity() =
         SwingAllocationBucketEntity(id = id, name = name.trim(), ratioBp = ratioBp, sortOrder = sortOrder)
 
     private fun SwingWithdrawalMarkEntity.toModel() =
-        SwingWithdrawalMark(transactionId, SwingQuarter(year, quarter))
+        SwingWithdrawalMark(transactionId, accountId, SwingQuarter(year, quarter))
 
     private fun SwingSettlement.toEntity() = SwingSettlementEntity(
+        accountId = accountId,
         year = quarter.year,
         quarter = quarter.quarter,
         startBase = input.startBase,
@@ -137,6 +149,7 @@ class SwingRepositoryImpl @Inject constructor(
     )
 
     private fun SwingSettlementEntity.toModel(allocations: List<SwingSettlementAllocationEntity>) = SwingSettlement(
+        accountId = accountId,
         quarter = SwingQuarter(year, quarter),
         input = SwingSettlementInput(
             startBase = startBase,

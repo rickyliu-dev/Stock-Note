@@ -60,7 +60,7 @@ import com.example.stock.core.data.swing.SwingWithdrawalMarkEntity
         OptionReserveClearEntity::class,
         PledgePrincipalChangeEntity::class
     ],
-    version = 41,
+    version = 42,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -108,6 +108,7 @@ import com.example.stock.core.data.swing.SwingWithdrawalMarkEntity
         // 38 → 39（其他資產「這是現金」）：other_asset 加 isCash；手寫 HedgeMigration38To39，在 HedgeDatabaseModule 加入
         // 39 → 40（虧損準備歸零）：新增 option_reserve_clear；手寫 HedgeMigration39To40，在 HedgeDatabaseModule 加入
         // 40 → 41（質押每日計息）：新增 pledge_principal_change；手寫 HedgeMigration40To41，在 HedgeDatabaseModule 加入
+        // 41 → 42（波段季結算每個帳戶各自一條）：swing_settlement 等四張表加 accountId；手寫 HedgeMigration41To42，在 HedgeDatabaseModule 加入
     ]
 )
 abstract class HedgeDatabase : RoomDatabase() {

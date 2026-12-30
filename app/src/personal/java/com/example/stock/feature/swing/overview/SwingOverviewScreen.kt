@@ -1,13 +1,16 @@
 package com.example.stock.feature.swing.overview
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -37,7 +40,9 @@ import com.example.stock.core.domain.swing.model.SwingDebtStatus
 import com.example.stock.core.domain.swing.model.SwingOverview
 import com.example.stock.core.domain.swing.model.SwingQuarter
 import com.example.stock.core.domain.swing.model.SwingQuarterPreview
+import com.example.stock.core.domain.swing.model.SwingSettlement
 import com.example.stock.core.domain.swing.model.SwingSettlementRow
+import com.example.stock.core.ui.component.SelectChip
 import com.example.stock.feature.swing.common.SwingConfirmDialog
 import com.example.stock.feature.swing.common.SwingFormat
 import com.example.stock.feature.swing.common.SwingHint
@@ -48,7 +53,8 @@ import com.example.stock.feature.swing.common.SwingSectionCard
 
 /**
  * 波段帳戶季結算總覽頁（卡 41）：進行中這一季的即時試算、到期待結算的季、歷史各季。
- * 還沒有任何結算紀錄時先補登第一季；只有最後一季能修改、刪除。
+ * 每個波段帳戶各自一條（2026-12-30）：有其他帳戶的紀錄時上面可以切過去看，只有目前的波段帳戶能結算和修改。
+ * 只有最後一季能修改、刪除。
  */
 @Composable
 fun SwingOverviewScreen(
@@ -56,7 +62,7 @@ fun SwingOverviewScreen(
     viewModel: SwingOverviewViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    var deleting by remember { mutableStateOf<SwingQuarter?>(null) }
+    var deleting by remember { mutableStateOf<SwingSettlement?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var repaying by rememberSaveable { mutableStateOf(false) }
     var deletingRepayment by remember { mutableStateOf<SwingDebtRepayment?>(null) }
@@ -83,7 +89,16 @@ fun SwingOverviewScreen(
         ) {
             error?.let { message -> item { SwingHint(message, isError = true) } }
             item { AccountSection(overview, onNavigate) }
-            if (overview.account != null && overview.needsFirstSettlement) {
+            if (overview.tabs.size > 1) {
+                item { AccountTabs(overview, onSelect = viewModel::viewAccount) }
+            }
+            overview.legacy?.let { legacy ->
+                item { SwingLegacyOwnerCard(legacy, onConfirm = { id -> viewModel.assignLegacy(id) { error = it } }) }
+            }
+            if (overview.hasNoSettlement) {
+                item { NewAccountHint(overview) }
+            }
+            if (overview.needsFirstSettlement) {
                 uiState.firstQuarter?.let { first ->
                     item {
                         FirstSettlementSection(
@@ -104,23 +119,24 @@ fun SwingOverviewScreen(
                     DebtSection(status, onRepay = { repaying = true }, onDelete = { deletingRepayment = it })
                 }
             }
-            items(overview.history.asReversed(), key = { it.settlement.quarter.toString() }) { row ->
+            items(overview.history.asReversed(), key = { "${it.settlement.accountId}/${it.settlement.quarter}" }) { row ->
                 HistoryItem(
                     row = row,
+                    canEdit = row.isLast && overview.isViewingSelected,
                     onEdit = { onNavigate(SwingRoutes.edit(row.settlement.quarter)) },
-                    onDelete = { deleting = row.settlement.quarter }
+                    onDelete = { deleting = row.settlement }
                 )
             }
         }
     }
 
-    deleting?.let { quarter ->
+    deleting?.let { settlement ->
         SwingConfirmDialog(
-            title = "刪除 $quarter 的結算？",
+            title = "刪除 ${settlement.quarter} 的結算？",
             message = "會一併刪除這一季在核心記錄的分紅提領出金。刪除後可以重新結算。",
             onConfirm = {
                 deleting = null
-                viewModel.deleteLast(quarter) { error = it }
+                viewModel.deleteLast(settlement.accountId, settlement.quarter) { error = it }
             },
             onDismiss = { deleting = null }
         )
@@ -187,10 +203,46 @@ private fun AccountSection(overview: SwingOverview, onNavigate: (String) -> Unit
     }
 }
 
+/** 看哪個帳戶的結算；只有一個帳戶時不顯示 */
+@Composable
+private fun AccountTabs(overview: SwingOverview, onSelect: (Long) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            overview.tabs.forEach { tab ->
+                SelectChip(
+                    selected = tab.id == overview.viewedAccountId,
+                    onClick = { onSelect(tab.id) },
+                    label = { Text(tab.name) }
+                )
+            }
+        }
+        if (!overview.isViewingSelected && overview.legacy == null) {
+            SwingHint("這是以前波段帳戶的紀錄，只能看。要接著結算或修改，到設定把波段帳戶換回來。")
+        }
+    }
+}
+
+/** 目前的波段帳戶還沒有結算過：說明第一季從哪裡開始 */
+@Composable
+private fun NewAccountHint(overview: SwingOverview) {
+    val start = overview.startQuarter
+    SwingHint(
+        when {
+            start == null -> "這個帳戶還沒有任何交易。先記一筆入金，就會從那一季開始算。"
+            overview.currentPreview != null -> "這個帳戶從 $start 開始，季末結束後會詢問結算，不用補登。"
+            overview.dueQuarters.isNotEmpty() -> "這個帳戶從 $start 開始，第一次結算就是這一季，不會接到別的帳戶的金額。"
+            else -> "這個帳戶從 $start 就有交易，還沒有結算紀錄。"
+        }
+    )
+}
+
 @Composable
 private fun FirstSettlementSection(quarter: SwingQuarter, onPrevious: () -> Unit, onNext: () -> Unit, onStart: () -> Unit) {
     SwingSectionCard(title = "補登第一季") {
-        SwingHint("還沒有任何結算紀錄。先補登第一季（季初實質起點要手動輸入），之後每季到期時會自動詢問。")
+        SwingHint("選從哪一季開始結算，季初實質起點會先帶入那時的資產，可以改。之後每季到期時會自動詢問。")
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onPrevious) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "前一季") }
             Text(quarter.toString(), style = MaterialTheme.typography.titleMedium)
@@ -233,7 +285,7 @@ private fun PreviewSection(preview: SwingQuarterPreview) {
 }
 
 @Composable
-private fun HistoryItem(row: SwingSettlementRow, onEdit: () -> Unit, onDelete: () -> Unit) {
+private fun HistoryItem(row: SwingSettlementRow, canEdit: Boolean, onEdit: () -> Unit, onDelete: () -> Unit) {
     val settlement = row.settlement
     val input = settlement.input
     val result = row.result
@@ -259,7 +311,7 @@ private fun HistoryItem(row: SwingSettlementRow, onEdit: () -> Unit, onDelete: (
             if (remainder != 0L) SwingHint("取整後剩餘 ${SwingFormat.money(remainder)}")
         }
         row.withdrawalWarning?.let { SwingHint("⚠ ${it.message}：可以修改這一季的實際提領，或刪除後重新結算。", isError = true) }
-        if (row.isLast) {
+        if (canEdit) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = onDelete) { Text("刪除", color = MaterialTheme.colorScheme.error) }
                 OutlinedButton(onClick = onEdit) { Text("修改") }

@@ -15,6 +15,7 @@ object SwingSettlementBuilder {
         SwingInputValidator.validateBenchmarkPrice(command.benchmarkEndPriceTimes100)
         SwingAllocationCalculator.validateBuckets(buckets)
         return SwingSettlement(
+            accountId = command.accountId,
             quarter = command.quarter,
             input = command.input,
             benchmarkStartPriceTimes100 = command.benchmarkStartPriceTimes100,

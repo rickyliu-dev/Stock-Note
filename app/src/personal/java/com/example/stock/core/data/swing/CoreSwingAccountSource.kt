@@ -8,6 +8,7 @@ import com.example.stock.core.domain.repository.TransactionRepository
 import com.example.stock.core.domain.GetStockInventoryUseCase
 import com.example.stock.core.domain.market.MarketDataRepository
 import com.example.stock.core.domain.swing.model.SwingAccount
+import com.example.stock.core.domain.swing.model.SwingAccountOpening
 import com.example.stock.core.domain.swing.model.SwingAccountValues
 import com.example.stock.core.domain.swing.model.SwingCashFlow
 import com.example.stock.core.domain.swing.model.SwingCashFlowType
@@ -65,6 +66,15 @@ class CoreSwingAccountSource @Inject constructor(
         val cash = if (account.isCashManagementEnabled) result.cashBalance(account.initialBalance) else 0.0
         val holdings = result.positions.values.filter { it.shares > 0 }.sumOf { it.marketValue }
         SwingAccountValues(date = clock.today(), cash = cash.toWholeDollars(), holdings = holdings.toWholeDollars())
+    }.flowOn(Dispatchers.Default)
+
+    override fun observeOpening(accountId: Long): Flow<SwingAccountOpening?> = combine(
+        transactionRepository.getAccountFlowById(accountId),
+        transactionRepository.transactionsByAccount(accountId)
+    ) { account, transactions ->
+        account?.let {
+            CoreSwingAccountOpening.of(it.initialBalance, transactions) { items -> getStockInventoryUseCase.calculateBase(items) }
+        }
     }.flowOn(Dispatchers.Default)
 
     override suspend fun valuesOnOrBefore(accountId: Long, date: LocalDate): SwingAccountValues? {

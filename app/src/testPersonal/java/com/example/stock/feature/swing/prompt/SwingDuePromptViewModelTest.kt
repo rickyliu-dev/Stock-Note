@@ -6,8 +6,14 @@ import com.example.stock.core.domain.swing.fake.FakeSwingRepository
 import com.example.stock.core.domain.swing.fake.SwingTestData
 import com.example.stock.core.domain.swing.fake.SwingTestData.Q4
 import com.example.stock.core.domain.swing.fake.SwingTestData.SWING_ID
+import com.example.stock.core.domain.swing.model.SwingAccountOpening
 import com.example.stock.core.domain.swing.model.SwingAccountValues
+import com.example.stock.core.domain.swing.model.SwingCashFlow
+import com.example.stock.core.domain.swing.model.SwingCashFlowType
+import com.example.stock.core.domain.swing.model.SwingQuarter
+import com.example.stock.core.domain.swing.model.SwingRecordOwner
 import com.example.stock.core.domain.swing.model.SwingSettings
+import com.example.stock.core.domain.swing.usecase.AssignLegacySwingRecordsUseCase
 import com.example.stock.core.domain.swing.usecase.ObserveDueSwingQuartersUseCase
 import com.example.stock.core.domain.swing.usecase.PrepareSwingSettlementUseCase
 import com.example.stock.core.domain.swing.usecase.SettleSwingQuarterUseCase
@@ -20,7 +26,9 @@ import kotlinx.coroutines.test.setMain
 import kotlinx.datetime.LocalDate
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -41,7 +49,7 @@ class SwingDuePromptViewModelTest {
         source.accounts.value = listOf(SwingTestData.swingAccount)
         source.snapshots = mapOf(SWING_ID to listOf(SwingAccountValues(LocalDate(2026, 12, 31), cash = 100_000L, holdings = 300_000L)))
         viewModel = SwingDuePromptViewModel(
-            ObserveDueSwingQuartersUseCase(repository, clock),
+            ObserveDueSwingQuartersUseCase(repository, source, clock, AssignLegacySwingRecordsUseCase(repository, source)),
             PrepareSwingSettlementUseCase(repository, source, clock),
             SettleSwingQuarterUseCase(repository, source, clock)
         )
@@ -105,5 +113,46 @@ class SwingDuePromptViewModelTest {
 
         assertEquals(1, repository.settlements.value.size)
         assertEquals("提領金額不能超過可提領 ${tooMuch - 1} 元", viewModel.uiState.value.error)
+    }
+
+    @Test
+    fun `換成新帳戶 剛好也是同一季 帶入新帳戶自己的數字`() {
+        val newId = 9L
+        clock.date = LocalDate(2027, 4, 2)
+        val q1 = SwingQuarter(2027, 1)
+        repository.settlements.value = listOf(SwingTestData.q3Settlement, SwingTestData.q3Settlement.copy(quarter = Q4))
+        source.openings.value = mapOf(newId to SwingAccountOpening(LocalDate(2027, 1, 4), 0L))
+        source.cashFlows.value = mapOf(newId to listOf(SwingCashFlow(1, LocalDate(2027, 1, 4), SwingCashFlowType.DEPOSIT, 100_000L)))
+        source.snapshots += newId to listOf(SwingAccountValues(LocalDate(2027, 3, 31), cash = 110_000L, holdings = 0L))
+        viewModel.onAccountEntered(SWING_ID)
+        assertEquals(SWING_ID, viewModel.uiState.value.draft?.accountId)
+
+        repository.settings.value = SwingSettings(swingAccountId = newId)
+        viewModel.onAccountEntered(newId)
+
+        val draft = viewModel.uiState.value.draft!!
+        assertEquals(newId, draft.accountId)
+        assertEquals(q1, draft.quarter)
+        assertEquals(0L, draft.input.startBase)
+        assertEquals(5_000L, draft.input.withdrawn)
+
+        viewModel.confirm()
+
+        val saved = repository.settlements.value.single { it.accountId == newId }
+        assertEquals(q1, saved.quarter)
+        assertEquals(newId, repository.marks.value.single().accountId)
+    }
+
+    @Test
+    fun `舊紀錄還沒確認是哪個帳戶時 先請使用者確認 確認後接著問到期的季`() {
+        repository.settlements.value = listOf(SwingTestData.q3Settlement.copy(accountId = SwingRecordOwner.UNASSIGNED))
+        viewModel.onAccountEntered(SWING_ID)
+        assertTrue(viewModel.uiState.value.needsLegacyOwner)
+        assertNull(viewModel.uiState.value.draft)
+
+        repository.settlements.value = listOf(SwingTestData.q3Settlement)
+
+        assertFalse(viewModel.uiState.value.needsLegacyOwner)
+        assertEquals(Q4, viewModel.uiState.value.draft?.quarter)
     }
 }

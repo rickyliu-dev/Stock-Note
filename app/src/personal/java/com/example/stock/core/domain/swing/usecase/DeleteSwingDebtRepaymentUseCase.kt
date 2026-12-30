@@ -2,6 +2,7 @@ package com.example.stock.core.domain.swing.usecase
 
 import com.example.stock.core.domain.swing.calc.SwingQuarterCalendar
 import com.example.stock.core.domain.swing.model.SwingInputException
+import com.example.stock.core.domain.swing.model.ofAccount
 import com.example.stock.core.domain.swing.repository.SwingAccountSource
 import com.example.stock.core.domain.swing.repository.SwingRepository
 import javax.inject.Inject
@@ -19,7 +20,7 @@ class DeleteSwingDebtRepaymentUseCase @Inject constructor(
     /** @throws SwingInputException 已經算進結算 */
     suspend operator fun invoke(id: Long) {
         val repayment = repository.observeDebtRepayments().first().firstOrNull { it.id == id } ?: return
-        val last = repository.observeSettlements().first().lastOrNull()
+        val last = repository.observeSettlements().first().ofAccount(repayment.accountId).lastOrNull()
         val quarter = SwingQuarterCalendar.quarterOf(repayment.date)
         if (last != null && quarter <= last.quarter) {
             throw SwingInputException("這筆已經算進 $quarter 的結算，要先刪掉那一季的結算")

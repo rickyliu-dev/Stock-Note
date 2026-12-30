@@ -46,18 +46,22 @@ class SwingDuePromptViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             @OptIn(ExperimentalCoroutinesApi::class)
-            val dueQuarter = accountId.filterNotNull()
-                .flatMapLatest { observeDueQuarters(it) }
-                .map { it.firstOrNull() }
-            combine(dueQuarter, dismissed) { quarter, isDismissed -> if (isDismissed) null else quarter }
+            val question = accountId.filterNotNull().flatMapLatest { id ->
+                // 帳戶也放進來比較：換了波段帳戶、剛好是同一季時才會重新帶入數字
+                observeDueQuarters(id).map { Question(id, it.quarters.firstOrNull(), it.needsLegacyOwner) }
+            }
+            combine(question, dismissed) { asked, isDismissed -> if (isDismissed) null else asked }
                 .distinctUntilChanged()
-                .collectLatest { quarter -> showQuarter(quarter) }
+                .collectLatest { asked -> show(asked) }
         }
     }
 
-    private suspend fun showQuarter(quarter: SwingQuarter?) {
+    private data class Question(val accountId: Long, val quarter: SwingQuarter?, val needsLegacyOwner: Boolean)
+
+    private suspend fun show(question: Question?) {
+        val quarter = question?.quarter
         if (quarter == null) {
-            _uiState.value = SwingDuePromptUiState()
+            _uiState.value = SwingDuePromptUiState(needsLegacyOwner = question?.needsLegacyOwner == true)
             return
         }
         try {
@@ -92,6 +96,7 @@ class SwingDuePromptViewModel @Inject constructor(
             val amount = SwingInputParser.money(state.amount, "提領金額")
             settleQuarter(
                 SwingSettlementCommand(
+                    accountId = draft.accountId,
                     quarter = draft.quarter,
                     input = draft.input.copy(withdrawn = amount),
                     benchmarkStartPriceTimes100 = draft.benchmarkStartPriceTimes100,

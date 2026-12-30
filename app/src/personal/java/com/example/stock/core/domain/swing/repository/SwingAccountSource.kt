@@ -1,6 +1,7 @@
 package com.example.stock.core.domain.swing.repository
 
 import com.example.stock.core.domain.swing.model.SwingAccount
+import com.example.stock.core.domain.swing.model.SwingAccountOpening
 import com.example.stock.core.domain.swing.model.SwingAccountValues
 import com.example.stock.core.domain.swing.model.SwingCashFlow
 import kotlinx.coroutines.flow.Flow
@@ -19,6 +20,9 @@ interface SwingAccountSource {
 
     /** 目前的現金與持股市值（用核心的報價，沒有報價時是平均成本）；帳戶不存在時為 null */
     fun observeCurrentValues(accountId: Long): Flow<SwingAccountValues?>
+
+    /** 帳戶從哪天、用多少錢開始；還沒有任何交易時為 null */
+    fun observeOpening(accountId: Long): Flow<SwingAccountOpening?>
 
     /** 某日（含）以前最近一筆資產快照的現金與市值；沒有快照時為 null */
     suspend fun valuesOnOrBefore(accountId: Long, date: LocalDate): SwingAccountValues?

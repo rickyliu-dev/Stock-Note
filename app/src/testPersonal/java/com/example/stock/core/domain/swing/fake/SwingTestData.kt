@@ -28,6 +28,7 @@ object SwingTestData {
     )
 
     val q3Settlement = SwingSettlement(
+        accountId = SWING_ID,
         quarter = Q3,
         input = q3Input,
         benchmarkStartPriceTimes100 = 10_935L,

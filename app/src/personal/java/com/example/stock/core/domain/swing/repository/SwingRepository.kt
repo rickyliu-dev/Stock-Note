@@ -22,27 +22,31 @@ interface SwingRepository {
     /** 整份換掉 */
     suspend fun saveBuckets(buckets: List<SwingAllocationBucket>)
 
-    /** 由舊到新 */
+    /** 所有帳戶的結算；要某個帳戶的一條用 ofAccount(accountId) */
     fun observeSettlements(): Flow<List<SwingSettlement>>
 
     /** 新增或修改一季（分配明細一起換掉） */
     suspend fun saveSettlement(settlement: SwingSettlement)
 
-    suspend fun deleteSettlement(quarter: SwingQuarter)
+    suspend fun deleteSettlement(accountId: Long, quarter: SwingQuarter)
 
+    /** 所有帳戶的標記 */
     fun observeWithdrawalMarks(): Flow<List<SwingWithdrawalMark>>
 
-    suspend fun findWithdrawalMarks(quarter: SwingQuarter): List<SwingWithdrawalMark>
+    suspend fun findWithdrawalMarks(accountId: Long, quarter: SwingQuarter): List<SwingWithdrawalMark>
 
     suspend fun addWithdrawalMark(mark: SwingWithdrawalMark)
 
-    suspend fun deleteWithdrawalMarks(quarter: SwingQuarter)
+    suspend fun deleteWithdrawalMarks(accountId: Long, quarter: SwingQuarter)
 
-    /** 償還欠帳（雜項 28），由舊到新 */
+    /** 償還欠帳（雜項 28），所有帳戶，由舊到新 */
     fun observeDebtRepayments(): Flow<List<SwingDebtRepayment>>
 
     /** 新增一筆償還，回傳 id（傳入的 id 不用） */
     suspend fun addDebtRepayment(repayment: SwingDebtRepayment): Long
 
     suspend fun deleteDebtRepayment(id: Long)
+
+    /** 把還沒確認帳戶的舊紀錄（SwingRecordOwner.UNASSIGNED）全部歸給 [accountId]，只改帳戶、不改數字 */
+    suspend fun assignLegacyRecords(accountId: Long)
 }

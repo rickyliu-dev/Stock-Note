@@ -24,17 +24,24 @@ class SettleSwingQuarterUseCase @Inject constructor(
     private val clock: SwingClock
 ) {
 
-    /** @throws SwingInputException 輸入不合法、不是可以結算的季，或要記錄提領但沒選波段帳戶 */
+    /** @throws SwingInputException 輸入不合法、不是可以結算的季，或沒選波段帳戶、選的帳戶已經換了 */
     suspend operator fun invoke(command: SwingSettlementCommand) {
         val today = clock.today()
-        SwingSettlementRules.requireSettlable(command.quarter, repository.observeSettlements().first(), today)
+        val accountId = repository.observeSettings().first().swingAccountId
+            ?: throw SwingInputException("請先在設定選擇波段帳戶")
+        if (accountId != command.accountId) throw SwingInputException("波段帳戶已經換了，請重新打開這一頁")
+        SwingSettlementRules.requireSettlable(
+            accountId,
+            command.quarter,
+            repository.observeSettlements().first(),
+            accountSource.observeOpening(accountId).first(),
+            today
+        )
         val settlement = SwingSettlementBuilder.build(command, repository.observeBuckets().first(), today)
         val withdrawal = command.recordWithdrawal && command.input.withdrawn > 0L
-        val accountId = repository.observeSettings().first().swingAccountId
-        if (withdrawal && accountId == null) throw SwingInputException("請先在設定選擇波段帳戶")
 
         repository.saveSettlement(settlement)
-        if (!withdrawal || accountId == null) return
+        if (!withdrawal) return
         try {
             val transactionId = accountSource.addWithdrawal(
                 accountId = accountId,
@@ -42,11 +49,11 @@ class SettleSwingQuarterUseCase @Inject constructor(
                 amount = command.input.withdrawn,
                 note = "${command.quarter} 分紅提領"
             )
-            repository.addWithdrawalMark(SwingWithdrawalMark(transactionId, command.quarter))
+            repository.addWithdrawalMark(SwingWithdrawalMark(transactionId, accountId, command.quarter))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            repository.deleteSettlement(command.quarter)
+            repository.deleteSettlement(accountId, command.quarter)
             throw e
         }
     }

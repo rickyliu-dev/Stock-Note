@@ -1,5 +1,6 @@
 package com.example.stock.core.data.swing
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
@@ -17,5 +18,8 @@ data class SwingDebtRepaymentEntity(
     val amount: Long,
     val transactionId: Long?,
     val createdCoreWithdrawal: Boolean,
-    val note: String
+    val note: String,
+    /** 哪個帳戶的欠帳（v42），0 = 舊紀錄還沒確認 */
+    @ColumnInfo(defaultValue = "0")
+    val accountId: Long
 )

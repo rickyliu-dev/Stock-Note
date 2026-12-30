@@ -1,6 +1,7 @@
 package com.example.stock.core.domain.swing.fake
 
 import com.example.stock.core.domain.swing.model.SwingAccount
+import com.example.stock.core.domain.swing.model.SwingAccountOpening
 import com.example.stock.core.domain.swing.model.SwingAccountValues
 import com.example.stock.core.domain.swing.model.SwingCashFlow
 import com.example.stock.core.domain.swing.model.SwingCashFlowType
@@ -14,6 +15,8 @@ class FakeSwingAccountSource : SwingAccountSource {
     val accounts = MutableStateFlow<List<SwingAccount>>(emptyList())
     /** 帳戶 id → 入金／出金 */
     val cashFlows = MutableStateFlow<Map<Long, List<SwingCashFlow>>>(emptyMap())
+    /** 帳戶 id → 從哪天、用多少錢開始 */
+    val openings = MutableStateFlow<Map<Long, SwingAccountOpening>>(emptyMap())
     val currentValues = MutableStateFlow<Map<Long, SwingAccountValues>>(emptyMap())
     /** 帳戶 id → 快照（日期升冪） */
     var snapshots: Map<Long, List<SwingAccountValues>> = emptyMap()
@@ -29,6 +32,8 @@ class FakeSwingAccountSource : SwingAccountSource {
         cashFlows.map { it[accountId].orEmpty() }
 
     override fun observeCurrentValues(accountId: Long): Flow<SwingAccountValues?> = currentValues.map { it[accountId] }
+
+    override fun observeOpening(accountId: Long): Flow<SwingAccountOpening?> = openings.map { it[accountId] }
 
     override suspend fun valuesOnOrBefore(accountId: Long, date: LocalDate): SwingAccountValues? =
         snapshots[accountId].orEmpty().filter { it.date <= date }.maxByOrNull { it.date }
