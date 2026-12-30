@@ -35,7 +35,10 @@ private fun OptionRentConfigEntity.toDomain() = OptionRentConfig(
     rentBuyBackBp = rentBuyBackBp,
     donationYearlyTarget = donationYearlyTarget,
     strikeIntervalPoints = strikeIntervalPoints,
-    donationStartYear = donationStartYear
+    donationStartYear = donationStartYear,
+    feeWednesday = feeWednesday,
+    feeFriday = feeFriday,
+    feeMonthly = feeMonthly
 )
 
 private fun OptionRentConfig.toEntity() = OptionRentConfigEntity(
@@ -49,5 +52,8 @@ private fun OptionRentConfig.toEntity() = OptionRentConfigEntity(
     rentBuyBackBp = rentBuyBackBp,
     donationYearlyTarget = donationYearlyTarget,
     strikeIntervalPoints = strikeIntervalPoints,
-    donationStartYear = donationStartYear
+    donationStartYear = donationStartYear,
+    feeWednesday = feeWednesday,
+    feeFriday = feeFriday,
+    feeMonthly = feeMonthly
 )

@@ -24,6 +24,12 @@ object OptionSpreadValidator {
             }
         }
         if (spread.sets <= 0L) throw HedgeInputException("組數要大於 0")
+        spread.entry?.let { entry ->
+            if (entry.buyPremiumTimes100 <= 0L) throw HedgeInputException("買方點數要大於 0")
+            if (entry.netPremiumTimes100 <= 0L) throw HedgeInputException("賣方點數要比買方點數高")
+            if (entry.netPremiumTimes100 != spread.premiumTimes100) throw HedgeInputException("收到點數要等於賣方點數減買方點數")
+            if (entry.feePerLot < 0L) throw HedgeInputException("每口手續費不能是負數")
+        }
         if (spread.premiumTimes100 <= 0L) throw HedgeInputException("收到點數要大於 0")
         val widthTimes100 = (spread.buyStrike - spread.sellStrike).let { if (it < 0) -it else it } * 100L
         if (spread.premiumTimes100 >= widthTimes100) throw HedgeInputException("收到點數要小於價差寬度")

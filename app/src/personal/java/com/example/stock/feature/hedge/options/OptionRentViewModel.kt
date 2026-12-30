@@ -134,7 +134,10 @@ class OptionRentViewModel @Inject constructor(
                     donationYearlyTarget = HedgeInputParser.wholeNumber(form.donationTarget, "每年捐款目標"),
                     strikeIntervalPoints = HedgeInputParser.wholeNumber(form.strikeInterval, "履約價間距"),
                     donationStartYear = form.donationStartYear.trim().takeIf { it.isNotEmpty() }
-                        ?.let { HedgeInputParser.wholeNumber(it, "捐款起始年").coerceAtMost(Int.MAX_VALUE.toLong()).toInt() }
+                        ?.let { HedgeInputParser.wholeNumber(it, "捐款起始年").coerceAtMost(Int.MAX_VALUE.toLong()).toInt() },
+                    feeWednesday = HedgeInputParser.wholeNumber(form.feeWednesday, "週三選手續費"),
+                    feeFriday = HedgeInputParser.wholeNumber(form.feeFriday, "週五選手續費"),
+                    feeMonthly = HedgeInputParser.wholeNumber(form.feeMonthly, "月選手續費")
                 )
             )
         }

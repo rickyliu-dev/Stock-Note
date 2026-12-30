@@ -16,6 +16,7 @@ import kotlinx.datetime.LocalDate
  * @param takeProfitAmount 取利實收（元）；和 [takeProfitDate] 一起有或一起沒有
  * @param expiryDate 結算日（v19，2026-12-15）：新增時預設下一個週三，自己確認或修改（遇假日會延後，所以不從代號推算）；舊資料是 null
  * @param takeProfitSpendBp 記錄取利當時的取利可花比例（v36，2026-12-23：設定改比例不溯及既往）；還沒取利是 null
+ * @param entry 開倉當時兩腳的點數、種類和手續費（v44）；null = v44 以前的紀錄。有值時 [premiumTimes100] 一定等於賣方 − 買方
  * @param settlementRatio 記錄平倉當時的分配比例（v36）；未平倉是 null。兩個比例都由 OptionRatioStamper 在存檔時填，畫面不用帶
  */
 data class OptionSpread(
@@ -33,7 +34,8 @@ data class OptionSpread(
     val note: String = "",
     val expiryDate: LocalDate? = null,
     val takeProfitSpendBp: Long? = null,
-    val settlementRatio: OptionSettlementRatio? = null
+    val settlementRatio: OptionSettlementRatio? = null,
+    val entry: OptionEntry? = null
 ) {
     val isOpen: Boolean get() = closeDate == null
 

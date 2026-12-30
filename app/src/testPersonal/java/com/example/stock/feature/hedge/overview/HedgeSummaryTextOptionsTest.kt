@@ -69,7 +69,7 @@ class HedgeSummaryTextOptionsTest {
             premiumTimes100 = 1_000L,
             expiryDate = expiry
         ),
-        figures = OptionSpreadFigures(widthPoints = buy - sell, earlyCloseThresholdTimes100 = 9_000L, maxLoss = 4_500L, maxProfit = 500L)
+        figures = OptionSpreadFigures(widthPoints = buy - sell, earlyCloseThresholdTimes100 = 9_000L, maxLoss = 4_500L, grossProfit = 500L)
     )
 
     @Test

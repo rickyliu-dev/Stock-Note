@@ -28,13 +28,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.stock.core.domain.hedge.calc.OptionExpiryDefaults
+import com.example.stock.core.domain.hedge.calc.OptionExpiryKindResolver
 import com.example.stock.core.domain.hedge.calc.OptionIndexDistanceCalculator
 import com.example.stock.core.domain.hedge.calc.OptionRiskBudgetCalculator
 import com.example.stock.core.domain.hedge.calc.OptionSpreadCalculator
 import com.example.stock.core.domain.hedge.calc.OptionStrikeSuggestionCalculator
 import com.example.stock.core.domain.hedge.calc.OptionTakeProfitCalculator
-import com.example.stock.core.domain.hedge.calc.Times100Parser
 import com.example.stock.core.domain.hedge.model.OptionBudgetStatus
+import com.example.stock.core.domain.hedge.model.OptionEntry
+import com.example.stock.core.domain.hedge.model.OptionExpiryKind
 import com.example.stock.core.domain.hedge.model.OptionIncomeTransfer
 import com.example.stock.core.domain.hedge.model.OptionIncomeTransferKind
 import com.example.stock.core.domain.hedge.model.OptionIndexZone
@@ -52,6 +55,7 @@ import com.example.stock.feature.hedge.common.HedgeLabelValue
 import com.example.stock.feature.hedge.common.HedgeNumberField
 import com.example.stock.feature.hedge.common.HedgeSectionCard
 import java.math.BigDecimal
+import kotlinx.datetime.LocalDate
 
 /**
  * 選擇權收租的各區塊（卡 57，架構第十五節）：風險預算、收租組數試算、取利與資金分配（預留金、留存、可花、買回現貨）、捐款、價差清單。
@@ -126,13 +130,14 @@ private fun IndexSection(uiState: OptionRentUiState, onRefreshIndex: () -> Unit,
 
 /**
  * 風險預算詳細頁：Call／Put 預算與組數試算。
+ * @param today 試算的種類先帶今天新增時會帶的那一種（下一個週三）
  * @param index 加權指數，用來建議 SC／SP 點位；沒有時只提示
  */
 @Composable
-fun OptionBudgetDetail(overview: OptionRentOverview, index: BigDecimal? = null) {
+fun OptionBudgetDetail(overview: OptionRentOverview, today: LocalDate, index: BigDecimal? = null) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         BudgetSection(overview.budget, overview.config)
-        TrialSection(overview.budget, overview.config, index)
+        TrialSection(overview.budget, overview.config, today, index)
     }
 }
 
@@ -240,20 +245,26 @@ private fun SideBudget(side: OptionSideBudget, notionalLabel: String) {
 }
 
 /**
- * 收租組數試算：選 Call 或 Put，輸入寬度與收到點數，算每組最大虧損與那一邊還能開幾組。
+ * 收租組數試算：選 Call 或 Put 和種類，輸入寬度與兩腳點數，算每組最大虧損與那一邊還能開幾組。
  * 2026-12-15：有加權指數時先列建議的 SC／SP 點位（填了寬度連 BC／BP 一起列）。
+ * 2026-12-30：點數改成兩腳分開填，最大獲利扣掉手續費和稅；手續費用設定裡那一種的。
  */
 @Composable
-private fun TrialSection(budget: OptionRiskBudget, config: OptionRentConfig, index: BigDecimal?) {
+private fun TrialSection(budget: OptionRiskBudget, config: OptionRentConfig, today: LocalDate, index: BigDecimal?) {
     var type by remember { mutableStateOf(OptionSpreadType.CALL) }
     var widthText by remember { mutableStateOf("") }
-    var premiumText by remember { mutableStateOf("") }
+    var kind by remember {
+        mutableStateOf(OptionExpiryKindResolver.resolve(OptionExpiryDefaults.nextWednesday(today)) ?: OptionExpiryKind.WEDNESDAY)
+    }
+    var sellPremiumText by remember { mutableStateOf("") }
+    var buyPremiumText by remember { mutableStateOf("") }
     val width = widthText.replace(",", "").trim().toLongOrNull()?.takeIf { it > 0L }
-    val premium = Times100Parser.parse(premiumText)
+    val feePerLot = config.feePerLot(kind)
+    val entry = OptionEntryInput.parseOrNull(sellPremiumText, buyPremiumText, kind, feePerLot.toString())
     val remaining = budget.of(type).remaining
     HedgeSectionCard(
         title = "收租組數試算",
-        info = OptionFormulaText.trial(type, width, premium, remaining, config, index)
+        info = OptionFormulaText.trial(type, width, entry?.takeIf { it.netPremiumTimes100 > 0L }, kind, remaining, config, index)
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OptionSpreadType.entries.forEach { option ->
@@ -264,30 +275,39 @@ private fun TrialSection(budget: OptionRiskBudget, config: OptionRentConfig, ind
                 )
             }
         }
+        OptionKindChips(selected = kind, onSelect = { kind = it })
+        HedgeNumberField(value = widthText, onValueChange = { widthText = it }, label = "寬度（點）")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             HedgeNumberField(
-                value = widthText,
-                onValueChange = { widthText = it },
-                label = "寬度（點）",
+                value = sellPremiumText,
+                onValueChange = { sellPremiumText = it },
+                label = "賣方點數",
+                decimal = true,
                 modifier = Modifier.weight(1f)
             )
             HedgeNumberField(
-                value = premiumText,
-                onValueChange = { premiumText = it },
-                label = "收到點數",
+                value = buyPremiumText,
+                onValueChange = { buyPremiumText = it },
+                label = "買方點數",
                 decimal = true,
                 modifier = Modifier.weight(1f)
             )
         }
         StrikeSuggestionLine(type, index, config, width)
-        if (width == null || premium == null) {
-            HedgeHint("例如寬度 50 點、收到 12 點。")
+        if (width == null || entry == null) {
+            HedgeHint("例如寬度 50 點、賣方 30 點、買方 18 點，收到 12 點。")
             return@HedgeSectionCard
         }
-        val perSet = OptionSpreadCalculator.figures(width, premium, 1L, config.pointValue)
+        if (entry.netPremiumTimes100 <= 0L) {
+            HedgeHint("賣方點數要比買方點數高。", isError = true)
+            return@HedgeSectionCard
+        }
+        val perSet = OptionSpreadCalculator.figures(width, entry, 1L, config.pointValue)
+        HedgeLabelValue("收到點數", "${HedgeFormat.priceInput(entry.netPremiumTimes100)} 點")
         val sets = OptionRiskBudgetCalculator.setsAvailable(remaining, perSet.maxLoss)
         HedgeLabelValue("每組最大虧損", HedgeFormat.money(perSet.maxLoss))
-        HedgeLabelValue("每組最大獲利", HedgeFormat.money(perSet.maxProfit))
+        HedgeLabelValue("每組${OptionProfitText.label(perSet)}", HedgeFormat.money(perSet.maxProfit))
+        HedgeHint("${kind.label}每口手續費 ${HedgeFormat.money(feePerLot)}，要改到選擇權設定。")
         HedgeLabelValue(
             "突破時建議取利（每組）",
             HedgeFormat.money(OptionTakeProfitCalculator.suggested(perSet.maxLoss, config.takeProfitMultipleTimes100))
@@ -466,15 +486,18 @@ private fun SpreadRowItem(
         }
         Text(
             "進場 ${spread.openDate}" + (spread.expiryDate?.let { "　結算 $it" } ?: "") +
+                (spread.entry?.let { "（${it.kind.label}）" } ?: "") +
                 (spread.closeDate?.let { "　出場 $it" } ?: "") +
-                "　收 ${HedgeFormat.priceInput(spread.premiumTimes100)} 點",
+                (spread.entry?.let { "\n收 ${HedgeFormat.priceInput(spread.premiumTimes100)} 點（${legPremiums(it)}）" }
+                    ?: "　收 ${HedgeFormat.priceInput(spread.premiumTimes100)} 點"),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         HedgeHint(
             "提前平倉門檻 ${HedgeFormat.priceInput(figures.earlyCloseThresholdTimes100)} 點　" +
-                "最大虧損 ${HedgeFormat.money(figures.maxLoss)}　最大獲利 ${HedgeFormat.money(figures.maxProfit)}"
+                "最大虧損 ${HedgeFormat.money(figures.maxLoss)}"
         )
+        HedgeHint(OptionProfitText.line(figures))
         if (index != null && spread.isOpen) IndexDistanceLines(spread, index)
         if (spread.isOpen && spread.expiryDate == null) HedgeHint("還沒填結算日，點這筆補上。")
         spread.takeProfitAmount?.let { amount ->
@@ -490,6 +513,10 @@ private fun SpreadRowItem(
         }
     }
 }
+
+/** 兩腳各自的點數：賣 40、買 25 */
+internal fun legPremiums(entry: OptionEntry): String =
+    "賣 ${HedgeFormat.priceInput(entry.sellPremiumTimes100)}、買 ${HedgeFormat.priceInput(entry.buyPremiumTimes100)}"
 
 /** 指數離兩腳幾點；碰到賣方用橘字，碰到買方用紅字（狀態色，不跟主題換） */
 @Composable

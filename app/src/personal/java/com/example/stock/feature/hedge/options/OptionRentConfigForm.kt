@@ -17,7 +17,11 @@ data class OptionRentConfigForm(
     val donationTarget: String,
     val strikeInterval: String,
     /** 捐款從哪一年開始；空白 = 今年 */
-    val donationStartYear: String
+    val donationStartYear: String,
+    /** 三種選擇權的每口手續費（元） */
+    val feeWednesday: String,
+    val feeFriday: String,
+    val feeMonthly: String
 ) {
     companion object {
         fun from(config: OptionRentConfig) = OptionRentConfigForm(
@@ -30,7 +34,10 @@ data class OptionRentConfigForm(
             rentBuyBack = HedgeFormat.bpNumber(config.rentBuyBackBp),
             donationTarget = config.donationYearlyTarget.toString(),
             strikeInterval = config.strikeIntervalPoints.toString(),
-            donationStartYear = config.donationStartYear?.toString().orEmpty()
+            donationStartYear = config.donationStartYear?.toString().orEmpty(),
+            feeWednesday = config.feeWednesday.toString(),
+            feeFriday = config.feeFriday.toString(),
+            feeMonthly = config.feeMonthly.toString()
         )
     }
 }

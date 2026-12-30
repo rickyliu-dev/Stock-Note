@@ -91,6 +91,7 @@
 | 41 | 質押每日計息（手寫 `HedgeMigration40To41`，2026-12-24）：新增 pledge_principal_change（id 自動產生、debtId、date ISO、before 元＝這天之前的借款金額），還款或再借時才會多一筆。升級後是空表。loan_rate_change、loan_balance_correction 的欄位不變，質押也開始使用（balance 是未付利息）；其他表不動。`41.json` 第一次編譯時產生，要一起 commit |
 | 42 | 波段季結算每個帳戶各自一條（手寫 `HedgeMigration41To42`，2026-12-30）：swing_settlement 主鍵改成 (accountId, year, quarter)、swing_settlement_allocation 主鍵改成 (accountId, year, quarter, sortOrder)，兩張表重建一次、其他欄位照抄；swing_withdrawal_mark、swing_debt_repayment 加 accountId（預設 0）。遷移時不猜帳戶，舊紀錄一律是 0（還沒確認）；打開 App 後由 `AssignLegacySwingRecordsUseCase` 歸戶：當時記的分紅提領／償還出金在哪個帳戶，或季末現金和庫存跟哪個帳戶的快照完全一樣，剛好對到一個才自動歸，否則在波段頁請使用者選（-1 = 原本的帳戶已經刪掉）。確認前不能結算。還原 v41 以前的備份也走這條。`42.json` 第一次編譯時產生，要一起 commit |
 | 43 | 股票換帳戶（手寫 `HedgeMigration42To43`，2026-12-30）：新增 stock_move（id 自動產生、date ISO＝移動那天、symbol、name、sourceAccountId、targetAccountId、valueOut／valueIn 元＝當時市值、transactionIds＝移動的交易、cashEntryIds＝為了讓兩邊現金不變而補的入金／出金，後兩個都是逗號分隔的核心 transactions.id，沒有就是空字串）。升級後是空表，以前移過的不補；其他表不動。`43.json` 第一次編譯時產生，要一起 commit |
+| 44 | 收租最大獲利扣手續費和稅（手寫 `HedgeMigration43To44`，2026-12-30）：option_rent_config 加 feeWednesday（預設 18）、feeFriday（預設 12）、feeMonthly（預設 12），元；option_spread 加 sellPremiumTimes100、buyPremiumTimes100（點 ×100）、expiryKind（WEDNESDAY／FRIDAY／MONTHLY）、feePerLot（元），都可為 null。舊紀錄推不回兩腳點數，四欄留 null，最大獲利照舊不扣，可以自己補填；其他欄位和表都不動。`44.json` 第一次編譯時產生，要一起 commit |
 
 - 表與表之間不建外鍵（用代碼對應）：刪除契約設定前由 `DeleteFuturesContractSpecUseCase` 檢查有沒有部位在用。
 - `futures_contract_spec` 的四筆預設契約不是在遷移時寫入，而是 `FuturesContractSpecRepositoryImpl` 開始觀察前「表是空的才寫入」，

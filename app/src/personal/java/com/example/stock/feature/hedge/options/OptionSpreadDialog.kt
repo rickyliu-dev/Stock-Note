@@ -22,9 +22,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.stock.core.domain.hedge.calc.OptionExpiryDefaults
+import com.example.stock.core.domain.hedge.calc.OptionExpiryKindResolver
 import com.example.stock.core.domain.hedge.calc.OptionSpreadCalculator
 import com.example.stock.core.domain.hedge.calc.OptionStrikeSuggestionCalculator
 import com.example.stock.core.domain.hedge.calc.Times100Parser
+import com.example.stock.core.domain.hedge.model.OptionExpiryKind
 import com.example.stock.core.domain.hedge.model.OptionRentConfig
 import com.example.stock.core.domain.hedge.model.OptionSpread
 import com.example.stock.core.domain.hedge.model.OptionSpreadType
@@ -43,23 +45,19 @@ import kotlinx.datetime.LocalDate
  *
  * @param initial null = 新增
  * @param startClosed 從清單按「平倉」進來時直接勾「已平倉」
- * @param pointValue 每點金額，用來預覽最大虧損／最大獲利
+ * @param config 選擇權設定：每點金額（預覽）、每口手續費（照種類帶入）、履約價距離幅度和間距（建議 SC／SP）
  * @param onDelete 修改時才有：刪除這筆（呼叫端先跳確認）
  * @param index 加權指數；新增時用來建議 SC／SP，按一下帶入賣方履約價（2026-12-15）
- * @param strikeDistanceBp 履約價距離幅度（選擇權設定）
- * @param strikeInterval 履約價間距（點，選擇權設定）
  */
 @Composable
 fun OptionSpreadDialog(
     initial: OptionSpread?,
     today: LocalDate,
     startClosed: Boolean,
-    pointValue: Long,
+    config: OptionRentConfig,
     onDismiss: () -> Unit,
     onDelete: (() -> Unit)? = null,
     index: BigDecimal? = null,
-    strikeDistanceBp: Long = OptionRentConfig.DEFAULT.strikeDistanceBp,
-    strikeInterval: Long = OptionRentConfig.DEFAULT.strikeIntervalPoints,
     onConfirm: (input: OptionSpreadInput, onResult: (String?) -> Unit) -> Unit
 ) {
     var openDate by rememberSaveable(stateSaver = LocalDateSaver) { mutableStateOf(initial?.openDate ?: today) }
@@ -79,7 +77,33 @@ fun OptionSpreadDialog(
         mutableStateOf(initial?.expiryDate ?: OptionExpiryDefaults.nextWednesday(initial?.openDate ?: today))
     }
     var expiryEdited by rememberSaveable { mutableStateOf(initial?.expiryDate != null) }
+    // 種類跟著結算日自動選；放假順延、自己選過的（和日期看起來不一樣）就不再跟著變
+    var kind by rememberSaveable { mutableStateOf(initial?.entry?.kind ?: OptionExpiryKindResolver.resolve(expiryDate)) }
+    var kindEdited by rememberSaveable {
+        mutableStateOf(initial?.entry != null && initial.entry.kind != initial.expiryDate?.let(OptionExpiryKindResolver::resolve))
+    }
+    var sellPremiumText by rememberSaveable {
+        mutableStateOf(initial?.entry?.let { HedgeFormat.priceInput(it.sellPremiumTimes100) }.orEmpty())
+    }
+    var buyPremiumText by rememberSaveable {
+        mutableStateOf(initial?.entry?.let { HedgeFormat.priceInput(it.buyPremiumTimes100) }.orEmpty())
+    }
+    var feeText by rememberSaveable {
+        mutableStateOf((initial?.entry?.feePerLot ?: kind?.let(config::feePerLot))?.toString().orEmpty())
+    }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
+
+    // 種類真的換了才帶新的手續費，自己改過的金額不會被蓋掉
+    fun changeKind(newKind: OptionExpiryKind?) {
+        if (newKind == kind) return
+        kind = newKind
+        feeText = newKind?.let(config::feePerLot)?.toString().orEmpty()
+    }
+
+    fun changeExpiry(date: LocalDate) {
+        expiryDate = date
+        if (!kindEdited) changeKind(OptionExpiryKindResolver.resolve(date))
+    }
 
     val title = when {
         initial == null -> "新增收租價差"
@@ -102,7 +126,12 @@ fun OptionSpreadDialog(
         note = note,
         takeProfitDate = initial?.takeProfitDate,
         takeProfitAmount = initial?.takeProfitAmount,
-        expiryDate = expiryDate
+        expiryDate = expiryDate,
+        sellPremiumText = sellPremiumText,
+        buyPremiumText = buyPremiumText,
+        expiryKind = kind,
+        feeText = feeText,
+        entryOptional = initial != null && initial.entry == null
     )
 
     InputDialog(
@@ -119,13 +148,13 @@ fun OptionSpreadDialog(
                     date = openDate,
                     onDateChange = {
                         openDate = it
-                        if (!expiryEdited) expiryDate = OptionExpiryDefaults.nextWednesday(it)
+                        if (!expiryEdited) changeExpiry(OptionExpiryDefaults.nextWednesday(it))
                     }
                 )
                 HedgeDateField(
                     label = "結算日",
                     date = expiryDate,
-                    onDateChange = { expiryDate = it; expiryEdited = true; error = null }
+                    onDateChange = { changeExpiry(it); expiryEdited = true; error = null }
                 )
                 HedgeHint(
                     if (initial != null && initial.expiryDate == null) {
@@ -134,6 +163,12 @@ fun OptionSpreadDialog(
                         "預設下一個週三；遇到假日延後結算時自己改。"
                     }
                 )
+                OptionKindChips(selected = kind, onSelect = { changeKind(it); kindEdited = true; error = null })
+                when {
+                    input.keepsNetOnly -> HedgeHint("補填下面兩腳的點數時，種類才會存起來。")
+                    kind == null -> HedgeHint("結算日不是週三或週五，可能是放假順延，請選原本是哪一種。", isError = true)
+                    else -> HedgeHint("照結算日自動選，第三個週三算月選；放假順延對不上時自己改。")
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OptionSpreadType.entries.forEach { option ->
                         SelectChip(
@@ -150,18 +185,44 @@ fun OptionSpreadDialog(
                     }
                 )
                 if (initial == null) {
-                    SuggestedSellStrike(type, index, strikeDistanceBp, strikeInterval, onFill = { sellText = it.toString(); error = null })
+                    SuggestedSellStrike(type, index, config, onFill = { sellText = it.toString(); error = null })
                 }
                 HedgeNumberField(value = sellText, onValueChange = { sellText = it; error = null }, label = "賣方履約價")
                 HedgeNumberField(value = buyText, onValueChange = { buyText = it; error = null }, label = "買方履約價")
                 HedgeNumberField(value = setsText, onValueChange = { setsText = it; error = null }, label = "組數")
-                HedgeNumberField(
-                    value = premiumText,
-                    onValueChange = { premiumText = it; error = null },
-                    label = "收到點數（淨權利金）",
-                    decimal = true
-                )
-                SpreadPreview(sellText, buyText, setsText, premiumText, pointValue)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    HedgeNumberField(
+                        value = sellPremiumText,
+                        onValueChange = { sellPremiumText = it; error = null },
+                        label = "賣方點數",
+                        decimal = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    HedgeNumberField(
+                        value = buyPremiumText,
+                        onValueChange = { buyPremiumText = it; error = null },
+                        label = "買方點數",
+                        decimal = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                if (input.keepsNetOnly) {
+                    HedgeHint("這組以前只記收到點數。補填兩腳的點數，最大獲利就會扣掉手續費和稅；不補就照舊。")
+                    HedgeNumberField(
+                        value = premiumText,
+                        onValueChange = { premiumText = it; error = null },
+                        label = "收到點數（淨權利金）",
+                        decimal = true
+                    )
+                } else {
+                    HedgeNumberField(
+                        value = feeText,
+                        onValueChange = { feeText = it; error = null },
+                        label = "每口手續費（元）",
+                        supportingText = "照種類從設定帶入；在這裡改只影響這組"
+                    )
+                }
+                SpreadPreview(input, config.pointValue)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = closed, onCheckedChange = { closed = it; error = null })
                     Text("已平倉（含結算）")
@@ -227,42 +288,54 @@ private fun LegPnlSummary(sellText: String, buyText: String, editingSavedNet: Bo
 private fun SuggestedSellStrike(
     type: OptionSpreadType,
     index: BigDecimal?,
-    strikeDistanceBp: Long,
-    strikeInterval: Long,
+    config: OptionRentConfig,
     onFill: (Long) -> Unit
 ) {
     if (index == null) return
-    val suggestion = OptionStrikeSuggestionCalculator.suggest(type, index, strikeDistanceBp, interval = strikeInterval) ?: return
+    val suggestion = OptionStrikeSuggestionCalculator.suggest(type, index, config.strikeDistanceBp, interval = config.strikeIntervalPoints) ?: return
     val name = OptionLegNames.of(type).sell
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(modifier = Modifier.weight(1f)) {
             Text("建議 $name ${suggestion.sellStrike}", style = MaterialTheme.typography.bodyMedium)
-            HedgeHint(StrikeSuggestionText.basis(suggestion, index, strikeDistanceBp))
+            HedgeHint(StrikeSuggestionText.basis(suggestion, index, config.strikeDistanceBp))
         }
         TextButton(onClick = { onFill(suggestion.sellStrike) }) { Text("帶入") }
     }
 }
 
-/** 存檔前預覽寬度、提前平倉門檻、最大虧損／獲利；欄位還沒填好時只顯示提示 */
+/** 週三選／週五選／月選；[selected] 是 null 時都沒選 */
 @Composable
-private fun SpreadPreview(sellText: String, buyText: String, setsText: String, premiumText: String, pointValue: Long) {
-    val sell = sellText.replace(",", "").trim().toLongOrNull()
-    val buy = buyText.replace(",", "").trim().toLongOrNull()
-    val sets = setsText.replace(",", "").trim().toLongOrNull()?.takeIf { it > 0L }
-    val premium = Times100Parser.parse(premiumText)
+internal fun OptionKindChips(selected: OptionExpiryKind?, onSelect: (OptionExpiryKind) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OptionExpiryKind.entries.forEach { option ->
+            SelectChip(selected = selected == option, onClick = { onSelect(option) }, label = { Text(option.label) })
+        }
+    }
+}
+
+/** 存檔前預覽收到點數、寬度、提前平倉門檻、最大虧損／獲利；欄位還沒填好時只顯示提示 */
+@Composable
+private fun SpreadPreview(input: OptionSpreadInput, pointValue: Long) {
+    val sell = input.sellStrikeText.replace(",", "").trim().toLongOrNull()
+    val buy = input.buyStrikeText.replace(",", "").trim().toLongOrNull()
+    val sets = input.setsText.replace(",", "").trim().toLongOrNull()?.takeIf { it > 0L }
+    val entry = OptionEntryInput.parseOrNull(input.sellPremiumText, input.buyPremiumText, input.expiryKind, input.feeText)
+    val premium = if (input.keepsNetOnly) Times100Parser.parse(input.premiumText) else entry?.netPremiumTimes100
     if (sell == null || buy == null || sets == null || premium == null) {
-        HedgeHint("填好履約價、組數與收到點數後，會顯示最大虧損與最大獲利。")
+        HedgeHint("填好履約價、組數與兩腳點數後，會顯示最大虧損與最大獲利。")
         return
     }
-    val figures = OptionSpreadCalculator.figures(abs(sell - buy), premium, sets, pointValue)
+    if (premium <= 0L) {
+        HedgeHint("賣方點數要比買方點數高。", isError = true)
+        return
+    }
+    val figures = OptionSpreadCalculator.figures(abs(sell - buy), premium, sets, pointValue, entry)
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text("收到 ${HedgeFormat.priceInput(premium)} 點，寬度 ${figures.widthPoints} 點", style = MaterialTheme.typography.bodyMedium)
         Text(
-            "寬度 ${figures.widthPoints} 點，提前平倉門檻 ${HedgeFormat.priceInput(figures.earlyCloseThresholdTimes100)} 點",
+            "提前平倉門檻 ${HedgeFormat.priceInput(figures.earlyCloseThresholdTimes100)} 點，最大虧損 ${HedgeFormat.money(figures.maxLoss)}",
             style = MaterialTheme.typography.bodyMedium
         )
-        Text(
-            "最大虧損 ${HedgeFormat.money(figures.maxLoss)}，最大獲利 ${HedgeFormat.money(figures.maxProfit)}",
-            style = MaterialTheme.typography.bodyMedium
-        )
+        Text(OptionProfitText.line(figures), style = MaterialTheme.typography.bodyMedium)
     }
 }

@@ -5,12 +5,15 @@ import com.example.stock.core.domain.hedge.calc.OptionRiskBudgetCalculator
 import com.example.stock.core.domain.hedge.calc.OptionSpreadCalculator
 import com.example.stock.core.domain.hedge.calc.OptionStrikeSuggestionCalculator
 import com.example.stock.core.domain.hedge.calc.OptionTakeProfitCalculator
+import com.example.stock.core.domain.hedge.model.OptionEntry
+import com.example.stock.core.domain.hedge.model.OptionExpiryKind
 import com.example.stock.core.domain.hedge.model.OptionIncomeAllocation
 import com.example.stock.core.domain.hedge.model.OptionRentConfig
 import com.example.stock.core.domain.hedge.model.OptionRentSplit
 import com.example.stock.core.domain.hedge.model.OptionRiskBudget
 import com.example.stock.core.domain.hedge.model.OptionSideBudget
 import com.example.stock.core.domain.hedge.model.OptionSpendSplit
+import com.example.stock.core.domain.hedge.model.OptionSpreadFigures
 import com.example.stock.core.domain.hedge.model.OptionSpreadRow
 import com.example.stock.core.domain.hedge.model.OptionSpreadType
 import com.example.stock.feature.hedge.common.FormulaExplanation
@@ -26,9 +29,14 @@ import kotlin.math.abs
  */
 object OptionFormulaText {
 
-    /** 還沒填試算時，舉例用的寬度與收到點數 */
+    /** 還沒填試算時，舉例用的寬度與兩腳點數（收到 12 點） */
     private const val EXAMPLE_WIDTH = 50L
-    private const val EXAMPLE_PREMIUM_TIMES100 = 1_200L
+    private const val EXAMPLE_SELL_TIMES100 = 3_000L
+    private const val EXAMPLE_BUY_TIMES100 = 1_800L
+
+    /** 最大獲利只扣開倉一次的前提；歸零不再收是推論，不能寫成期貨商確認過 */
+    private const val ONLY_OPEN_COST =
+        "前提是放到結算、兩腳都歸零，所以只算開倉那一次。歸零不再收手續費和稅是照公開資料推的，還沒跟期貨商確認，以對帳單為準。"
 
     /** 風險預算：Call、Put 各一份 */
     fun budget(budget: OptionRiskBudget, config: OptionRentConfig): FormulaExplanation {
@@ -66,25 +74,29 @@ object OptionFormulaText {
     }
 
     /**
-     * 收租組數試算。寬度或收到點數還沒填時，用寬度 50、收 12 點舉例。
+     * 收租組數試算。寬度或兩腳點數還沒填時，用寬度 50、收 12 點舉例。
      *
+     * @param entry 填好的兩腳；還沒填好是 null
+     * @param kind 選的種類，舉例時用它的手續費
      * @param remaining 選的那一邊剩下的預算
      * @param index 加權指數；沒有時建議點位只寫公式
      */
     fun trial(
         type: OptionSpreadType,
         widthPoints: Long?,
-        premiumTimes100: Long?,
+        entry: OptionEntry?,
+        kind: OptionExpiryKind,
         remaining: Long,
         config: OptionRentConfig,
         index: BigDecimal?
     ): FormulaExplanation {
-        val filled = widthPoints != null && premiumTimes100 != null
+        val filled = widthPoints != null && entry != null
         val width = widthPoints ?: EXAMPLE_WIDTH
-        val premium = premiumTimes100 ?: EXAMPLE_PREMIUM_TIMES100
-        val premiumText = HedgeFormat.priceInput(premium)
+        val legs = entry ?: OptionEntry(EXAMPLE_SELL_TIMES100, EXAMPLE_BUY_TIMES100, kind, config.feePerLot(kind))
+        val premiumText = HedgeFormat.priceInput(legs.netPremiumTimes100)
+        val legsText = "賣方 ${HedgeFormat.priceInput(legs.sellPremiumTimes100)} 點、買方 ${HedgeFormat.priceInput(legs.buyPremiumTimes100)} 點"
         val pointValue = config.pointValue
-        val perSet = OptionSpreadCalculator.figures(width, premium, 1L, pointValue)
+        val perSet = OptionSpreadCalculator.figures(width, legs, 1L, pointValue)
         val threshold = HedgeFormat.priceInput(perSet.earlyCloseThresholdTimes100)
         val sets = OptionRiskBudgetCalculator.setsAvailable(remaining, perSet.maxLoss)
         val multiple = HedgeFormat.priceInput(config.takeProfitMultipleTimes100)
@@ -99,11 +111,12 @@ object OptionFormulaText {
         return FormulaExplanation(
             title = "收租組數試算怎麼算",
             intro = if (filled) {
-                "台指選擇權每點 ${HedgeFormat.money(pointValue)} 元。下面用你填的寬度 $width 點、收到 $premiumText 點代入。"
+                "台指選擇權每點 ${HedgeFormat.money(pointValue)} 元。下面用你填的寬度 $width 點、${legsText}代入。"
             } else {
-                "台指選擇權每點 ${HedgeFormat.money(pointValue)} 元。還沒填寬度和收到點數，先用寬度 $width 點、收到 $premiumText 點舉例。"
+                "台指選擇權每點 ${HedgeFormat.money(pointValue)} 元。還沒填寬度和兩腳點數，先用寬度 $width 點、${legsText}舉例。"
             },
             items = listOf(
+                receivedItem(legs),
                 FormulaItem(
                     name = "提前平倉門檻",
                     formula = "寬度 − 收到點數，也就是每組最多會虧的點數。",
@@ -111,14 +124,11 @@ object OptionFormulaText {
                 ),
                 FormulaItem(
                     name = "每組最大虧損",
-                    formula = "（寬度 − 收到點數）× 每點 ${HedgeFormat.money(pointValue)} 元。指數一路衝過買方履約價時虧這麼多。",
+                    formula = "（寬度 − 收到點數）× 每點 ${HedgeFormat.money(pointValue)} 元。指數一路衝過買方履約價時虧這麼多，沒加手續費和稅。",
                     mine = "($width − $premiumText) × ${HedgeFormat.money(pointValue)} = ${HedgeFormat.money(perSet.maxLoss)}"
                 ),
-                FormulaItem(
-                    name = "每組最大獲利",
-                    formula = "收到點數 × 每點 ${HedgeFormat.money(pointValue)} 元。到期沒碰到賣方履約價，收到的全部留下。",
-                    mine = "$premiumText × ${HedgeFormat.money(pointValue)} = ${HedgeFormat.money(perSet.maxProfit)}"
-                ),
+                *costItems(legs, perSet, 1L, pointValue).toTypedArray(),
+                maxProfitItem("每組最大獲利", legs.netPremiumTimes100, perSet, 1L, pointValue),
                 FormulaItem(
                     name = "突破時建議取利（每組）",
                     formula = "每組最大虧損 × 取利倍數 $multiple。指數碰到 SC 時賣這麼多現貨取利，先留一份最大虧損當預留金。",
@@ -132,6 +142,57 @@ object OptionFormulaText {
                 ),
                 strikeItem(type, index, config, widthPoints)
             )
+        )
+    }
+
+    private fun receivedItem(entry: OptionEntry): FormulaItem {
+        val p = HedgeFormat::priceInput
+        return FormulaItem(
+            name = "收到點數",
+            formula = "賣方點數 − 買方點數",
+            mine = "${p(entry.sellPremiumTimes100)} − ${p(entry.buyPremiumTimes100)} = ${p(entry.netPremiumTimes100)} 點"
+        )
+    }
+
+    /** 開倉的手續費和期交稅；沒有算（舊紀錄）時是空的 */
+    private fun costItems(entry: OptionEntry, figures: OptionSpreadFigures, sets: Long, pointValue: Long): List<FormulaItem> {
+        val cost = figures.openCost ?: return emptyList()
+        val m = HedgeFormat::money
+        val p = HedgeFormat::priceInput
+        val times = if (sets == 1L) "" else " × $sets 組"
+        return listOf(
+            FormulaItem(
+                name = "手續費",
+                formula = "每口手續費 × 2 腳 × 組數。賣方、買方各收一次，${entry.kind.label}每口 ${m(entry.feePerLot)} 元。",
+                mine = "${m(entry.feePerLot)} × 2$times = ${m(cost.fee)}"
+            ),
+            FormulaItem(
+                name = "期交稅",
+                formula = "每腳是點數 × 每點 ${m(pointValue)} 元 × 0.1%，每口四捨五入到元，再乘組數。",
+                mine = "賣方 ${p(entry.sellPremiumTimes100)} × ${m(pointValue)} × 0.1%$times → ${m(cost.sellTax)}；" +
+                    "買方 ${p(entry.buyPremiumTimes100)} × ${m(pointValue)} × 0.1%$times → ${m(cost.buyTax)}；合計 ${m(cost.tax)}"
+            )
+        )
+    }
+
+    private fun maxProfitItem(
+        name: String,
+        premiumTimes100: Long,
+        figures: OptionSpreadFigures,
+        sets: Long,
+        pointValue: Long
+    ): FormulaItem {
+        val m = HedgeFormat::money
+        val gross = "${HedgeFormat.priceInput(premiumTimes100)} × ${m(pointValue)}" + if (sets == 1L) "" else " × $sets"
+        val cost = figures.openCost ?: return FormulaItem(
+            name = name,
+            formula = "收到點數 × 每點 ${m(pointValue)} 元 × 組數。這組以前只記收到點數，沒扣手續費和稅；點那組補填兩腳點數就會扣。",
+            mine = "$gross = ${m(figures.maxProfit)}（沒扣手續費和稅）"
+        )
+        return FormulaItem(
+            name = name,
+            formula = "收到點數 × 每點 ${m(pointValue)} 元 × 組數 − 手續費 − 期交稅。$ONLY_OPEN_COST",
+            mine = "$gross − ${m(cost.fee)} − ${m(cost.tax)} = ${m(figures.maxProfit)}"
         )
     }
 
@@ -170,8 +231,8 @@ object OptionFormulaText {
         val items = mutableListOf<FormulaItem>()
         if (sample == null) {
             items += FormulaItem("提前平倉門檻", "寬度 − 收到點數（點）。寬度 = 賣方和買方履約價差幾點。")
-            items += FormulaItem("最大虧損", "（寬度 − 收到點數）× 每點 $pointValue 元 × 組數")
-            items += FormulaItem("最大獲利", "收到點數 × 每點 $pointValue 元 × 組數")
+            items += FormulaItem("最大虧損", "（寬度 − 收到點數）× 每點 $pointValue 元 × 組數，沒加手續費和稅。")
+            items += FormulaItem("最大獲利", "收到點數 × 每點 $pointValue 元 × 組數 − 手續費 − 期交稅。$ONLY_OPEN_COST")
             items += FormulaItem("最大虧損合計", "每組未平倉的最大虧損加起來。", "目前沒有未平倉的價差。")
         } else {
             val spread = sample.spread
@@ -180,6 +241,7 @@ object OptionFormulaText {
             val width = abs(spread.sellStrike - spread.buyStrike)
             val premium = HedgeFormat.priceInput(spread.premiumTimes100)
             val head = "${spread.type.label} ${spread.sellStrike}／${spread.buyStrike} × ${spread.sets} 組"
+            spread.entry?.let { items += receivedItem(it) }
             items += FormulaItem(
                 "提前平倉門檻",
                 "寬度 − 收到點數（點）。寬度 = 賣方和買方履約價差幾點。",
@@ -187,14 +249,11 @@ object OptionFormulaText {
             )
             items += FormulaItem(
                 "最大虧損",
-                "（寬度 − 收到點數）× 每點 $pointValue 元 × 組數",
+                "（寬度 − 收到點數）× 每點 $pointValue 元 × 組數，沒加手續費和稅。",
                 "($width − $premium) × $pointValue × ${spread.sets} = ${HedgeFormat.money(figures.maxLoss)}"
             )
-            items += FormulaItem(
-                "最大獲利",
-                "收到點數 × 每點 $pointValue 元 × 組數",
-                "$premium × $pointValue × ${spread.sets} = ${HedgeFormat.money(figures.maxProfit)}"
-            )
+            spread.entry?.let { items += costItems(it, figures, spread.sets, config.pointValue) }
+            items += maxProfitItem("最大獲利", spread.premiumTimes100, figures, spread.sets, config.pointValue)
             val losses = openRows.map { it.figures.maxLoss }
             items += FormulaItem(
                 "最大虧損合計",

@@ -89,7 +89,7 @@ fun OptionRentDialogs(
     viewModel: OptionRentViewModel
 ) {
     val overview = uiState.overview
-    val pointValue = overview?.config?.pointValue ?: OptionRentConfig.DEFAULT.pointValue
+    val config = overview?.config ?: OptionRentConfig.DEFAULT
     val rows = overview?.let { it.openRows + it.closedRows }.orEmpty()
 
     if (state.enteringIndex) {
@@ -110,11 +110,9 @@ fun OptionRentDialogs(
             initial = null,
             today = viewModel.today(),
             startClosed = false,
-            pointValue = pointValue,
+            config = config,
             onDismiss = { state.adding = false },
             index = uiState.index?.value,
-            strikeDistanceBp = overview?.config?.strikeDistanceBp ?: OptionRentConfig.DEFAULT.strikeDistanceBp,
-            strikeInterval = overview?.config?.strikeIntervalPoints ?: OptionRentConfig.DEFAULT.strikeIntervalPoints,
             onConfirm = { input, onResult ->
                 viewModel.save(input) { error ->
                     onResult(error)
@@ -136,7 +134,7 @@ fun OptionRentDialogs(
             initial = target,
             today = viewModel.today(),
             startClosed = isClosing,
-            pointValue = pointValue,
+            config = config,
             onDismiss = dismiss,
             onDelete = if (isClosing) null else ({ state.confirmDeleteSpread = target }),
             onConfirm = { input, onResult ->

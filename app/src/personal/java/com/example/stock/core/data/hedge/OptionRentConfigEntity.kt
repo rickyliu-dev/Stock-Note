@@ -4,7 +4,7 @@ import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
-/** option_rent_config 表（v17，卡 57；v20 加 strikeIntervalPoints；v21 加 donationStartYear）：選擇權收租參數，固定一列 id = 1；沒有資料列時用預設值 */
+/** option_rent_config 表（v17，卡 57；v20 加 strikeIntervalPoints；v21 加 donationStartYear；v44 加三種每口手續費）：選擇權收租參數，固定一列 id = 1；沒有資料列時用預設值 */
 @Entity(tableName = "option_rent_config")
 data class OptionRentConfigEntity(
     @PrimaryKey
@@ -29,7 +29,16 @@ data class OptionRentConfigEntity(
     @ColumnInfo(defaultValue = "50")
     val strikeIntervalPoints: Long = 50L,
     /** 捐款從哪一年開始算，null = 今年；v21 加 */
-    val donationStartYear: Int? = null
+    val donationStartYear: Int? = null,
+    /** 週三選每口手續費（元）；v44 加，舊資料預設 18 */
+    @ColumnInfo(defaultValue = "18")
+    val feeWednesday: Long = 18L,
+    /** 週五選每口手續費（元）；v44 加，舊資料預設 12 */
+    @ColumnInfo(defaultValue = "12")
+    val feeFriday: Long = 12L,
+    /** 月選每口手續費（元）；v44 加，舊資料預設 12 */
+    @ColumnInfo(defaultValue = "12")
+    val feeMonthly: Long = 12L
 ) {
     companion object {
         const val SINGLE_ROW_ID = 1L

@@ -1,11 +1,12 @@
 package com.example.stock.core.domain.hedge.usecase
 
 import com.example.stock.core.domain.hedge.model.HedgeInputException
+import com.example.stock.core.domain.hedge.model.OptionExpiryKind
 import com.example.stock.core.domain.hedge.model.OptionRentConfig
 import com.example.stock.core.domain.hedge.repository.OptionRentConfigRepository
 import javax.inject.Inject
 
-/** 改選擇權收租的參數（卡 57）：每點金額 > 0，距離與虧損佔比 1–10000 bp，取利倍數 > 0，取利可花比例 0–10000 bp，收租留存＋買回 ≤ 10000 bp，捐款目標 ≥ 0，履約價間距 > 0，捐款起始年 2000–2100 或不填 */
+/** 改選擇權收租的參數（卡 57）：每點金額 > 0，距離與虧損佔比 1–10000 bp，取利倍數 > 0，取利可花比例 0–10000 bp，收租留存＋買回 ≤ 10000 bp，捐款目標 ≥ 0，履約價間距 > 0，捐款起始年 2000–2100 或不填，每口手續費 ≥ 0 */
 class UpdateOptionRentConfigUseCase @Inject constructor(
     private val repository: OptionRentConfigRepository
 ) {
@@ -24,6 +25,7 @@ class UpdateOptionRentConfigUseCase @Inject constructor(
         config.donationStartYear?.let {
             if (it !in 2000..2100) throw HedgeInputException("捐款起始年要填西元年，例如 2027")
         }
+        if (OptionExpiryKind.entries.any { config.feePerLot(it) < 0L }) throw HedgeInputException("每口手續費不能是負數")
         repository.save(config)
     }
 }

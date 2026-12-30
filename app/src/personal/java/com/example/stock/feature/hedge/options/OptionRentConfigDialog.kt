@@ -15,6 +15,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.example.stock.core.domain.hedge.model.OptionExpiryKind
 import com.example.stock.core.domain.hedge.model.OptionRentConfig
 import com.example.stock.core.ui.component.dialog.InputDialog
 import com.example.stock.core.ui.component.jsonSaver
@@ -22,7 +23,7 @@ import com.example.stock.feature.hedge.common.HedgeHint
 import com.example.stock.feature.hedge.common.HedgeNumberField
 
 /**
- * 選擇權收租的參數（卡 57）：每點金額、履約價距離幅度、虧損佔比上限、取利倍數，
+ * 選擇權收租的參數（卡 57）：每點金額、每口手續費、履約價距離幅度、虧損佔比上限、取利倍數，
  * 分配比例（取利、租金）和每年捐款目標。
  * 分配比例只給之後記錄的取利和平倉用，以前的照當時的比例（2026-12-23）。
  */
@@ -56,6 +57,28 @@ fun OptionRentConfigDialog(
                     label = "每點金額（元）",
                     supportingText = "台指選擇權 50"
                 )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    HedgeNumberField(
+                        value = form.feeWednesday,
+                        onValueChange = { v -> update { it.copy(feeWednesday = v) } },
+                        label = OptionExpiryKind.WEDNESDAY.label,
+                        modifier = Modifier.weight(1f)
+                    )
+                    HedgeNumberField(
+                        value = form.feeFriday,
+                        onValueChange = { v -> update { it.copy(feeFriday = v) } },
+                        label = OptionExpiryKind.FRIDAY.label,
+                        modifier = Modifier.weight(1f)
+                    )
+                    HedgeNumberField(
+                        value = form.feeMonthly,
+                        onValueChange = { v -> update { it.copy(feeMonthly = v) } },
+                        label = OptionExpiryKind.MONTHLY.label,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                HedgeHint("每口手續費（元）。新增價差時照種類帶入；改這裡只影響之後新增的，已經記好的不變。期交稅 App 自動算。")
+                HorizontalDivider()
                 HedgeNumberField(
                     value = form.distance,
                     onValueChange = { v -> update { it.copy(distance = v) } },

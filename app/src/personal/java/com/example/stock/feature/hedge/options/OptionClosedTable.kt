@@ -246,10 +246,14 @@ private fun SpreadDetails(
         HedgeLabelValue("進場", spread.openDate.toString())
         spread.expiryDate?.let { HedgeLabelValue("結算", it.toString()) }
         spread.closeDate?.let { HedgeLabelValue("出場", it.toString()) }
-        HedgeLabelValue("收", "${HedgeFormat.priceInput(spread.premiumTimes100)} 點")
+        spread.entry?.let { HedgeLabelValue("種類", it.kind.label) }
+        HedgeLabelValue(
+            "收",
+            "${HedgeFormat.priceInput(spread.premiumTimes100)} 點" + (spread.entry?.let { "（${legPremiums(it)}）" } ?: "")
+        )
         HedgeLabelValue("提前平倉門檻", "${HedgeFormat.priceInput(figures.earlyCloseThresholdTimes100)} 點")
         HedgeLabelValue("最大虧損", HedgeFormat.money(figures.maxLoss))
-        HedgeLabelValue("最大獲利", HedgeFormat.money(figures.maxProfit))
+        HedgeLabelValue(OptionProfitText.label(figures), HedgeFormat.money(figures.maxProfit))
         spread.takeProfitAmount?.let { amount ->
             val reserve = OptionTakeProfitCalculator.reserve(amount, figures.maxLoss)
             HedgeHint("${spread.takeProfitDate} 取利 ${HedgeFormat.money(amount)}：預留金 ${HedgeFormat.money(reserve)}、可用 ${HedgeFormat.money(amount - reserve)}")

@@ -3,6 +3,8 @@ package com.example.stock.core.domain.hedge.usecase
 import com.example.stock.core.domain.hedge.fake.FakeOptionRentConfigRepository
 import com.example.stock.core.domain.hedge.fake.FakeOptionSpreadRepository
 import com.example.stock.core.domain.hedge.model.HedgeInputException
+import com.example.stock.core.domain.hedge.model.OptionEntry
+import com.example.stock.core.domain.hedge.model.OptionExpiryKind
 import com.example.stock.core.domain.hedge.model.OptionSettlementRatio
 import com.example.stock.core.domain.hedge.model.OptionSpread
 import com.example.stock.core.domain.hedge.model.OptionSpreadType
@@ -168,6 +170,27 @@ class SaveOptionSpreadUseCaseTest {
         setSpendBp(0L)
         save(old.copy(note = "改備註", settlementRatio = null, takeProfitSpendBp = null))
         assertEquals(old.copy(note = "改備註"), repository.getById(7L))
+    }
+
+    private val entry = OptionEntry(sellPremiumTimes100 = 3_000L, buyPremiumTimes100 = 1_800L, kind = OptionExpiryKind.WEDNESDAY, feePerLot = 18L)
+
+    @Test
+    fun `每組記著當時的手續費 改設定後平倉或取利都不變 平倉損益照抄不再扣`() = runTest {
+        val id = save(call.copy(entry = entry))
+        configs.config.value = configs.config.value.copy(feeWednesday = 25L)
+        val saved = repository.getById(id)!!
+        save(saved.copy(closeDate = LocalDate(2026, 12, 9), realizedPnl = 561L, takeProfitDate = open, takeProfitAmount = 3_000L))
+
+        val closed = repository.getById(id)!!
+        assertEquals(entry, closed.entry)
+        assertEquals(561L, closed.realizedPnl)
+    }
+
+    @Test
+    fun `兩腳點數不合理要擋`() = runTest {
+        assertRejected(call.copy(entry = entry.copy(buyPremiumTimes100 = 0L)), "買方點數要大於 0")
+        assertRejected(call.copy(entry = entry.copy(buyPremiumTimes100 = 3_000L)), "賣方點數要比買方點數高")
+        assertRejected(call.copy(premiumTimes100 = 1_300L, entry = entry), "收到點數要等於賣方點數減買方點數")
     }
 
     @Test

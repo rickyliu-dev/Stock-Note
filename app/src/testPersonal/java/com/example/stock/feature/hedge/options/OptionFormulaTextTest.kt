@@ -1,7 +1,10 @@
 package com.example.stock.feature.hedge.options
 
+import com.example.stock.core.domain.hedge.calc.OptionSpreadCalculator
 import com.example.stock.core.domain.hedge.model.OptionBudgetStatus
 import com.example.stock.core.domain.hedge.model.OptionDonationProgress
+import com.example.stock.core.domain.hedge.model.OptionEntry
+import com.example.stock.core.domain.hedge.model.OptionExpiryKind
 import com.example.stock.core.domain.hedge.model.OptionIncomeAllocation
 import com.example.stock.core.domain.hedge.model.OptionRentConfig
 import com.example.stock.core.domain.hedge.model.OptionRentSplit
@@ -23,6 +26,9 @@ import org.junit.Test
 class OptionFormulaTextTest {
 
     private val config = OptionRentConfig.DEFAULT
+
+    /** 賣方 [sell] 點、買方 [buy] 點，週五選每口 12 元 */
+    private fun entry(sell: Long, buy: Long) = OptionEntry(sell * 100L, buy * 100L, OptionExpiryKind.FRIDAY, feePerLot = 12L)
 
     private fun FormulaExplanation.mine(name: String): String =
         items.first { it.name == name }.mine ?: error("$name 沒有代入")
@@ -59,19 +65,23 @@ class OptionFormulaTextTest {
 
     @Test
     fun `組數試算 寬 40 收 10 每組虧 1,500 還能開 5 組`() {
-        val text = OptionFormulaText.trial(OptionSpreadType.CALL, 40L, 1_000L, 8_499L, config, null)
+        val text = OptionFormulaText.trial(OptionSpreadType.CALL, 40L, entry(30L, 20L), OptionExpiryKind.FRIDAY, 8_499L, config, null)
         assertEquals("40 − 10 = 30 點", text.mine("提前平倉門檻"))
         assertEquals("(40 − 10) × 50 = 1,500", text.mine("每組最大虧損"))
-        assertEquals("10 × 50 = 500", text.mine("每組最大獲利"))
+        assertEquals("30 − 20 = 10 點", text.mine("收到點數"))
+        assertEquals("12 × 2 = 24", text.mine("手續費"))
+        assertEquals("賣方 30 × 50 × 0.1% → 2；買方 20 × 50 × 0.1% → 1；合計 3", text.mine("期交稅"))
+        assertEquals("10 × 50 − 24 − 3 = 473", text.mine("每組最大獲利"))
         assertEquals("1,500 × 2 = 3,000", text.mine("突破時建議取利（每組）"))
         assertEquals("8,499 ÷ 1,500 = 5.66，小數捨去 → 5 組", text.mine("Bear Call 還能開幾組"))
     }
 
     @Test
     fun `組數試算 還沒填時用寬度 50 收 12 舉例`() {
-        val text = OptionFormulaText.trial(OptionSpreadType.PUT, null, null, 0L, config, null)
+        val text = OptionFormulaText.trial(OptionSpreadType.PUT, null, null, OptionExpiryKind.WEDNESDAY, 0L, config, null)
         assertTrue(text.intro!!.contains("舉例"))
         assertEquals("(50 − 12) × 50 = 1,900", text.mine("每組最大虧損"))
+        assertEquals("18 × 2 = 36", text.mine("手續費"))
         assertEquals("剩下的預算 0，不夠一組 → 0 組", text.mine("Bull Put 還能開幾組"))
     }
 
@@ -106,7 +116,7 @@ class OptionFormulaTextTest {
                 sets = 1L,
                 premiumTimes100 = 1_000L
             ),
-            figures = OptionSpreadFigures(widthPoints = buy - sell, earlyCloseThresholdTimes100 = 3_000L, maxLoss = maxLoss, maxProfit = 500L)
+            figures = OptionSpreadFigures(widthPoints = buy - sell, earlyCloseThresholdTimes100 = 3_000L, maxLoss = maxLoss, grossProfit = 500L)
         )
         val text = OptionFormulaText.positions(
             listOf(row(28_000L, 28_040L, 1_500L), row(28_100L, 28_150L, 2_000L)),
@@ -116,6 +126,30 @@ class OptionFormulaTextTest {
         assertEquals("1,500 ＋ 2,000 = 3,500", text.mine("最大虧損合計"))
         assertEquals("(40 − 10) × 50 × 1 = 1,500", text.mine("最大虧損"))
         assertEquals("28000 − 27,900 ≈ 100 點；28040 − 27,900 ≈ 140 點", text.mine("離 SC／BC 幾點"))
+    }
+
+    private fun positionText(entry: OptionEntry?, sets: Long): FormulaExplanation {
+        val spread = OptionSpread(
+            openDate = LocalDate(2026, 12, 28), type = OptionSpreadType.CALL, sellStrike = 40_300L, buyStrike = 40_400L,
+            sets = sets, premiumTimes100 = 1_500L, entry = entry
+        )
+        return OptionFormulaText.positions(listOf(OptionSpreadRow(spread, OptionSpreadCalculator.figures(spread, 50L))), null, config)
+    }
+
+    @Test
+    fun `持有部位 最大獲利列出手續費和稅 不說期貨商確認過`() {
+        val text = positionText(entry(40L, 25L), sets = 2L)
+        assertEquals("12 × 2 × 2 組 = 48", text.mine("手續費"))
+        assertEquals("賣方 40 × 50 × 0.1% × 2 組 → 4；買方 25 × 50 × 0.1% × 2 組 → 2；合計 6", text.mine("期交稅"))
+        assertEquals("15 × 50 × 2 − 48 − 6 = 1,446", text.mine("最大獲利"))
+        assertTrue(text.items.first { it.name == "最大獲利" }.formula.contains("還沒跟期貨商確認"))
+    }
+
+    @Test
+    fun `持有部位 舊紀錄沒有兩腳 標明沒扣`() {
+        val text = positionText(entry = null, sets = 1L)
+        assertEquals("15 × 50 = 750（沒扣手續費和稅）", text.mine("最大獲利"))
+        assertTrue(text.items.none { it.name == "手續費" || it.name == "期交稅" })
     }
 
     @Test
