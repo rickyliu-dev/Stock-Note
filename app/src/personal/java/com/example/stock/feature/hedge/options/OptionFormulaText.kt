@@ -253,13 +253,13 @@ object OptionFormulaText {
                     "${m(a.takeProfitTotal)} − ${m(takeProfitReserved)} = ${m(a.takeProfitAvailable)}"
                 ),
                 FormulaItem(
-                    "取利的可花／買回",
-                    "可花 = 取利可用 × 記錄取利當時的可花比例；買回現貨 = 剩下的。現在設定 $spendNow，之後記的取利用這個。",
+                    "取利的可花／滾回池子",
+                    "可花 = 取利可用 × 記錄取利當時的可花比例；剩下的滾回備用金池。現在設定 $spendNow，之後記的取利用這個。",
                     spendLines(a.takeProfitSplits)
                 ),
                 FormulaItem(
                     "退回的預留金",
-                    "平倉後沒用到的預留金也是取利來的錢：可花 = 退回的 × 平倉當時的取利可花比例；買回現貨 = 剩下的。",
+                    "平倉後沒用到的預留金也是取利來的錢：可花 = 退回的 × 平倉當時的取利可花比例；剩下的滾回備用金池。",
                     spendLines(a.reserveSplits)
                 ),
                 FormulaItem(
@@ -272,15 +272,15 @@ object OptionFormulaText {
                     }
                 ),
                 FormulaItem(
-                    "租金的留存／買回／可花",
-                    "照平倉當時的比例：留存、買回各乘自己的比例，可花 = 剩下的。" +
+                    "租金的留存／滾回池子／可花",
+                    "照平倉當時的比例：留存、買回各乘自己的比例，可花 = 剩下的；買回那份滾回備用金池。" +
                         "現在設定留存 ${share(config.rentKeepBp)}、買回 ${share(config.rentBuyBackBp)}，之後平倉的用這個。",
                     rentLines(a.rentSplits)
                 ),
                 FormulaItem(
                     "虧損準備餘額",
                     "留存 − 超過預留金的虧損 − 已歸零。負數代表留存不夠，差額從現貨取利補。" +
-                        "歸零只清掉帳面數字，可花、買回和期貨帳戶都不變。",
+                        "歸零只清掉帳面數字，可花、備用金池和期貨帳戶都不變。",
                     "${m(a.rentKeep)} − ${m(a.lossBeyondReserve)} − ${m(a.lossReserveCleared)} = ${m(a.lossReserveBalance)}"
                 ),
                 FormulaItem(
@@ -289,9 +289,10 @@ object OptionFormulaText {
                     "(${m(a.takeProfitSpend)} ＋ ${m(a.reserveSpend)} ＋ ${m(a.rentSpend)}) − ${m(a.spent)} − ${m(a.donatedTotal)} = ${m(a.spendOwed)}"
                 ),
                 FormulaItem(
-                    "買回現貨欠額",
-                    "買回應得（取利 ＋ 退回的預留金 ＋ 租金）− 已記的買回",
-                    "(${m(a.takeProfitBuyBack)} ＋ ${m(a.reserveBuyBack)} ＋ ${m(a.rentBuyBack)}) − ${m(a.boughtBack)} = ${m(a.buyBackOwed)}"
+                    "滾回備用金池",
+                    "分給買回的（取利 ＋ 退回的預留金 ＋ 租金）− 以前已買回的。錢留在池子裡，不用另外記；" +
+                        "能買回多少看期貨分頁「備用金池」的可買回。",
+                    "(${m(a.takeProfitBuyBack)} ＋ ${m(a.reserveBuyBack)} ＋ ${m(a.rentBuyBack)}) − ${m(a.boughtBack)} = ${m(a.rolledIntoPool)}"
                 )
             )
         )
@@ -303,7 +304,7 @@ object OptionFormulaText {
         val lines = splits.map {
             "${m(it.amount)} × ${HedgeFormat.bp(it.spendBp)} = ${m(it.spend)}；${m(it.amount)} − ${m(it.spend)} = ${m(it.buyBack)}"
         }
-        val total = "合計可花 ${m(splits.sumOf { it.spend })}、買回 ${m(splits.sumOf { it.buyBack })}"
+        val total = "合計可花 ${m(splits.sumOf { it.spend })}、滾回池子 ${m(splits.sumOf { it.buyBack })}"
         return withTotal(lines, total)
     }
 
@@ -314,7 +315,7 @@ object OptionFormulaText {
                 "${m(it.amount)} × ${HedgeFormat.bp(it.buyBackBp)} = ${m(it.buyBack)}；" +
                 "${m(it.amount)} − ${m(it.keep)} − ${m(it.buyBack)} = ${m(it.spend)}"
         }
-        val total = "合計留存 ${m(splits.sumOf { it.keep })}、買回 ${m(splits.sumOf { it.buyBack })}、可花 ${m(splits.sumOf { it.spend })}"
+        val total = "合計留存 ${m(splits.sumOf { it.keep })}、滾回池子 ${m(splits.sumOf { it.buyBack })}、可花 ${m(splits.sumOf { it.spend })}"
         return withTotal(lines, total)
     }
 

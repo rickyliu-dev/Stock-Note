@@ -2,6 +2,7 @@ package com.example.stock.feature.hedge.overview
 
 import com.example.stock.core.domain.hedge.model.HedgeRules
 import com.example.stock.core.domain.hedge.model.ReservePool
+import com.example.stock.core.domain.hedge.model.ReservePoolClaims
 import java.math.BigDecimal
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -36,5 +37,11 @@ class FuturesFormulaTextTest {
         assertEquals("3,000,000 × 33.33% = 999,900", mine("目標 T"))
         assertEquals("1,000,000 ÷ 999,900 = 100.01%", mine("達成率"))
         assertEquals("1,000,000 − 999,900 = 100", mine("差額"))
+        assertEquals("100 − 0 = 100", mine("可買回"))
+
+        fun buyable(p: ReservePool) = FuturesFormulaText.reservePool(p, HedgeRules.DEFAULT).items.first { it.name == "可買回" }.mine
+        assertEquals("100 − 30 = 70", buyable(pool.copy(claims = ReservePoolClaims(unspent = 30L, reserved = 0L))))
+        assertEquals("100 − 328，不夠扣 → 0", buyable(pool.copy(claims = ReservePoolClaims(unspent = 328L, reserved = 0L))))
+        assertEquals("還沒溢出 → 0", buyable(pool.copy(difference = -5L)))
     }
 }

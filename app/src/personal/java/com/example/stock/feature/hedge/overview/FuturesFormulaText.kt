@@ -175,8 +175,19 @@ object FuturesFormulaText {
                 ),
                 FormulaItem(
                     "差額",
-                    "總池 − 目標 T。正的可以拿去買現貨（先用現金，不夠再從期貨出金）；負的是缺口。",
+                    "總池 − 目標 T。正的是溢出的錢；負的是還差多少，先補池子。",
                     "${HedgeFormat.money(pool.pool)} − ${HedgeFormat.money(pool.reserveTarget)} = ${HedgeFormat.money(pool.difference)}"
+                ),
+                FormulaItem(
+                    "可買回",
+                    "差額 − 還沒花的可花，最少 0。捐款從可花出，已經算在裡面；空單取利的獎勵不在池子裡，所以都不用再扣。" +
+                        "期貨權益用你最後一次輸入的，大跌時先輸入本週維持率，這個數字才會準。",
+                    if (pool.difference > 0L) {
+                        "${HedgeFormat.money(pool.difference)} − ${HedgeFormat.money(pool.claims.unspent)}" +
+                            (if (pool.difference < pool.claims.unspent) "，不夠扣 → " else " = ") + HedgeFormat.money(pool.buyable)
+                    } else {
+                        "還沒溢出 → 0"
+                    }
                 )
             )
         )

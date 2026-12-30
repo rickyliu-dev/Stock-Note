@@ -3,6 +3,7 @@ package com.example.stock.core.domain.hedge.calc
 import com.example.stock.core.domain.hedge.model.HedgeCashAccountConfig
 import com.example.stock.core.domain.hedge.model.HedgeRules
 import com.example.stock.core.domain.hedge.model.MarginRecord
+import com.example.stock.core.domain.hedge.model.ReservePoolClaims
 import com.example.stock.core.domain.hedge.model.SpotAccount
 import com.example.stock.core.domain.hedge.model.SpotHolding
 import java.math.BigDecimal
@@ -32,8 +33,11 @@ class ReservePoolCalculatorTest {
         holdings: List<SpotHolding> = emptyList(),
         rules: HedgeRules = this.rules,
         addLots: Long = 0L,
-        marginPerLot: Long = 0L
-    ) = ReservePoolCalculator.calculate(cash, base, margin, notional, holdings, rules, hasCashAccount = true, addLots, marginPerLot)
+        marginPerLot: Long = 0L,
+        claims: ReservePoolClaims = ReservePoolClaims.NONE
+    ) = ReservePoolCalculator.calculate(
+        cash, base, margin, notional, holdings, rules, hasCashAccount = true, addLots, marginPerLot, claims
+    )
 
     @Test
     fun `現金合計 只算勾選的新台幣且開現金管理的帳戶`() {
@@ -122,6 +126,76 @@ class ReservePoolCalculatorTest {
         assertEquals(50_010L, result.buyFromWithdraw)
         assertEquals(60_000L, result.withdrawable)
         assertFalse(result.withdrawExceedsBase)
+    }
+
+    // ---------- 2026-12-30：可買回 = 溢出 − 還沒花的可花 ----------
+
+    @Test
+    fun `可買回 先扣還沒花的可花 預留金不扣`() {
+        val result = pool(
+            cash = 50_000L, margin = margin(95_000L, 30_000L), base = 300_000L,
+            claims = ReservePoolClaims(unspent = 5_010L, reserved = 4_000L)
+        )
+
+        assertEquals(45_010L, result.difference)
+        assertEquals(40_000L, result.buyable)
+        assertEquals(40_000L, result.buyFromCash)
+        // 現金 50,000 ＋ 可出金 5,000 − 可花 5,010
+        assertEquals(49_990L, result.safeToTake)
+        assertFalse(result.withdrawExceedsBase)
+    }
+
+    @Test
+    fun `溢出的不夠付可花 可買回 0 不是負數`() {
+        val result = pool(
+            cash = 50_000L, margin = margin(95_000L, 30_000L), base = 300_000L,
+            claims = ReservePoolClaims(unspent = 60_000L, reserved = 0L)
+        )
+
+        assertEquals(0L, result.buyable)
+        assertEquals(0L, result.gap)
+        assertEquals(0L, result.buyFromWithdraw)
+        assertFalse(result.withdrawExceedsBase)
+    }
+
+    @Test
+    fun `可買回比維持率能拿的多 只先拿安全的部分`() {
+        // 總池 105,000、T 33,330 → 溢出 71,670；現金 10,000 ＋ 可出金 5,000 = 15,000
+        val result = pool(cash = 10_000L, margin = margin(95_000L, 30_000L), base = 100_000L)
+
+        assertEquals(71_670L, result.buyable)
+        assertTrue(result.withdrawExceedsBase)
+        assertEquals(15_000L, result.buyableNow)
+    }
+
+    @Test
+    fun `維持率低於下限 現金先補回基準 剩下的才拿來買回`() {
+        // 權益 50,000 < 60,000，補回 90,000 要 40,000；現金 100,000 只剩 60,000 能拿
+        val result = pool(cash = 100_000L, margin = margin(50_000L, 30_000L), base = 150_000L)
+
+        assertEquals(100_005L, result.buyable)
+        assertEquals(60_000L, result.buyableNow)
+        assertTrue(result.withdrawExceedsBase)
+    }
+
+    @Test
+    fun `沒有部位時沒有維持率要顧 權益都能拿`() {
+        val result = pool(cash = 10_000L, margin = margin(95_000L, 0L), base = 100_000L)
+
+        assertEquals(71_670L, result.buyable)
+        assertFalse(result.withdrawExceedsBase)
+    }
+
+    @Test
+    fun `想買完仍達標 權重 1 的先買可買回除以 1 加比例`() {
+        val x = ReservePoolCalculator.buyableKeepingTarget(40_000L, 3_333L)
+        assertEquals(30_000L, x) // 40,000 ÷ 1.3333 = 30,000.75
+
+        // 買 x 之後的總池仍不低於新的 T
+        val before = pool(cash = 50_000L, margin = margin(90_000L, 30_000L), base = 300_030L)
+        assertEquals(40_000L, before.buyable)
+        val after = pool(cash = 50_000L - x, margin = margin(90_000L, 30_000L), base = 300_030L + x)
+        assertTrue(after.reachedTarget)
     }
 
     @Test

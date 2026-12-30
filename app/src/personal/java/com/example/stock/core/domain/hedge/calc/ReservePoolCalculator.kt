@@ -2,8 +2,10 @@ package com.example.stock.core.domain.hedge.calc
 
 import com.example.stock.core.domain.hedge.model.AddShortFunding
 import com.example.stock.core.domain.hedge.model.HedgeRules
+import com.example.stock.core.domain.hedge.model.MaintenanceAction
 import com.example.stock.core.domain.hedge.model.MarginRecord
 import com.example.stock.core.domain.hedge.model.ReservePool
+import com.example.stock.core.domain.hedge.model.ReservePoolClaims
 import com.example.stock.core.domain.hedge.model.SpotHolding
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -40,6 +42,7 @@ object ReservePoolCalculator {
      * @param hasCashAccount 有沒有勾選任何現金帳戶
      * @param suggestedAddLots 建議要加的口數；不用加空時 0
      * @param marginPerLot 加空契約的每口原始保證金
+     * @param claims 池子裡已經有用途的收租錢；還沒花的可花從可買回扣
      */
     fun calculate(
         cashTotal: Long,
@@ -50,7 +53,8 @@ object ReservePoolCalculator {
         rules: HedgeRules,
         hasCashAccount: Boolean,
         suggestedAddLots: Long = 0L,
-        marginPerLot: Long = 0L
+        marginPerLot: Long = 0L,
+        claims: ReservePoolClaims = ReservePoolClaims.NONE
     ): ReservePool {
         val equity = latestMargin?.equity ?: 0L
         val originalMargin = latestMargin?.originalMarginTotal ?: 0L
@@ -60,8 +64,8 @@ object ReservePoolCalculator {
         val pool = equity + cashTotal
         val target = reserveTarget(baseValue, rules.reserveTargetBp)
         val difference = pool - target
-        val buyFromCash = if (difference > 0L) minOf(difference, maxOf(0L, cashTotal)) else 0L
-        val buyFromWithdraw = if (difference > 0L) difference - buyFromCash else 0L
+        val buyable = maxOf(0L, difference - claims.unspent)
+        val buyFromCash = minOf(buyable, maxOf(0L, cashTotal))
         val gap = if (difference < 0L) -difference else 0L
 
         val sellCap = HedgeFundingCalculator.sellCap(
@@ -80,7 +84,7 @@ object ReservePoolCalculator {
             achievementRate = achievementRate(pool, target),
             difference = difference,
             buyFromCash = buyFromCash,
-            buyFromWithdraw = buyFromWithdraw,
+            buyFromWithdraw = buyable - buyFromCash,
             gap = gap,
             sellReference = minOf(sellCap, gap),
             distanceToFloor = distanceToFloor(latestMargin, netShortNotional, rules),
@@ -88,9 +92,42 @@ object ReservePoolCalculator {
             hasCashAccount = hasCashAccount,
             addShort = if (suggestedAddLots > 0L) {
                 addShort(suggestedAddLots, marginPerLot, cashTotal + withdrawable, sellCap, rules)
-            } else null
+            } else null,
+            claims = claims,
+            safeToTake = safeToTake(cashTotal, latestMargin, withdrawable, rules, claims)
         )
     }
+
+    /**
+     * 不壓低維持率最多能拿多少（2026-12-30）= 現金合計 ＋ 期貨可拿的 − 要補回維持率的 − 還沒花的可花，最少 0。
+     * 沒有部位（原始保證金 0）時沒有維持率要顧，權益都能拿。
+     */
+    private fun safeToTake(
+        cashTotal: Long,
+        latestMargin: MarginRecord?,
+        withdrawable: Long,
+        rules: HedgeRules,
+        claims: ReservePoolClaims
+    ): Long {
+        val fromFutures = when {
+            latestMargin == null -> 0L
+            latestMargin.originalMarginTotal <= 0L -> maxOf(0L, latestMargin.equity)
+            else -> withdrawable
+        }
+        val topUp = latestMargin?.let {
+            MaintenanceActionCalculator.calculate(it.equity, it.originalMarginTotal, cashTotal, sellSymbolValue = 0L, rules)
+        } as? MaintenanceAction.TopUp
+        return maxOf(0L, cashTotal + fromFutures - (topUp?.required ?: 0L) - claims.unspent)
+    }
+
+    /**
+     * 想買完還剛好達標時，權重 1 的現貨（例如 0050）最多買多少：買進後避險基礎變大，目標也跟著變高。
+     * 買 x 之後要 總池 − x − 還沒花的可花 ≥ T ＋ x × 比例，所以 x = 可買回 ÷ (1 ＋ 比例)，不足 1 元捨去。
+     */
+    fun buyableKeepingTarget(buyable: Long, reserveTargetBp: Long): Long =
+        BigDecimal(buyable).multiply(BP_BASE)
+            .divide(BP_BASE + BigDecimal(reserveTargetBp), 0, RoundingMode.DOWN)
+            .toLong()
 
     /** 距下限的漲幅（估）=（權益 − 原始保證金 × 下限%）÷ 淨空單名目；比例，例如 0.1138 = 11.38% */
     private fun distanceToFloor(latestMargin: MarginRecord?, netShortNotional: Long, rules: HedgeRules): BigDecimal? {

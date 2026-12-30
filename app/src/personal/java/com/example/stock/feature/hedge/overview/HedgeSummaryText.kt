@@ -8,6 +8,7 @@ import com.example.stock.core.domain.hedge.model.MaintenanceAction
 import com.example.stock.core.domain.hedge.model.OptionBudgetStatus
 import com.example.stock.core.domain.hedge.model.OptionIndexZone
 import com.example.stock.core.domain.hedge.model.OptionRentOverview
+import com.example.stock.core.domain.hedge.model.ReservePool
 import com.example.stock.feature.hedge.common.HedgeFormat
 import com.example.stock.feature.hedge.history.label
 import com.example.stock.feature.hedge.margin.ratioText
@@ -21,13 +22,16 @@ enum class SummaryTone { NORMAL, GOOD, WARN, ERROR, INFO, ACCENT }
  * 一張摘要卡的文字（避險頁改版設計稿）：標題、重點數字、一行補充。
  *
  * @param emphasizeSmall 重點數字較長（例如「已到（結算）」）時用小一號的字
+ * @param extra 補充下面再多一行（備用金池的可買回）；沒有是 null
  */
 data class SummaryCardText(
     val label: String,
     val value: String,
     val sub: String,
     val tone: SummaryTone = SummaryTone.NORMAL,
-    val emphasizeSmall: Boolean = false
+    val emphasizeSmall: Boolean = false,
+    val extra: String? = null,
+    val extraTone: SummaryTone = SummaryTone.NORMAL
 )
 
 /**
@@ -99,11 +103,26 @@ object HedgeSummaryText {
         return SummaryCardText("檢查點", value, sub, tone, emphasizeSmall = true)
     }
 
-    /** 備用金池：總池＋達成率 */
+    /** 備用金池：總池＋達成率，下面一行是可買回（2026-12-30） */
     fun reservePool(overview: HedgeOverview): SummaryCardText {
         val pool = overview.reservePool ?: return SummaryCardText("備用金池", "—", "還算不出來", emphasizeSmall = true)
         val rate = pool.achievementRate?.let { HedgeFormat.percent(it, decimals = 2) } ?: "—"
-        return SummaryCardText("備用金池", HedgeFormat.money(pool.pool), "達成率 $rate", emphasizeSmall = true)
+        val (extra, tone) = buyableLine(pool)
+        return SummaryCardText(
+            "備用金池", HedgeFormat.money(pool.pool), "達成率 $rate", emphasizeSmall = true, extra = extra, extraTone = tone
+        )
+    }
+
+    /** 卡片只有半個螢幕寬，每種情況都壓在一行左右；只有維持率不夠時會折成兩行 */
+    private fun buyableLine(pool: ReservePool): Pair<String, SummaryTone> = when {
+        !pool.hasMarginRecord -> "可買回 —，先輸入維持率" to SummaryTone.NORMAL
+        !pool.hasBaseValue -> "可買回 —，先勾避險標的" to SummaryTone.NORMAL
+        pool.gap > 0L -> "可買回 0，還差 ${HedgeFormat.money(pool.gap)}" to SummaryTone.NORMAL
+        pool.withdrawExceedsBase ->
+            "可買回 ${HedgeFormat.money(pool.buyable)}，先顧維持率，最多拿 ${HedgeFormat.money(pool.buyableNow)}" to SummaryTone.WARN
+        pool.buyable > 0L -> "可買回 ${HedgeFormat.money(pool.buyable)}" to SummaryTone.GOOD
+        pool.difference > 0L -> "可買回 0，先留給可花" to SummaryTone.NORMAL
+        else -> "可買回 0，剛好達標" to SummaryTone.NORMAL
     }
 
     /**
@@ -145,13 +164,13 @@ object HedgeSummaryText {
         )
     }
 
-    /** 可用資金：可花欠額為主，補充預留金與買回欠額 */
+    /** 可用資金：可花欠額為主，補充預留金；買回看期貨分頁備用金池的可買回（2026-12-30） */
     fun optionCash(overview: OptionRentOverview): SummaryCardText {
         val allocation = overview.allocation
         return SummaryCardText(
             "可用資金",
             "可花 ${HedgeFormat.money(allocation.spendOwed)}",
-            "預留 ${HedgeFormat.money(allocation.reserved)}、買回 ${HedgeFormat.money(allocation.buyBackOwed)}",
+            "預留金 ${HedgeFormat.money(allocation.reserved)}",
             if (allocation.spendOwed < 0L) SummaryTone.ERROR else SummaryTone.NORMAL,
             emphasizeSmall = true
         )

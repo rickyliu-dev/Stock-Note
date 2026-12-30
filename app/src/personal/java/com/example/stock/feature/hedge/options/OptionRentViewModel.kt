@@ -16,10 +16,7 @@ import com.example.stock.core.domain.hedge.repository.TaiexIndexRepository
 import com.example.stock.core.domain.hedge.usecase.AddOptionIncomeTransferUseCase
 import com.example.stock.core.domain.hedge.usecase.ClearOptionLossReserveUseCase
 import com.example.stock.core.domain.hedge.usecase.DeleteOptionIncomeTransferUseCase
-import com.example.stock.core.domain.hedge.usecase.GetDefaultBuyBackAccountUseCase
-import com.example.stock.core.domain.hedge.usecase.ObserveHedgeCashAccountsUseCase
 import com.example.stock.core.domain.hedge.usecase.ObserveOptionRentUseCase
-import com.example.stock.core.domain.hedge.usecase.RecordOptionBuyBackUseCase
 import com.example.stock.core.domain.hedge.usecase.SaveOptionSpreadUseCase
 import com.example.stock.core.domain.hedge.usecase.UpdateOptionRentConfigUseCase
 import com.example.stock.feature.hedge.common.HedgeInputParser
@@ -38,12 +35,9 @@ import kotlinx.datetime.LocalDate
 @HiltViewModel
 class OptionRentViewModel @Inject constructor(
     observeOptionRent: ObserveOptionRentUseCase,
-    observeCashAccounts: ObserveHedgeCashAccountsUseCase,
-    private val getDefaultBuyBackAccount: GetDefaultBuyBackAccountUseCase,
     private val saveSpread: SaveOptionSpreadUseCase,
     private val updateConfig: UpdateOptionRentConfigUseCase,
     private val addTransfer: AddOptionIncomeTransferUseCase,
-    private val recordBuyBackUseCase: RecordOptionBuyBackUseCase,
     private val deleteTransferUseCase: DeleteOptionIncomeTransferUseCase,
     private val clearLossReserveUseCase: ClearOptionLossReserveUseCase,
     private val reserveClearRepository: OptionReserveClearRepository,
@@ -57,7 +51,7 @@ class OptionRentViewModel @Inject constructor(
     /** 抓指數的進行狀態：first = 正在抓，second = 上次失敗的說明 */
     private val indexStatus = MutableStateFlow<Pair<Boolean, String?>>(false to null)
 
-    /** 兩張表格的彙總／明細：first = 已平倉，second = 可花／買回紀錄 */
+    /** 兩張表格的彙總／明細：first = 已平倉，second = 可花紀錄 */
     private val tableModes = combine(
         displayPreferences.optionClosedGroupedFlow,
         displayPreferences.optionTransferGroupedFlow
@@ -65,17 +59,15 @@ class OptionRentViewModel @Inject constructor(
 
     val uiState: StateFlow<OptionRentUiState> = combine(
         observeOptionRent(),
-        observeCashAccounts(),
         indexRepository.reading,
         indexStatus,
         tableModes
-    ) { overview, cashAccounts, index, status, (closedGrouped, transferGrouped) ->
+    ) { overview, index, status, (closedGrouped, transferGrouped) ->
         OptionRentUiState(
             index = index,
             isRefreshingIndex = status.first,
             indexError = status.second,
             overview = overview,
-            cashAccounts = cashAccounts.filter { it.included },
             closedGrouped = closedGrouped,
             transferGrouped = transferGrouped
         )
@@ -89,17 +81,12 @@ class OptionRentViewModel @Inject constructor(
 
     fun today(): LocalDate = clock.today()
 
-    /** 「記錄買回」預設帶入的現金帳戶：上一筆買回進的帳戶，沒有就照期貨出入金頁的規則 */
-    fun loadDefaultBuyBackAccount(onLoaded: (Long?) -> Unit) {
-        viewModelScope.launch { onLoaded(getDefaultBuyBackAccount()) }
-    }
-
     /** 已平倉表格的彙總／明細，記在設定裡 */
     fun setClosedGrouped(grouped: Boolean) {
         viewModelScope.launch { displayPreferences.setOptionClosedGrouped(grouped) }
     }
 
-    /** 可花／買回紀錄表格的彙總／明細，記在設定裡 */
+    /** 可花紀錄表格的彙總／明細，記在設定裡 */
     fun setTransferGrouped(grouped: Boolean) {
         viewModelScope.launch { displayPreferences.setOptionTransferGrouped(grouped) }
     }
@@ -192,29 +179,6 @@ class OptionRentViewModel @Inject constructor(
                 note = note.trim()
             )
             addTransfer(transfer, withFuturesWithdrawal)
-        }
-    }
-
-    /**
-     * 記錄收租買回（2026-12-17）：勾「同時記期貨出金」時記一筆期貨出金進選的現金帳戶；
-     * 不勾（2026-12-22）只扣買回欠額。股票他自己到交易紀錄記
-     */
-    fun recordBuyBack(
-        date: LocalDate,
-        amountText: String,
-        cashAccountId: Long?,
-        note: String,
-        withFuturesWithdrawal: Boolean,
-        onResult: (String?) -> Unit
-    ) {
-        launchHedgeInput(onResult) {
-            recordBuyBackUseCase(
-                date,
-                HedgeInputParser.wholeNumber(amountText, "金額"),
-                cashAccountId,
-                note,
-                withFuturesWithdrawal
-            )
         }
     }
 

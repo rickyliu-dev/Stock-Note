@@ -14,7 +14,7 @@ import javax.inject.Inject
 class SimulateOptionTwoUseCase @Inject constructor() {
 
     /**
-     * @throws HedgeInputException 沒有任何一檔、金額不是正數、總池不高於 T（有缺口）、買進合計超過可買金額
+     * @throws HedgeInputException 沒有任何一檔、金額不是正數、總池不高於 T（有缺口）、沒有可買回的錢、買進合計超過可買回
      */
     operator fun invoke(overview: HedgeOverview, purchases: List<SpotPurchase>): OptionTwoResult {
         if (purchases.isEmpty()) throw HedgeInputException("請至少新增一檔要買的標的")
@@ -27,9 +27,13 @@ class SimulateOptionTwoUseCase @Inject constructor() {
         if (pool.difference <= 0L) {
             throw HedgeInputException("總池低於目標值 T，不能試算買進（缺口 ${pool.gap} 元）")
         }
+        // 2026-12-30：上限改成可買回（溢出的錢再扣掉還沒花的可花）
+        if (pool.buyable <= 0L) {
+            throw HedgeInputException("總池溢出的 ${pool.difference} 元要留給還沒花的可花，現在沒有可買回的錢")
+        }
         val total = purchases.sumOf { it.amount }
         if (total > pool.buyable) {
-            throw HedgeInputException("超過可買金額 ${pool.buyable} 元（總池 − T）")
+            throw HedgeInputException("超過可買回 ${pool.buyable} 元")
         }
         return OptionTwoCalculator.simulate(
             baseValue = overview.baseValue,

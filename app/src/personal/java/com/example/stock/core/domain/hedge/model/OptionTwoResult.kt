@@ -5,7 +5,8 @@ package com.example.stock.core.domain.hedge.model
  *
  * @param totalAmount 買進合計 = 各檔買進金額合計
  * @param withdrawable 期貨帳戶可出金金額（卡 29 起只用來加註，不再是上限）
- * @param buyable 可買現貨金額 = 總池 − T（卡 29，試算的上限）
+ * @param buyable 可買回 = 總池 − T − 還沒花的可花（試算的上限，2026-12-30）
+ * @param safeToTake 不壓低維持率最多能拿多少（備用金池同一個數字）
  * @param fromCash 買進合計中先用現金帳戶的部分 = min(合計, 現金合計)
  * @param fromWithdraw 不夠的部分從期貨出金 = 合計 − [fromCash]
  * @param hasMarginRecord 沒有維持率紀錄時上限只算現金帳戶
@@ -23,8 +24,9 @@ data class OptionTwoResult(
     val baseAfter: Long,
     val netShortNotional: Long,
     val ratioBefore: HedgeRatio,
-    val ratioAfter: HedgeRatio
+    val ratioAfter: HedgeRatio,
+    val safeToTake: Long
 ) {
-    /** 從期貨出金的部分超過可出金金額：出金後會低於維持率基準 */
-    val withdrawExceedsBase: Boolean get() = fromWithdraw > withdrawable
+    /** 買這麼多會壓低維持率；和備用金池的提醒同一個標準 */
+    val withdrawExceedsBase: Boolean get() = totalAmount > safeToTake
 }

@@ -69,9 +69,9 @@ fun RowScope.HedgeHeaderCell(text: String, weight: Float, align: TextAlign = Tex
     )
 }
 
-/** 兩欄金額表格的表頭（可花／買回紀錄、期貨出入金）：標題、兩個金額欄 */
+/** 金額表格的表頭（可花紀錄、期貨出入金）：標題、一或兩個金額欄；[second] 是 null 時只有一欄 */
 @Composable
-fun HedgeTwoAmountHeader(title: String, first: String, second: String, modifier: Modifier = Modifier) {
+fun HedgeAmountHeader(title: String, first: String, second: String?, modifier: Modifier = Modifier) {
     Column(modifier = modifier) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
@@ -79,19 +79,19 @@ fun HedgeTwoAmountHeader(title: String, first: String, second: String, modifier:
         ) {
             HedgeHeaderCell(title, TITLE_WEIGHT)
             HedgeHeaderCell(first, AMOUNT_WEIGHT, TextAlign.End)
-            HedgeHeaderCell(second, AMOUNT_WEIGHT, TextAlign.End)
+            second?.let { HedgeHeaderCell(it, AMOUNT_WEIGHT, TextAlign.End) }
         }
         HorizontalDivider()
     }
 }
 
-/** 兩欄金額表格的一列；金額是 0 時顯示「—」。[onClick] 是 null 代表合計列，不能點 */
+/** 金額表格的一列；金額是 0 時顯示「—」，[second] 是 null 時只有一欄。[onClick] 是 null 代表合計列，不能點 */
 @Composable
-fun HedgeTwoAmountRow(
+fun HedgeAmountRow(
     title: String,
     subtitle: String,
     first: Long,
-    second: Long,
+    second: Long?,
     onClick: (() -> Unit)?,
     modifier: Modifier = Modifier
 ) {
@@ -113,7 +113,7 @@ fun HedgeTwoAmountRow(
                 )
             }
         }
-        listOf(first, second).forEach { amount ->
+        listOfNotNull(first, second).forEach { amount ->
             Text(
                 text = if (amount == 0L) "—" else HedgeFormat.money(amount),
                 modifier = Modifier.weight(AMOUNT_WEIGHT),

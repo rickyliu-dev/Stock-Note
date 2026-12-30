@@ -89,7 +89,7 @@ fun OptionRentConfigDialog(
                     onValueChange = { v -> update { it.copy(takeProfitSpend = v) } },
                     label = "取利：可花比例（%）",
                     decimal = true,
-                    supportingText = "扣掉預留金後的取利、平倉退回的預留金都照這個分，其餘買回現貨；預設 50%"
+                    supportingText = "扣掉預留金後的取利、平倉退回的預留金都照這個分，其餘滾回備用金池，池子溢出才買回；預設 50%"
                 )
                 HorizontalDivider()
                 HedgeNumberField(
@@ -104,7 +104,7 @@ fun OptionRentConfigDialog(
                     onValueChange = { v -> update { it.copy(rentBuyBack = v) } },
                     label = "租金：買回比例（%）",
                     decimal = true,
-                    supportingText = "預設 33.33%；可花拿剩下的"
+                    supportingText = "這份滾回備用金池，池子溢出才買回；可花拿剩下的，預設 33.33%"
                 )
                 HedgeHint("租金 = 沒被突破時的結算損益。")
                 HedgeHint("改取利或租金的比例，只影響之後記錄的取利和平倉；以前的照當時的比例，不會重算。")

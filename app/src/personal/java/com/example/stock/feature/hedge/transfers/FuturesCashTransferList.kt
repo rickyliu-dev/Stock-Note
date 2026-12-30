@@ -30,8 +30,8 @@ import com.example.stock.feature.hedge.common.HedgeFormat
 import com.example.stock.feature.hedge.common.HedgeHint
 import com.example.stock.feature.hedge.common.HedgeLabelValue
 import com.example.stock.feature.hedge.common.HedgeMonthPager
-import com.example.stock.feature.hedge.common.HedgeTwoAmountHeader
-import com.example.stock.feature.hedge.common.HedgeTwoAmountRow
+import com.example.stock.feature.hedge.common.HedgeAmountHeader
+import com.example.stock.feature.hedge.common.HedgeAmountRow
 import com.example.stock.feature.hedge.common.hedgePageTitle
 
 /**
@@ -79,7 +79,7 @@ internal fun FuturesCashTransferList(
 
         if (grouped) {
             item(key = "table") {
-                HedgeTwoAmountHeader(
+                HedgeAmountHeader(
                     title = "月份",
                     first = FuturesCashTransferDirection.DEPOSIT.label,
                     second = FuturesCashTransferDirection.WITHDRAW.label,
@@ -89,7 +89,7 @@ internal fun FuturesCashTransferList(
             pageGroups.forEach { group ->
                 val isExpanded = expanded[group.month] == true
                 item(key = "g:${group.month}") {
-                    HedgeTwoAmountRow(
+                    HedgeAmountRow(
                         title = HedgeFormat.contractMonth(group.month),
                         subtitle = if (isExpanded) "收合" else "${group.rows.size} 筆",
                         first = group.deposit,
@@ -109,7 +109,7 @@ internal fun FuturesCashTransferList(
                 }
             }
             item(key = "total") {
-                HedgeTwoAmountRow(
+                HedgeAmountRow(
                     title = "合計",
                     subtitle = "",
                     first = deposit,

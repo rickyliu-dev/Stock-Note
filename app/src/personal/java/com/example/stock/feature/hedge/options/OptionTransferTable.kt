@@ -25,11 +25,12 @@ import com.example.stock.feature.hedge.common.HedgeDisplayModeToggle
 import com.example.stock.feature.hedge.common.HedgeFormat
 import com.example.stock.feature.hedge.common.HedgeHint
 import com.example.stock.feature.hedge.common.HedgeMonthPager
-import com.example.stock.feature.hedge.common.HedgeTwoAmountHeader
-import com.example.stock.feature.hedge.common.HedgeTwoAmountRow
+import com.example.stock.feature.hedge.common.HedgeAmountHeader
+import com.example.stock.feature.hedge.common.HedgeAmountRow
 
 /**
- * 可花／買回紀錄的精簡表格（2026-12-23，樣式和已平倉 OptionClosedTable 一樣）：可花、買回現貨各一欄。
+ * 可花紀錄的精簡表格（2026-12-23，樣式和已平倉 OptionClosedTable 一樣）。
+ * 2026-12-30（Ricky）：只留可花一欄；以前的買回紀錄收進資金分配的「怎麼算的」。
  * 彙總一頁一年、一個月一列，點開列出那個月的各筆；明細一頁一個月、一筆一列。
  * 每筆點一下展開備註、有沒有連動期貨出金，和「刪除」。左右箭頭換年或換月，只停在有紀錄的月份。
  * 放在可以捲動的詳細頁裡，所以用一般的 Column，不用 LazyColumn。
@@ -37,7 +38,6 @@ import com.example.stock.feature.hedge.common.HedgeTwoAmountRow
 @Composable
 fun OptionTransferTable(
     transfers: List<OptionIncomeTransfer>,
-    missingCoreTransferIds: Set<Long>,
     grouped: Boolean,
     onGroupedChange: (Boolean) -> Unit,
     onDelete: (OptionIncomeTransfer) -> Unit
@@ -57,96 +57,86 @@ fun OptionTransferTable(
             onGroupedChange = onGroupedChange,
             modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)
         )
-        MissingCoreHint(transfers, missingCoreTransferIds)
         HedgeMonthPager(
             current = current,
             byYear = grouped,
             page = page,
             onSelect = { month -> selectedMonth = month.takeIf { it != months.first() } }
         )
-        HedgeTwoAmountHeader(
+        HedgeAmountHeader(
             title = if (grouped) "月份" else "日期",
             first = OptionIncomeTransferKind.SPEND.label,
-            second = OptionIncomeTransferKind.BUY_BACK.label
+            second = null
         )
 
         pageGroups.forEach { group ->
             if (grouped) {
                 val key = "g:${group.month}"
                 val isExpanded = expanded[key] == true
-                HedgeTwoAmountRow(
+                HedgeAmountRow(
                     title = HedgeFormat.contractMonth(group.month),
                     subtitle = if (isExpanded) "收合" else "${group.transfers.size} 筆",
                     first = group.spend,
-                    second = group.buyBack,
+                    second = null,
                     onClick = { expanded[key] = !isExpanded }
                 )
                 if (isExpanded) {
                     group.transfers.forEach { transfer ->
                         Column(modifier = Modifier.padding(start = 12.dp)) {
-                            TransferRow(transfer, transfer.id in missingCoreTransferIds, expanded, onDelete)
+                            TransferRow(transfer, expanded, onDelete)
                         }
                     }
                 }
                 HorizontalDivider()
             } else {
                 group.transfers.forEach { transfer ->
-                    TransferRow(transfer, transfer.id in missingCoreTransferIds, expanded, onDelete)
+                    TransferRow(transfer, expanded, onDelete)
                     HorizontalDivider()
                 }
             }
         }
-        HedgeTwoAmountRow(
+        HedgeAmountRow(
             title = "合計",
             subtitle = "",
             first = pageGroups.sumOf { it.spend },
-            second = pageGroups.sumOf { it.buyBack },
+            second = null,
             onClick = null
         )
     }
 }
 
-/** 一筆可花／買回／捐款的備註與連動說明；捐款頁的清單也用這個 */
+/** 一筆可花／買回／捐款的備註與連動說明；捐款頁和以前買回的清單也用這個 */
 @Composable
 internal fun TransferHints(transfer: OptionIncomeTransfer, isCoreMissing: Boolean) {
     if (transfer.note.isNotBlank()) HedgeHint(transfer.note)
     if (transfer.kind == OptionIncomeTransferKind.BUY_BACK) {
         when {
             isCoreMissing -> HedgeHint(
-                "現貨帳戶裡那筆買進已經被刪掉了，這筆還算在已記的買回裡；不要的話把這筆也刪掉。",
+                "現貨帳戶裡那筆買進已經被刪掉了，這筆還算在以前的買回裡；不要的話把這筆也刪掉。",
                 isError = true
             )
             transfer.coreTransactionId != null -> HedgeHint("舊紀錄，已一起記成現貨買進")
-            transfer.futuresTransferId == null -> HedgeHint("只扣買回欠額，沒有連動期貨出金")
+            transfer.futuresTransferId == null -> HedgeHint("只記了買回，沒有連動期貨出金")
         }
     }
     if (transfer.futuresTransferId != null) HedgeHint("已一起記成期貨出金")
 }
 
-/** 現貨買進被刪掉的舊買回：說明收在展開的細節裡，所以先在表格上面提醒是哪幾筆 */
-@Composable
-private fun MissingCoreHint(transfers: List<OptionIncomeTransfer>, missingCoreTransferIds: Set<Long>) {
-    val dates = transfers.filter { it.id in missingCoreTransferIds }.map { it.date.toString() }
-    if (dates.isEmpty()) return
-    HedgeHint("${dates.joinToString("、")} 的買回，現貨帳戶裡的買進已經被刪掉了，點開那筆看說明。", isError = true)
-}
-
-/** 一筆紀錄：金額放在自己那一欄，日期下面也寫類型；點開看備註、連動說明和刪除 */
+/** 一筆可花：點開看備註、連動說明和刪除 */
 @Composable
 private fun TransferRow(
     transfer: OptionIncomeTransfer,
-    isCoreMissing: Boolean,
     expanded: MutableMap<String, Boolean>,
     onDelete: (OptionIncomeTransfer) -> Unit
 ) {
     val key = "t:${transfer.id}"
     val isExpanded = expanded[key] == true
     Column {
-        HedgeTwoAmountRow(
+        HedgeAmountRow(
             title = "${transfer.date.monthNumber}/${transfer.date.dayOfMonth}",
-            subtitle = transfer.kind.label,
-            first = transfer.amount.takeIf { transfer.kind == OptionIncomeTransferKind.SPEND } ?: 0L,
-            second = transfer.amount.takeIf { transfer.kind == OptionIncomeTransferKind.BUY_BACK } ?: 0L,
+            subtitle = "",
+            first = transfer.amount,
+            second = null,
             onClick = { expanded[key] = !isExpanded }
         )
         if (isExpanded) {
@@ -154,7 +144,7 @@ private fun TransferRow(
                 modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                TransferHints(transfer, isCoreMissing)
+                TransferHints(transfer, isCoreMissing = false)
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     TextButton(onClick = { onDelete(transfer) }) { Text("刪除") }
                 }

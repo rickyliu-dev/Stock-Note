@@ -9,11 +9,9 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -180,29 +178,12 @@ fun OptionRentDialogs(
         )
     }
 
-    if (state.transferKind == OptionIncomeTransferKind.BUY_BACK) {
-        var defaultAccountId by remember { mutableStateOf<Long?>(null) }
-        LaunchedEffect(Unit) { viewModel.loadDefaultBuyBackAccount { defaultAccountId = it } }
-        OptionBuyBackDialog(
-            today = viewModel.today(),
-            owed = overview?.allocation?.buyBackOwed,
-            cashAccounts = uiState.cashAccounts,
-            defaultAccountId = defaultAccountId,
-            onDismiss = { state.transferKind = null },
-            onConfirm = { date, amountText, accountId, note, withFutures, onResult ->
-                viewModel.recordBuyBack(date, amountText, accountId, note, withFutures) { error ->
-                    onResult(error)
-                    if (error == null) state.transferKind = null
-                }
-            }
-        )
-    }
-
+    // 買回不再記錄（2026-12-30）；改版前開著的對話框還原回來時不開
     state.transferKind?.takeIf { it != OptionIncomeTransferKind.BUY_BACK }?.let { kind ->
         val allocation = overview?.allocation
         val owed = when (kind) {
             OptionIncomeTransferKind.SPEND -> allocation?.spendOwed
-            OptionIncomeTransferKind.BUY_BACK -> allocation?.buyBackOwed
+            OptionIncomeTransferKind.BUY_BACK -> null
             OptionIncomeTransferKind.DONATE -> allocation?.donation?.remaining
         }
         OptionIncomeTransferDialog(
@@ -270,7 +251,7 @@ fun OptionRentDialogs(
         HedgeConfirmDialog(
             title = "虧損準備歸零？",
             message = "帳上的虧損準備 ${HedgeFormat.money(overview.allocation.lossReserveBalance)} 清成 0。" +
-                "只清這個數字，可花欠額、買回欠額、維持率和期貨出入金都不變。要還原時點「怎麼算的」，最下面有歸零紀錄。",
+                "只清這個數字，可花欠額、維持率和期貨出入金都不變。要還原時點「怎麼算的」，最下面有歸零紀錄。",
             confirmText = "歸零",
             onConfirm = {
                 viewModel.clearLossReserve()

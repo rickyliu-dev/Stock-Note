@@ -68,7 +68,7 @@ class ClearOptionLossReserveUseCaseTest {
         assertFalse(after.showsLossReserve)
         assertEquals(before.allocation, after.allocation.copy(lossReserveCleared = 0L))
         assertEquals(before.allocation.spendOwed, after.allocation.spendOwed)
-        assertEquals(before.allocation.buyBackOwed, after.allocation.buyBackOwed)
+        assertEquals(before.allocation.rolledIntoPool, after.allocation.rolledIntoPool)
         assertEquals(before.cumulativeNetRent, after.cumulativeNetRent)
         assertTrue(env.futuresTransfers.transfers.value.isEmpty())
 

@@ -36,6 +36,7 @@ import com.example.stock.core.domain.hedge.model.HedgeRules
 import com.example.stock.core.domain.hedge.model.MarginRecord
 import com.example.stock.core.domain.hedge.model.RebalanceRecord
 import com.example.stock.core.domain.hedge.model.ReferenceLot
+import com.example.stock.core.domain.hedge.model.ReservePoolClaims
 import com.example.stock.core.domain.hedge.model.SpotHolding
 import com.example.stock.core.domain.hedge.model.SpotTrade
 import com.example.stock.core.domain.hedge.model.TargetLots
@@ -72,7 +73,8 @@ class ObserveHedgeOverviewUseCase @Inject constructor(
     private val futuresQuoteRepository: FuturesQuoteRepository,
     private val clock: HedgeClock,
     private val cashAccountConfigRepository: HedgeCashAccountConfigRepository,
-    private val observeEquityDrivers: ObserveFuturesEquityDriversUseCase
+    private val observeEquityDrivers: ObserveFuturesEquityDriversUseCase,
+    private val observeReservePoolClaims: ObserveReservePoolClaimsUseCase
 ) {
 
     operator fun invoke(): Flow<HedgeOverview> {
@@ -127,8 +129,10 @@ class ObserveHedgeOverviewUseCase @Inject constructor(
             RecordInputs(rules, marginRecords.firstOrNull(), rebalanceRecords.firstOrNull(), cashAccounts)
         }
 
-        return combine(spotFlow, futuresFlow, recordsFlow, observeEquityDrivers()) { spot, futures, records, drivers ->
-            build(spot, futures, records, drivers)
+        return combine(
+            spotFlow, futuresFlow, recordsFlow, observeEquityDrivers(), observeReservePoolClaims()
+        ) { spot, futures, records, drivers, claims ->
+            build(spot, futures, records, drivers, claims)
         }
     }
 
@@ -136,7 +140,8 @@ class ObserveHedgeOverviewUseCase @Inject constructor(
         spot: SpotInputs,
         futures: FuturesInputs,
         records: RecordInputs,
-        drivers: FuturesEquityDrivers
+        drivers: FuturesEquityDrivers,
+        claims: ReservePoolClaims
     ): HedgeOverview {
         val baseValue = spot.baseValue
         val rules = records.rules
@@ -229,7 +234,8 @@ class ObserveHedgeOverviewUseCase @Inject constructor(
             rules = rules,
             hasCashAccount = records.cashAccounts.any { it.included },
             suggestedAddLots = addLots,
-            marginPerLot = reference?.spec?.originalMarginPerLot ?: 0L
+            marginPerLot = reference?.spec?.originalMarginPerLot ?: 0L,
+            claims = claims
         )
 
         // 卡 54：維持率參考動作（≥ 出金門檻出金、< 下限補回），現金用備用金池的現金合計

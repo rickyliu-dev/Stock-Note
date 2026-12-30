@@ -28,14 +28,21 @@ class OptionAllocationStepsTextTest {
         assertTrue(text.steps[0].contains("共 8,350"))
         assertTrue(text.steps[0].contains("剩下 4,699"))
         assertTrue(text.steps[1].contains("退回 1,000"))
-        assertTrue(text.steps[1].contains("可花 0、買回 1,000；租金 6,243（含改版前平倉退回的預留金 6,000，照舊規則一起分）"))
+        assertTrue(text.steps[1].contains("可花 0、滾回備用金池 1,000；租金 6,243（含改版前平倉退回的預留金 6,000，照舊規則一起分）"))
         assertTrue(text.steps[1].contains("-2,245"))
         assertTrue(text.steps[2].contains("多出的 138"))
         assertTrue(text.steps[2].contains("+1,943"))
         assertTrue(text.steps[3].contains("2,350 ＋ 0 ＋ 2,081 = 4,431"))
         assertTrue(text.steps[3].contains("還要拿出來 4,431"))
-        assertTrue(text.steps[4].contains("2,349 ＋ 1,000 ＋ 2,081 = 5,430"))
+        assertEquals("滾回備用金池：取利 2,349 ＋ 退回的預留金 1,000 ＋ 租金 2,081 = 5,430。", text.steps[4])
         assertEquals(4, text.notes.size)
+    }
+
+    @Test
+    fun pastBuyBacksAreNotCountedAsRolledIntoPool() {
+        fun step(boughtBack: Long) = OptionAllocationStepsText.of(allocation.copy(boughtBack = boughtBack), 0L).steps[4]
+        assertTrue(step(5_000L).endsWith("= 5,430，減掉以前已買回的 5,000，滾回池子的是 430。"))
+        assertTrue(step(6_000L).endsWith("以前已買回 6,000，比分到的多 570，所以沒有滾回池子。"))
     }
 
     @Test

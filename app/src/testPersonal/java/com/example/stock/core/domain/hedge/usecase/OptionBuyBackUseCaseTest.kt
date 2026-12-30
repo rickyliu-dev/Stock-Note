@@ -22,8 +22,8 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * 卡 57 收租買回。2026-12-17（Ricky）：不再寫核心現貨買進，改記一筆一般期貨出金、全額進選的現金帳戶，
- * 兩筆成對寫入、成對刪除；股票他自己到交易紀錄記。舊的買回紀錄（連著核心那筆買進）刪除時照舊一起刪。
+ * 以前記的收租買回（2026-12-30 起不再新增，改看備用金池的可買回）：連著期貨出金或核心現貨買進的，
+ * 刪除和修改照舊連動。
  */
 class OptionBuyBackUseCaseTest {
 
@@ -37,7 +37,6 @@ class OptionBuyBackUseCaseTest {
     private val recordFutures = RecordFuturesCashTransferUseCase(validator, cashWriter, futures, preview)
     private val updateFutures = UpdateFuturesCashTransferUseCase(validator, cashWriter, futures, preview, transfers)
     private val deleteFutures = DeleteFuturesCashTransferUseCase(cashWriter, futures, transfers)
-    private val record = RecordOptionBuyBackUseCase(recordFutures, deleteFutures, transfers)
     private val delete = DeleteOptionIncomeTransferUseCase(spotBuyWriter, transfers, deleteFutures)
     private val add = AddOptionIncomeTransferUseCase(transfers, recordFutures, deleteFutures)
 
@@ -61,53 +60,17 @@ class OptionBuyBackUseCaseTest {
             e.reason
         }
 
-    @Test
-    fun `記一次買回 多一筆一般期貨出金 全額進選的現金帳戶 兩筆互相記住`() = runTest {
-        val id = record(day, 20_000L, 2L, "回到進場點")
-
-        val withdrawal = futures.transfers.value.single()
-        assertEquals(FuturesCashTransferDirection.WITHDRAW, withdrawal.direction)
-        assertEquals(day, withdrawal.date)
-        assertEquals(20_000L, withdrawal.amount)
-        assertEquals(2L, withdrawal.cashAccountId)
-        assertEquals(0L, withdrawal.rewardAmount)
-        assertEquals("收租買回：回到進場點", withdrawal.note)
-
-        val cash = cashWriter.entries.value.values.single()
-        assertEquals(2L, cash.accountId)
-        assertEquals(20_000L, cash.amount)
-        assertEquals(withdrawal.coreTransactionId, cashWriter.entries.value.keys.single())
-
-        val transfer = transfers.getById(id)!!
-        assertEquals(OptionIncomeTransferKind.BUY_BACK, transfer.kind)
-        assertEquals(20_000L, transfer.amount)
-        assertEquals("回到進場點", transfer.note)
-        assertEquals(withdrawal.id, transfer.futuresTransferId)
-        assertNull(transfer.coreTransactionId)
-        assertTrue(spotBuyWriter.entries.value.isEmpty())
-    }
-
-    @Test
-    fun `沒選現金帳戶或金額不對時 什麼都不記`() = runTest {
-        assertEquals("請選買回的錢要進哪個現金帳戶", errorOf { record(day, 1_000L, null, "") })
-        assertEquals("金額要大於 0", errorOf { record(day, 0L, 2L, "") })
-        assertTrue(futures.transfers.value.isEmpty())
-        assertTrue(cashWriter.entries.value.isEmpty())
-        assertTrue(transfers.items.value.isEmpty())
-    }
-
-    @Test
-    fun `買回那筆寫入失敗 剛記的出金和現金那筆都取消`() = runTest {
-        transfers.failOnAdd = true
-        assertNotNull(errorOf { record(day, 1_000L, 2L, "") })
-        assertTrue(futures.transfers.value.isEmpty())
-        assertTrue(cashWriter.entries.value.isEmpty())
-        assertTrue(transfers.items.value.isEmpty())
+    /** 照改版前的樣子放一筆買回：[accountId] 有值時連著一筆進那個現金帳戶的期貨出金 */
+    private suspend fun pastBuyBack(date: LocalDate, amount: Long, accountId: Long?): Long {
+        val futuresId = accountId?.let { recordFutures(date, FuturesCashTransferDirection.WITHDRAW, amount, it, "收租買回") }
+        return transfers.add(
+            OptionIncomeTransfer(date = date, kind = OptionIncomeTransferKind.BUY_BACK, amount = amount, futuresTransferId = futuresId)
+        )
     }
 
     @Test
     fun `刪買回 連動的出金和現金那筆一起刪`() = runTest {
-        val id = record(day, 1_000L, 2L, "")
+        val id = pastBuyBack(day, 1_000L, 2L)
         delete(id)
         assertTrue(transfers.items.value.isEmpty())
         assertTrue(futures.transfers.value.isEmpty())
@@ -116,7 +79,7 @@ class OptionBuyBackUseCaseTest {
 
     @Test
     fun `在期貨出入金改那筆出金的日期和金額 買回跟著改`() = runTest {
-        record(day, 1_000L, 2L, "")
+        pastBuyBack(day, 1_000L, 2L)
         val withdrawal = futures.transfers.value.single()
         val newDay = LocalDate(2026, 12, 18)
         updateFutures(withdrawal.id, newDay, 1_500L, 2L, withdrawal.note, isShortProfit = false)
@@ -127,33 +90,12 @@ class OptionBuyBackUseCaseTest {
     }
 
     @Test
-    fun `不勾同時記期貨出金 只記買回 不記出金也不進現金帳戶 也不用選帳戶`() = runTest {
-        val id = record(day, 5_449L, null, "沒搬錢", withFuturesWithdrawal = false)
-
-        val transfer = transfers.getById(id)!!
-        assertEquals(OptionIncomeTransferKind.BUY_BACK, transfer.kind)
-        assertEquals(5_449L, transfer.amount)
-        assertEquals("沒搬錢", transfer.note)
-        assertNull(transfer.futuresTransferId)
-        assertNull(transfer.coreTransactionId)
-        assertTrue(futures.transfers.value.isEmpty())
-        assertTrue(cashWriter.entries.value.isEmpty())
-        assertTrue(spotBuyWriter.entries.value.isEmpty())
-    }
-
-    @Test
-    fun `不勾時金額不對 什麼都不記`() = runTest {
-        assertEquals("金額要大於 0", errorOf { record(day, 0L, null, "", withFuturesWithdrawal = false) })
-        assertTrue(transfers.items.value.isEmpty())
-    }
-
-    @Test
     fun `刪不連動的買回 不動期貨和現金帳戶`() = runTest {
         recordFutures(day, FuturesCashTransferDirection.WITHDRAW, 3_000L, 1L)
         val before = futures.transfers.value
         val cashBefore = cashWriter.entries.value
 
-        val id = record(day, 1_000L, 2L, "", withFuturesWithdrawal = false)
+        val id = pastBuyBack(day, 1_000L, null)
         delete(id)
 
         assertTrue(transfers.items.value.isEmpty())
@@ -164,25 +106,13 @@ class OptionBuyBackUseCaseTest {
     @Test
     fun `改別的期貨出金 不連動的買回不會跟著改`() = runTest {
         recordFutures(day, FuturesCashTransferDirection.WITHDRAW, 3_000L, 1L)
-        record(day, 1_000L, null, "", withFuturesWithdrawal = false)
+        pastBuyBack(day, 1_000L, null)
         val withdrawal = futures.transfers.value.single()
         updateFutures(withdrawal.id, LocalDate(2026, 12, 18), 4_000L, 1L, withdrawal.note, isShortProfit = false)
 
         val buyBack = transfers.items.value.single()
         assertEquals(day, buyBack.date)
         assertEquals(1_000L, buyBack.amount)
-    }
-
-    @Test
-    fun `預設帳戶 跳過不連動的買回`() = runTest {
-        val getDefault = GetDefaultBuyBackAccountUseCase(
-            transfers,
-            futures,
-            GetDefaultTransferAccountUseCase(env.spot, env.cashAccountConfigs, futures)
-        )
-        record(day, 1_000L, 2L, "")
-        record(LocalDate(2026, 12, 18), 1_000L, null, "", withFuturesWithdrawal = false)
-        assertEquals(2L, getDefault())
     }
 
     @Test
@@ -211,20 +141,5 @@ class OptionBuyBackUseCaseTest {
             errorOf { add(OptionIncomeTransfer(date = day, kind = OptionIncomeTransferKind.BUY_BACK, amount = 500L)) }
         )
         assertTrue(transfers.items.value.isEmpty())
-    }
-
-    @Test
-    fun `預設帳戶 用上一筆買回進的帳戶 沒有就照期貨出入金頁的規則`() = runTest {
-        val getDefault = GetDefaultBuyBackAccountUseCase(
-            transfers,
-            futures,
-            GetDefaultTransferAccountUseCase(env.spot, env.cashAccountConfigs, futures)
-        )
-        recordFutures(day, FuturesCashTransferDirection.WITHDRAW, 1_000L, 1L)
-        assertEquals(1L, getDefault())
-
-        record(day, 1_000L, 2L, "")
-        recordFutures(LocalDate(2026, 12, 18), FuturesCashTransferDirection.WITHDRAW, 1_000L, 1L)
-        assertEquals(2L, getDefault())
     }
 }

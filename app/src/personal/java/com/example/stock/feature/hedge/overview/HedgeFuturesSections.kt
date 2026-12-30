@@ -155,12 +155,12 @@ private fun MaintenanceActionLines(
     val rules = overview.rules
     val text = when (action) {
         is MaintenanceAction.Withdraw -> {
-            val buyable = overview.reservePool?.buyable ?: 0L
+            val pool = overview.reservePool
             "出金 ${HedgeFormat.money(action.amount)} 降回 ${rules.maintenanceBasePct}%，錢回現金帳戶；" +
-                if (buyable > 0L) {
-                    "可買現貨約 ${HedgeFormat.money(buyable)}，照目標權重買（見備用金池）"
-                } else {
-                    "總池低於目標，出金後先留在現金帳戶"
+                when {
+                    pool != null && pool.buyable > 0L -> "可買回約 ${HedgeFormat.money(pool.buyable)}（見備用金池）"
+                    pool != null && pool.difference > 0L -> "溢出的先留給可花，出金後先留在現金帳戶"
+                    else -> "總池還沒超過目標，出金後先留在現金帳戶"
                 }
         }
 

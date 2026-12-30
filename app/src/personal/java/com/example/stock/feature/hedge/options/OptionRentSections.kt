@@ -139,7 +139,8 @@ fun OptionBudgetDetail(overview: OptionRentOverview, index: BigDecimal? = null) 
 /**
  * 可用資金詳細頁：取利與資金分配。
  * 2026-12-18：已平倉的價差從持有部位頁搬到這裡，放在資金分配卡片下面。
- * 2026-12-23：可花／買回紀錄從資金分配卡片移出來自己一張卡，改成和已平倉一樣的表格（OptionTransferTable），照年、月換頁。
+ * 2026-12-23：可花紀錄從資金分配卡片移出來自己一張卡，改成和已平倉一樣的表格（OptionTransferTable），照年、月換頁。
+ * 2026-12-30（Ricky）：這頁只留可花；能買回多少改看期貨分頁備用金池的「可買回」。
  */
 @Composable
 fun OptionCashDetail(
@@ -150,22 +151,22 @@ fun OptionCashDetail(
     transferGrouped: Boolean,
     onTransferGroupedChange: (Boolean) -> Unit
 ) {
-    val transfers = overview.transfers.filter { it.kind != OptionIncomeTransferKind.DONATE }
+    val transfers = overview.transfers.filter { it.kind == OptionIncomeTransferKind.SPEND }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // 2026-12-18：「記錄取利」按鈕拿掉，取利從持有部位每組價差的「取利」按鈕記
         AllocationSection(
             overview = overview,
             onRecord = { dialogs.transferKind = it },
             onClearReserve = { dialogs.confirmClearReserve = true },
-            onUndoClear = { dialogs.confirmUndoClear = it }
+            onUndoClear = { dialogs.confirmUndoClear = it },
+            onDeleteTransfer = { dialogs.confirmDeleteTransfer = it }
         )
-        HedgeSectionCard(title = "可花／買回紀錄") {
+        HedgeSectionCard(title = "可花紀錄") {
             if (transfers.isEmpty()) {
-                HedgeHint("還沒有可花或買回的紀錄。")
+                HedgeHint("還沒有可花的紀錄。")
             } else {
                 OptionTransferTable(
                     transfers = transfers,
-                    missingCoreTransferIds = overview.missingCoreTransferIds,
                     grouped = transferGrouped,
                     onGroupedChange = onTransferGroupedChange,
                     onDelete = { dialogs.confirmDeleteTransfer = it }
@@ -315,13 +316,15 @@ private fun TrialSection(budget: OptionRiskBudget, config: OptionRentConfig, ind
  * 取利、退回的預留金、租金、應得／已花等數字收進「怎麼算的」，點開才看到（OptionAllocationStepsText）。計算不變。
  * 2026-12-24：虧損準備餘額可以歸零（只清帳面）；設定不留存、餘額又是 0 時那行藏起來。
  * 歸零紀錄和還原放在「怎麼算的」裡，那行藏起來後也找得到。
+ * 2026-12-30（Ricky）：拿掉買回欠額和「記錄買回」。分給買回的錢滾回備用金池，「怎麼算的」照樣列出各是多少，以前的買回紀錄也收在那裡。
  */
 @Composable
 private fun AllocationSection(
     overview: OptionRentOverview,
     onRecord: (OptionIncomeTransferKind) -> Unit,
     onClearReserve: () -> Unit,
-    onUndoClear: (OptionReserveClear) -> Unit
+    onUndoClear: (OptionReserveClear) -> Unit,
+    onDeleteTransfer: (OptionIncomeTransfer) -> Unit
 ) {
     val allocation = overview.allocation
     val error = MaterialTheme.colorScheme.error
@@ -331,7 +334,6 @@ private fun AllocationSection(
         if (allocation.spendOwed < 0L) {
             HedgeHint("可花多花了 ${HedgeFormat.money(-allocation.spendOwed)}。", isError = true)
         }
-        OwedRow("買回現貨欠額", allocation.buyBackOwed, "記錄買回") { onRecord(OptionIncomeTransferKind.BUY_BACK) }
         if (overview.showsLossReserve) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 HedgeLabelValue(
@@ -363,6 +365,11 @@ private fun AllocationSection(
                 Text("${i + 1}. $step", style = MaterialTheme.typography.bodyMedium)
             }
             text.notes.forEach { HedgeHint(it) }
+            PastBuyBacks(
+                transfers = overview.transfers.filter { it.kind == OptionIncomeTransferKind.BUY_BACK },
+                missingCoreTransferIds = overview.missingCoreTransferIds,
+                onDelete = onDeleteTransfer
+            )
             overview.reserveClears.forEach { clear ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -377,7 +384,26 @@ private fun AllocationSection(
     }
 }
 
-/** 一個欠額：左邊大字數字，右邊記錄按鈕。負數（多花／多記）用紅字 */
+/** 以前記的買回（2026-12-30 起不再新增）：平常收著，點開看每筆，可以刪。沒有就不顯示 */
+@Composable
+private fun PastBuyBacks(
+    transfers: List<OptionIncomeTransfer>,
+    missingCoreTransferIds: Set<Long>,
+    onDelete: (OptionIncomeTransfer) -> Unit
+) {
+    if (transfers.isEmpty()) return
+    var showing by rememberSaveable { mutableStateOf(false) }
+    TextButton(onClick = { showing = !showing }) {
+        Text("以前的買回紀錄（${transfers.size} 筆，${HedgeFormat.money(transfers.sumOf { it.amount })}）")
+        Icon(
+            imageVector = if (showing) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+            contentDescription = null
+        )
+    }
+    if (showing) TransferList(transfers, missingCoreTransferIds, onDeleteTransfer = onDelete)
+}
+
+/** 可花欠額：左邊大字數字，右邊記錄按鈕。負數（多花）用紅字 */
 @Composable
 private fun OwedRow(label: String, owed: Long, buttonLabel: String, onClick: () -> Unit) {
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -416,7 +442,7 @@ internal fun StrikeSuggestionLine(type: OptionSpreadType, index: BigDecimal?, co
     HedgeHint(StrikeSuggestionText.basis(suggestion, index, config.strikeDistanceBp))
 }
 
-/** 捐款紀錄清單，每筆可以刪（可花／買回改用 OptionTransferTable） */
+/** 捐款和以前買回的紀錄清單，每筆可以刪（可花用 OptionTransferTable） */
 @Composable
 private fun TransferList(
     transfers: List<OptionIncomeTransfer>,

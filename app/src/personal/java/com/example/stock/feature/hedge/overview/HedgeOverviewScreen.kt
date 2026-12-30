@@ -570,6 +570,15 @@ private fun SummaryCard(text: SummaryCardText, onClick: () -> Unit, modifier: Mo
                 style = MaterialTheme.typography.bodySmall,
                 color = if (text.tone == SummaryTone.ERROR) text.tone.color() else MaterialTheme.colorScheme.onSurfaceVariant
             )
+            text.extra?.let { extra ->
+                val isPlain = text.extraTone == SummaryTone.NORMAL
+                Text(
+                    text = extra,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = if (isPlain) null else FontWeight.Bold,
+                    color = if (isPlain) MaterialTheme.colorScheme.onSurfaceVariant else text.extraTone.color()
+                )
+            }
         }
     }
 }

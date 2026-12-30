@@ -390,7 +390,7 @@ class OptionRentCalculatorsTest {
         assertEquals(700L, a.spent)
         assertEquals(300L, a.donatedTotal)
         assertEquals(-84L, a.spendOwed)
-        assertEquals(617L, a.buyBackOwed)
+        assertEquals(617L, a.rolledIntoPool)
     }
 
     @Test

@@ -118,7 +118,7 @@ class SimulateOptionsUseCaseTest {
         val current = poolOverview(cash = 10_000L, margin = 150_000L to 30_000L, base = 300_000L)
 
         val error = errorOf { optionTwo(current, listOf(purchase(70_000L))) }
-        assertTrue(error!!.message!!.contains("超過可買金額 60010"))
+        assertTrue(error!!.message!!.contains("超過可買回 60010"))
     }
 
     @Test

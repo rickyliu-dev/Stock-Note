@@ -129,7 +129,7 @@ class OptionFormulaTextTest {
         )
         val text = OptionFormulaText.allocation(allocation, config)
         assertEquals("3,000 − 1,500 = 1,500", text.mine("取利可用"))
-        assertEquals("1,500 × 50% = 750；1,500 − 750 = 750", text.mine("取利的可花／買回"))
+        assertEquals("1,500 × 50% = 750；1,500 − 750 = 750", text.mine("取利的可花／滾回池子"))
         assertEquals("目前沒有。", text.mine("退回的預留金"))
         assertEquals("(750 ＋ 0 ＋ 0) − 0 − 300 = 450", text.mine("可花欠額"))
     }
@@ -149,15 +149,15 @@ class OptionFormulaTextTest {
         )
         val text = OptionFormulaText.allocation(allocation, config.copy(takeProfitSpendBp = 3_000L))
         assertEquals(
-            "1,500 × 50% = 750；1,500 − 750 = 750\n1,500 × 0% = 0；1,500 − 0 = 1,500\n合計可花 750、買回 2,250",
-            text.mine("取利的可花／買回")
+            "1,500 × 50% = 750；1,500 − 750 = 750\n1,500 × 0% = 0；1,500 − 0 = 1,500\n合計可花 750、滾回池子 2,250",
+            text.mine("取利的可花／滾回池子")
         )
-        assertTrue(text.items.first { it.name == "取利的可花／買回" }.formula.contains("現在設定 30%"))
+        assertTrue(text.items.first { it.name == "取利的可花／滾回池子" }.formula.contains("現在設定 30%"))
         assertTrue(text.mine("租金").startsWith("2,000，其中 1,500 是改版前"))
-        assertEquals("(2,250 ＋ 1,500 ＋ 667) − 0 = 4,417", text.mine("買回現貨欠額"))
+        assertEquals("(2,250 ＋ 1,500 ＋ 667) − 0 = 4,417", text.mine("滾回備用金池"))
         assertEquals("667 − 0 − 0 = 667", text.mine("虧損準備餘額"))
         val cleared = OptionFormulaText.allocation(allocation.copy(lossReserveCleared = 667L), config)
         assertEquals("667 − 0 − 667 = 0", cleared.mine("虧損準備餘額"))
-        assertEquals(text.mine("買回現貨欠額"), cleared.mine("買回現貨欠額"))
+        assertEquals(text.mine("滾回備用金池"), cleared.mine("滾回備用金池"))
     }
 }

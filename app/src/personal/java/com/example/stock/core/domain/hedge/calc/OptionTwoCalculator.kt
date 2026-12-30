@@ -10,7 +10,7 @@ import java.math.RoundingMode
 /**
  * 選擇 2（出金買現貨）試算（輔助 B，避險功能架構 6.8）。可以組合買進多檔：
  * 新避險基礎 = 目前基礎 ＋ Σ（買進金額 × 權重）。沒勾選計入的標的權重視為 0。
- * 只做計算；金額與可買上限（卡 29：總池 − T）的檢查在 SimulateOptionTwoUseCase。
+ * 只做計算；金額與可買回上限的檢查在 SimulateOptionTwoUseCase。
  */
 object OptionTwoCalculator {
 
@@ -52,7 +52,8 @@ object OptionTwoCalculator {
             baseAfter = baseAfter,
             netShortNotional = netShortNotional,
             ratioBefore = HedgeRatioEvaluator.evaluate(netShortNotional, baseValue, rules),
-            ratioAfter = HedgeRatioEvaluator.evaluate(netShortNotional, baseAfter, rules)
+            ratioAfter = HedgeRatioEvaluator.evaluate(netShortNotional, baseAfter, rules),
+            safeToTake = pool.safeToTake
         )
     }
 }

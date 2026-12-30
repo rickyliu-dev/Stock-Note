@@ -121,13 +121,16 @@ private fun OptionTwoContent(
 ) {
     val overview = uiState.overview ?: return
     HedgeSectionCard(title = "要買的標的") {
-        // 卡 29：上限是備用金池的可買現貨金額（總池 − T），先用現金帳戶、不夠才從期貨出金
+        // 上限是備用金池的可買回（2026-12-30：溢出的錢扣掉還沒花的可花），先用現金帳戶、不夠才從期貨出金
         overview.reservePool?.let { pool ->
-            if (pool.difference > 0L) {
-                HedgeLabelValue("可買現貨金額", "${HedgeFormat.money(pool.buyable)}（總池 − T）")
-            } else {
-                HedgeLabelValue("可買現貨金額", "0（低於目標值，缺口 ${HedgeFormat.money(pool.gap)}）")
-            }
+            HedgeLabelValue(
+                "可買回",
+                when {
+                    pool.gap > 0L -> "0（還差 ${HedgeFormat.money(pool.gap)} 才到目標）"
+                    pool.buyable == 0L && pool.difference > 0L -> "0（溢出的先留給可花）"
+                    else -> HedgeFormat.money(pool.buyable)
+                }
+            )
             HedgeHint("現金帳戶 ${HedgeFormat.money(pool.cashTotal)}，期貨可出金 ${HedgeFormat.money(pool.withdrawable)}")
             if (!pool.hasMarginRecord) HedgeHint("尚未輸入維持率，只算現金帳戶。")
         }
@@ -162,10 +165,10 @@ private fun OptionTwoContent(
     uiState.optionTwoError?.let { HedgeHint(it, isError = true) }
     uiState.optionTwoResult?.let { result ->
         HedgeSectionCard(title = "試算結果") {
-            HedgeLabelValue("買進合計", "${HedgeFormat.money(result.totalAmount)}／可買 ${HedgeFormat.money(result.buyable)}")
+            HedgeLabelValue("買進合計", "${HedgeFormat.money(result.totalAmount)}／可買回 ${HedgeFormat.money(result.buyable)}")
             HedgeLabelValue("現金帳戶／期貨出金", "${HedgeFormat.money(result.fromCash)}／${HedgeFormat.money(result.fromWithdraw)}")
             if (result.withdrawExceedsBase) {
-                HedgeHint("出金後會低於維持率基準（可出金只有 ${HedgeFormat.money(result.withdrawable)}）。", isError = true)
+                HedgeHint("先顧維持率：現在最多拿 ${HedgeFormat.money(result.safeToTake)}，買這麼多會壓低維持率。", isError = true)
             }
             HedgeLabelValue("避險基礎", "${HedgeFormat.money(result.baseBefore)} → ${HedgeFormat.money(result.baseAfter)}")
             HedgeHint("加權後增加 ${HedgeFormat.money(result.addedBase)}")

@@ -8,6 +8,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import com.example.stock.core.domain.hedge.calc.ReservePoolCalculator
 import com.example.stock.core.domain.hedge.model.AddShortFunding
 import com.example.stock.core.domain.hedge.model.HedgeRules
 import com.example.stock.core.domain.hedge.model.ReservePool
@@ -19,6 +20,7 @@ import com.example.stock.feature.hedge.common.HedgeSectionCard
 /**
  * 週檢視頁的「備用金池」區（卡 29，架構 6.9、第八節）：一直顯示。
  * 定位是純記錄＋參考值，建議文字前面都標「參考」，做不做由使用者決定。
+ * 2026-12-30（Ricky）：加「可買回」取代選擇權那邊的買回欠額：池子超過目標、再扣掉還沒花的可花，才拿去買現貨。
  * 要加空時，同一區下方多一段「加空資金」。
  */
 @Composable
@@ -48,10 +50,14 @@ fun ReservePoolSection(
         }
         if (pool.hasAdvice) {
             if (pool.difference >= 0L) {
-                HedgeLabelValue("差額（可買現貨）", HedgeFormat.signedMoney(pool.difference))
+                HedgeLabelValue("超過目標", HedgeFormat.money(pool.difference))
+                if (pool.claims.unspent > 0L) {
+                    HedgeLabelValue("先扣還沒花的可花", HedgeFormat.signedMoney(-pool.claims.unspent))
+                }
             } else {
-                HedgeLabelValue("差額（缺口）", HedgeFormat.signedMoney(pool.difference), valueColor = MaterialTheme.colorScheme.error)
+                HedgeLabelValue("還差多少到目標", HedgeFormat.money(pool.gap), valueColor = MaterialTheme.colorScheme.error)
             }
+            HedgeLabelValue("可買回", HedgeFormat.money(pool.buyable), emphasized = true)
             pool.distanceToFloor?.let {
                 HedgeLabelValue("距 ${rules.maintenanceFloorPct}% 的漲幅（估）", HedgeFormat.percent(it))
             }
@@ -73,20 +79,30 @@ private fun AdviceLines(pool: ReservePool, rules: HedgeRules) {
     when {
         pool.buyable > 0L -> {
             Text(
-                "參考：可買現貨約 ${HedgeFormat.money(pool.buyable)}：先用現金帳戶 ${HedgeFormat.money(pool.buyFromCash)}" +
+                "參考：先用現金帳戶 ${HedgeFormat.money(pool.buyFromCash)}" +
                     if (pool.buyFromWithdraw > 0L) "，不夠的 ${HedgeFormat.money(pool.buyFromWithdraw)} 從期貨出金" else ""
             )
             if (pool.withdrawExceedsBase) {
-                HedgeHint("出金後會低於維持率基準（可出金只有 ${HedgeFormat.money(pool.withdrawable)}）。", isError = true)
+                HedgeHint("先顧維持率：現在最多拿 ${HedgeFormat.money(pool.buyableNow)}，再多會壓低維持率。", isError = true)
             }
+            if (pool.claims.reserved > 0L) {
+                HedgeHint("池子裡有 ${HedgeFormat.money(pool.claims.reserved)} 是未平倉價差的預留金，虧滿時要付，可買回沒有扣掉它。")
+            }
+            HedgeHint(
+                "買進後避險基礎變大，目標也會變高。想買完仍達標，0050 這種權重 1 的先買 " +
+                    "${HedgeFormat.money(ReservePoolCalculator.buyableKeepingTarget(pool.buyable, rules.reserveTargetBp))} 以內。"
+            )
+            HedgeHint("買了照平常記交易就好，不用另外記買回。")
         }
 
         pool.gap > 0L -> {
-            Text("參考：低於目標值，不買現貨。")
+            Text("參考：先補池子，還不買回。")
             if (pool.sellReference > 0L) {
                 Text("參考：可賣 ${rules.sellSymbol} 補現金，參考上限 ${HedgeFormat.money(pool.sellReference)}")
             }
         }
+
+        pool.difference > 0L -> Text("參考：超過目標的錢先留給可花，還不買回。")
 
         else -> Text("參考：總池剛好等於目標值。")
     }
