@@ -32,7 +32,7 @@ class AssignLegacySwingRecordsUseCase @Inject constructor(
         val accounts = accountSource.observeAccounts().first()
         val byTransactions = accounts.filter { account ->
             transactionIds.isNotEmpty() &&
-                accountSource.observeCashFlows(account.id).first().any { it.transactionId in transactionIds }
+                accountSource.observeCashFlows(account.id).first().any { !it.isStockMove && it.transactionId in transactionIds }
         }
         val owners = byTransactions.ifEmpty { accounts.filter { matchesSnapshot(it, settlements) } }
         owners.singleOrNull()?.let { repository.assignLegacyRecords(it.id) }

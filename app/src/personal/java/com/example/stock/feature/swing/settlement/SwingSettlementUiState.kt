@@ -12,6 +12,7 @@ import kotlinx.datetime.LocalDate
  * @param isBackfill 補登很久以前就開始的帳戶（標題寫「補登」，預設不記提領）
  * @param endValuesDate 季末現金與市值取自哪一天的快照（新結算才有）；null 且 endValuesMissing 時要手動填
  * @param debtRepaid 本季在結算以外償還的欠帳，已經從 E 扣掉（新結算才有，雜項 28）
+ * @param movedStocks C 裡有多少是換帳戶的股票市值（移入 +、移出 −；新結算才有，2026-12-30）
  * @param result、allocation 依目前欄位即時計算；欄位不是數字時為 null，原因在 formError
  */
 data class SwingSettlementUiState(
@@ -28,6 +29,7 @@ data class SwingSettlementUiState(
     val endValuesDate: LocalDate? = null,
     val endValuesMissing: Boolean = false,
     val debtRepaid: Long = 0L,
+    val movedStocks: Long = 0L,
     val result: SwingSettlementResult? = null,
     val allocation: SwingAllocation? = null,
     val formError: String? = null,

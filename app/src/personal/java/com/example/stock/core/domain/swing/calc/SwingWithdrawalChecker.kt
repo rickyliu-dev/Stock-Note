@@ -15,7 +15,7 @@ object SwingWithdrawalChecker {
      */
     fun check(settlement: SwingSettlement, marks: List<SwingWithdrawalMark>, cashFlows: List<SwingCashFlow>): SwingWithdrawalWarning? {
         if (marks.isEmpty()) return null
-        val withdrawals = cashFlows.filter { it.type == SwingCashFlowType.WITHDRAW }.associateBy { it.transactionId }
+        val withdrawals = cashFlows.filter { it.type == SwingCashFlowType.WITHDRAW && !it.isStockMove }.associateBy { it.transactionId }
         val found = marks.mapNotNull { withdrawals[it.transactionId] }
         return when {
             found.size < marks.size -> SwingWithdrawalWarning.DELETED

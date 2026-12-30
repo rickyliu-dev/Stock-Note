@@ -56,7 +56,7 @@ class RecordSwingDebtRepaymentUseCase @Inject constructor(
         val accountId = requireAccountId()
         val last = requireLastSettlement(accountId)
         val flow = accountSource.observeCashFlows(accountId).first()
-            .firstOrNull { it.transactionId == transactionId && it.type == SwingCashFlowType.WITHDRAW }
+            .firstOrNull { it.transactionId == transactionId && it.type == SwingCashFlowType.WITHDRAW && !it.isStockMove }
             ?: throw SwingInputException("找不到這筆出金")
         val marked = repository.observeWithdrawalMarks().first().any { it.transactionId == transactionId }
         val linked = repository.observeDebtRepayments().first().any { it.transactionId == transactionId }

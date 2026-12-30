@@ -57,7 +57,7 @@ class SwingDuePrompt @Inject constructor() : AccountPrompt {
                     if (draft.isFirst) {
                         SwingHint(
                             "這是這個帳戶的第一次結算：季初起點 ${SwingFormat.money(draft.input.startBase)}、" +
-                                "當季入金減出金 ${SwingFormat.signedMoney(draft.input.newCapital)}。不對的話按「查看／修改數值」。"
+                                "當季新投入資金 ${SwingFormat.signedMoney(draft.input.newCapital)}。不對的話按「查看／修改數值」。"
                         )
                     }
                     SwingLabelValue("應分配分紅 J", SwingFormat.money(result.entitledDividend))

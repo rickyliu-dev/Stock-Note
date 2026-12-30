@@ -90,4 +90,12 @@ interface TransactionDao {
     // 批次刪除 (給長按多選用)
     @Query("DELETE FROM transactions WHERE id IN (:ids)")
     suspend fun deleteByIds(ids: List<Long>)
+
+    /** 股票換帳戶：改帳戶、補現金紀錄一起成功或一起失敗；回傳 [inserts] 的新 id，順序相同 */
+    @androidx.room.Transaction
+    suspend fun applyStockMove(updates: List<Transaction>, inserts: List<Transaction>, deleteIds: List<Long>): List<Long> {
+        deleteByIds(deleteIds)
+        upsertTransactions(updates)
+        return inserts.map { insertTransaction(it) }
+    }
 }

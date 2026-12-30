@@ -100,7 +100,10 @@ private fun SettlementContent(state: SwingSettlementUiState, viewModel: SwingSet
         SwingNumberField(form.startBase, { v -> viewModel.updateForm { it.copy(startBase = v) } }, "季初實質起點 B",
             enabled = state.isFirst, supportingText = if (state.isFirst) null else "上一季的季末留存")
         SwingNumberField(form.newCapital, { v -> viewModel.updateForm { it.copy(newCapital = v) } }, "當季新投入資金 C",
-            signed = true, supportingText = "入金 − 出金，不含分紅提領；可為負數")
+            signed = true, supportingText = when (state.movedStocks) {
+                0L -> "入金 − 出金，不含分紅提領；可為負數"
+                else -> "入金 − 出金，不含分紅提領；含換帳戶的股票市值 ${SwingFormat.signedMoney(state.movedStocks)}"
+            })
         SwingNumberField(form.carriedDebt, { v -> viewModel.updateForm { it.copy(carriedDebt = v) } }, "前季累積欠帳分紅 E",
             enabled = state.isFirst, signed = true, supportingText = when {
                 state.isFirst -> null

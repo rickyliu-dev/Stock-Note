@@ -13,6 +13,9 @@ import com.example.stock.core.domain.repository.SettingsRepository
 import com.example.stock.core.domain.repository.TransactionRepository
 import com.example.stock.core.domain.GetStockInventoryUseCase
 import com.example.stock.core.domain.HoldingDaysCalculator
+import com.example.stock.core.domain.stockmove.MoveTransactionsUseCase
+import com.example.stock.core.domain.stockmove.StockMovePreview
+import com.example.stock.core.domain.stockmove.StockMoveResult
 import com.example.stock.core.domain.model.LotProfit
 import com.example.stock.core.domain.model.StockPosition
 import com.example.stock.core.ui.component.toCurrencyString
@@ -21,6 +24,7 @@ import com.example.stock.core.ui.theme.ProfitColor
 import com.example.stock.core.ui.component.item.DashboardMetric
 import com.example.stock.feature.detail.component.ProfitDisplay
 import com.example.stock.feature.detail.component.StockSummary
+import com.example.stock.feature.move.StockMoveTexts
 import com.example.stock.navigation.AllScreens
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
@@ -40,6 +44,7 @@ class DetailViewModel @Inject constructor(
     private val repository: TransactionRepository,
     private val settingsRepository: SettingsRepository,
     private val getStockInventoryUseCase: GetStockInventoryUseCase,
+    private val moveTransactions: MoveTransactionsUseCase,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
     val symbol: String = savedStateHandle[AllScreens.Companion.ARG_SYMBOL] ?: ""
@@ -242,12 +247,22 @@ class DetailViewModel @Inject constructor(
         }
     }
 
+    /** 確認移動的視窗要顯示的內容，還沒寫入 */
+    suspend fun previewMove(targetAccountId: Long): StockMovePreview? {
+        val ids = selectedIds
+        return moveTransactions.preview(settingsRepository.currentAccountIdFlow.first(), targetAccountId) { it.id in ids }
+    }
+
+    /** 要告訴使用者的話（移動後的紀錄沒存好） */
+    val message = MutableSharedFlow<String>()
+
+    /** 選的買賣紀錄換帳戶，兩邊的現金維持不變；選到的入金、出金、調整照樣連錢一起搬過去（2026-12-30） */
     fun moveSelectedTransactions(targetAccountId: Long) {
         viewModelScope.launch {
-            val transactionsToMove = relatedTransactions.value.filter { selectedIds.contains(it.id) }
-            val updatedTransactions = transactionsToMove.map { it.copy(accountId = targetAccountId) }
-            repository.upsertTransactions(updatedTransactions)
+            val ids = selectedIds
+            val result = moveTransactions(settingsRepository.currentAccountIdFlow.first(), targetAccountId) { it.id in ids }
             exitSelectionMode()
+            if (result == StockMoveResult.MOVED_WITHOUT_RECORD) message.emit(StockMoveTexts.RECORD_FAILED)
         }
     }
 

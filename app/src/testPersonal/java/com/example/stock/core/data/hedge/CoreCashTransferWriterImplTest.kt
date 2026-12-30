@@ -92,6 +92,11 @@ class CoreCashTransferWriterImplTest {
         }
 
         override suspend fun upsertTransactions(items: List<TransactionItem>) = Unit
+        override suspend fun applyStockMove(
+            updates: List<TransactionItem>,
+            inserts: List<TransactionItem>,
+            deleteIds: List<Long>
+        ): List<Long> = emptyList()
         override suspend fun upsertAccount(account: Account) = Unit
         override suspend fun deleteAccount(account: Account) = Unit
         override fun getAccountFlowById(id: Long): Flow<Account?> = emptyFlow()

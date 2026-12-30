@@ -163,6 +163,28 @@ class TransactionRepositoryImplTest {
         assertEquals(listOf("2330", "AAPL"), savedSlot.captured.map { it.symbol })
     }
 
+    // ---------- 股票換帳戶 ----------
+
+    @Test
+    fun `換帳戶時一次寫入 兩個帳戶的走勢都標成過期`() = runTest {
+        val day = LocalDate(2026, 3, 4)
+        val moved = TransactionItem(
+            id = 5L, accountId = 2L, type = TransactionType.BUY, symbol = "1111", name = "測試", price = 10.0, shares = 100,
+            date = day, fee = 0.0, note = "", dividend = 0.0, total = 1_000.0, participatingShares = 0
+        )
+        val cash = moved.copy(id = 0L, accountId = 1L, type = TransactionType.WITHDRAW, symbol = "CASH", shares = 0)
+        coEvery { dao.getTransactionById(5L) } returns Transaction(id = 5L, accountId = 1L, symbol = "1111", date = "2026-03-04")
+        coEvery { dao.applyStockMove(any(), any(), any()) } returns listOf(9L)
+
+        assertEquals(listOf(9L), createRepo().applyStockMove(listOf(moved), listOf(cash), emptyList()))
+
+        coVerify(exactly = 1) {
+            dao.applyStockMove(match { it.single().accountId == 2L }, match { it.single().type == TransactionType.WITHDRAW }, emptyList())
+        }
+        coVerify { staleRepository.markStale(1L, day) }
+        coVerify { staleRepository.markStale(2L, day) }
+    }
+
     // ---------- 依帳戶 / 股票代號查詢 ----------
 
     @Test

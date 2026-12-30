@@ -146,6 +146,23 @@ class TransactionRepositoryImpl @Inject constructor(
         markAssetHistoryStale(before + items)
     }
 
+    override suspend fun applyStockMove(
+        updates: List<TransactionItem>,
+        inserts: List<TransactionItem>,
+        deleteIds: List<Long>
+    ): List<Long> {
+        require(inserts.all { it.id == 0L }) { "新增交易的 id 必須是 0" }
+        // 移動前後的帳戶都要算過期
+        val before = (updates.map { it.id } + deleteIds).mapNotNull { itemBeforeChange(it) }
+        val ids = transactionDao.applyStockMove(
+            updates = updates.map { TransactionMapper.toEntity(it) },
+            inserts = inserts.map { TransactionMapper.toEntity(it) },
+            deleteIds = deleteIds
+        )
+        markAssetHistoryStale(before + updates + inserts.zip(ids) { item, id -> item.copy(id = id) })
+        return ids
+    }
+
     override suspend fun upsertAccount(account: Account) {
         transactionDao.upsertAccount(AccountMapper.toEntity(account))
     }

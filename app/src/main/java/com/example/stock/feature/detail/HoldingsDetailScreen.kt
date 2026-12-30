@@ -1,5 +1,6 @@
 package com.example.stock.feature.detail
 
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -35,6 +36,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,11 +45,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.stock.feature.detail.component.MainProfitCard
 import com.example.stock.feature.detail.component.DashboardGrid
 import com.example.stock.feature.detail.component.TransactionItemCard
+import com.example.stock.feature.move.StockMoveConfirmDialog
 import com.example.stock.core.ui.theme.themedColor
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
@@ -75,6 +79,11 @@ fun HoldingsDetailScreen(
     var showMoveDialog by remember { mutableStateOf(false) }
     var targetAccountForMove by remember { mutableStateOf<com.example.stock.core.domain.model.Account?>(null) }
     var showDeleteConfirmDialog by remember { mutableStateOf(false) }
+
+    val context = LocalContext.current
+    LaunchedEffect(Unit) {
+        viewModel.message.collect { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
+    }
 
     // 攔截系統返回鍵
     BackHandler(onBack = onBack)
@@ -269,23 +278,15 @@ fun HoldingsDetailScreen(
     }
 
     targetAccountForMove?.let { account ->
-        AlertDialog(
-            onDismissRequest = { targetAccountForMove = null },
-            title = { Text("確認移動交易") },
-            text = { Text("確定要將選中的 ${viewModel.selectedIds.size} 筆交易移動到「${account.name}」嗎？") },
-            confirmButton = {
-                Button(onClick = {
-                    viewModel.moveSelectedTransactions(account.id)
-                    targetAccountForMove = null
-                }) {
-                    Text("確定移動")
-                }
+        StockMoveConfirmDialog(
+            title = "確認移動交易",
+            question = "確定要將選中的 ${viewModel.selectedIds.size} 筆交易移動到「${account.name}」嗎？",
+            loadPreview = { viewModel.previewMove(account.id) },
+            onConfirm = {
+                viewModel.moveSelectedTransactions(account.id)
+                targetAccountForMove = null
             },
-            dismissButton = {
-                TextButton(onClick = { targetAccountForMove = null }) {
-                    Text("取消")
-                }
-            }
+            onDismiss = { targetAccountForMove = null }
         )
     }
 

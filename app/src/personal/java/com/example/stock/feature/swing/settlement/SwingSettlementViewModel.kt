@@ -84,7 +84,8 @@ class SwingSettlementViewModel @Inject constructor(
                             cashCapBp = draft.input.cashCapBp,
                             endValuesDate = draft.endValuesDate,
                             endValuesMissing = draft.endValuesDate == null,
-                            debtRepaid = draft.debtRepaid
+                            debtRepaid = draft.debtRepaid,
+                            movedStocks = draft.movedStocks
                         )
                     }
                 }

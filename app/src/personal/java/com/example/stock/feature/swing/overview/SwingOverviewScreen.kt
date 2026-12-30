@@ -272,6 +272,7 @@ private fun PreviewSection(preview: SwingQuarterPreview) {
     SwingSectionCard(title = "${preview.quarter} 即時試算（${preview.values.date}）") {
         SwingLabelValue("季初實質起點 B", SwingFormat.money(input.startBase))
         SwingLabelValue("當季新投入資金 C", SwingFormat.signedMoney(input.newCapital))
+        if (preview.movedStocks != 0L) SwingHint("C 含換帳戶的股票，照移動當天市值 ${SwingFormat.signedMoney(preview.movedStocks)}")
         SwingLabelValue("成本防線 D", SwingFormat.money(result.costLine))
         SwingLabelValue("目前現金 F", SwingFormat.money(input.endCash))
         SwingLabelValue("目前庫存價值 G", SwingFormat.money(input.endHoldings))

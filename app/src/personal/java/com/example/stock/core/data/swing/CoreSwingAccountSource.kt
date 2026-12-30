@@ -7,11 +7,11 @@ import com.example.stock.core.domain.repository.AssetHistoryRepository
 import com.example.stock.core.domain.repository.TransactionRepository
 import com.example.stock.core.domain.GetStockInventoryUseCase
 import com.example.stock.core.domain.market.MarketDataRepository
+import com.example.stock.core.domain.stockmove.StockMoveLogRepository
 import com.example.stock.core.domain.swing.model.SwingAccount
 import com.example.stock.core.domain.swing.model.SwingAccountOpening
 import com.example.stock.core.domain.swing.model.SwingAccountValues
 import com.example.stock.core.domain.swing.model.SwingCashFlow
-import com.example.stock.core.domain.swing.model.SwingCashFlowType
 import com.example.stock.core.domain.swing.repository.SwingAccountSource
 import com.example.stock.core.domain.swing.repository.SwingClock
 import java.math.BigDecimal
@@ -37,6 +37,7 @@ class CoreSwingAccountSource @Inject constructor(
     private val assetHistoryRepository: AssetHistoryRepository,
     private val marketDataRepository: MarketDataRepository,
     private val getStockInventoryUseCase: GetStockInventoryUseCase,
+    private val stockMoveLogRepository: StockMoveLogRepository,
     private val clock: SwingClock
 ) : SwingAccountSource {
 
@@ -45,15 +46,8 @@ class CoreSwingAccountSource @Inject constructor(
     }
 
     override fun observeCashFlows(accountId: Long): Flow<List<SwingCashFlow>> =
-        transactionRepository.transactionsByAccount(accountId).map { items ->
-            items.mapNotNull { item ->
-                val type = when (item.type) {
-                    TransactionType.DEPOSIT -> SwingCashFlowType.DEPOSIT
-                    TransactionType.WITHDRAW -> SwingCashFlowType.WITHDRAW
-                    else -> return@mapNotNull null
-                }
-                SwingCashFlow(item.id, item.date, type, item.total.toWholeDollars())
-            }
+        combine(transactionRepository.transactionsByAccount(accountId), stockMoveLogRepository.observeAll()) { items, moves ->
+            CoreSwingCashFlows.of(accountId, items, moves)
         }
 
     override fun observeCurrentValues(accountId: Long): Flow<SwingAccountValues?> = combine(
@@ -70,10 +64,13 @@ class CoreSwingAccountSource @Inject constructor(
 
     override fun observeOpening(accountId: Long): Flow<SwingAccountOpening?> = combine(
         transactionRepository.getAccountFlowById(accountId),
-        transactionRepository.transactionsByAccount(accountId)
-    ) { account, transactions ->
+        transactionRepository.transactionsByAccount(accountId),
+        stockMoveLogRepository.observeAll()
+    ) { account, transactions, moves ->
         account?.let {
-            CoreSwingAccountOpening.of(it.initialBalance, transactions) { items -> getStockInventoryUseCase.calculateBase(items) }
+            CoreSwingAccountOpening.of(it.initialBalance, transactions, moves, accountId) { items ->
+                getStockInventoryUseCase.calculateBase(items)
+            }
         }
     }.flowOn(Dispatchers.Default)
 

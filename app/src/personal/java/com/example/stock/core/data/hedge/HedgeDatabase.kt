@@ -3,6 +3,8 @@ package com.example.stock.core.data.hedge
 import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.RoomDatabase
+import com.example.stock.core.data.stockmove.StockMoveLogDao
+import com.example.stock.core.data.stockmove.StockMoveLogEntity
 import com.example.stock.core.data.swing.SwingAllocationBucketDao
 import com.example.stock.core.data.swing.SwingAllocationBucketEntity
 import com.example.stock.core.data.swing.SwingConfigDao
@@ -58,9 +60,10 @@ import com.example.stock.core.data.swing.SwingWithdrawalMarkEntity
         OtherAssetEntity::class,
         OtherAssetValueEntity::class,
         OptionReserveClearEntity::class,
-        PledgePrincipalChangeEntity::class
+        PledgePrincipalChangeEntity::class,
+        StockMoveLogEntity::class
     ],
-    version = 42,
+    version = 43,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -109,6 +112,7 @@ import com.example.stock.core.data.swing.SwingWithdrawalMarkEntity
         // 39 → 40（虧損準備歸零）：新增 option_reserve_clear；手寫 HedgeMigration39To40，在 HedgeDatabaseModule 加入
         // 40 → 41（質押每日計息）：新增 pledge_principal_change；手寫 HedgeMigration40To41，在 HedgeDatabaseModule 加入
         // 41 → 42（波段季結算每個帳戶各自一條）：swing_settlement 等四張表加 accountId；手寫 HedgeMigration41To42，在 HedgeDatabaseModule 加入
+        // 42 → 43（股票換帳戶）：新增 stock_move；手寫 HedgeMigration42To43，在 HedgeDatabaseModule 加入
     ]
 )
 abstract class HedgeDatabase : RoomDatabase() {
@@ -139,6 +143,7 @@ abstract class HedgeDatabase : RoomDatabase() {
     abstract fun otherAssetDao(): OtherAssetDao
     abstract fun hedgeWithdrawPresetDao(): HedgeWithdrawPresetDao
     abstract fun hedgeDecisionLogDao(): HedgeDecisionLogDao
+    abstract fun stockMoveLogDao(): StockMoveLogDao
 
     companion object {
         const val DATABASE_NAME = "hedge_database"

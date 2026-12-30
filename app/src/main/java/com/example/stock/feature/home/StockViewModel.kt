@@ -27,8 +27,12 @@ import com.example.stock.core.domain.quote.QuotePolling
 import com.example.stock.core.domain.quote.RefreshQuotesUseCase
 import com.example.stock.core.domain.quote.TwSymbol
 import com.example.stock.core.domain.quote.TwTradingSession
+import com.example.stock.core.domain.stockmove.MoveTransactionsUseCase
+import com.example.stock.core.domain.stockmove.StockMovePreview
+import com.example.stock.core.domain.stockmove.StockMoveResult
 import com.example.stock.feature.home.component.PortfolioSummary
 import com.example.stock.feature.home.component.StockDisplayItem
+import com.example.stock.feature.move.StockMoveTexts
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -56,7 +60,8 @@ class StockViewModel @Inject constructor(
     private val clock: Clock,
     private val getStockInventoryUseCase: GetStockInventoryUseCase,
     private val assetHistoryRepository: AssetHistoryRepository,
-    private val quoteRefreshHooks: Set<@JvmSuppressWildcards QuoteRefreshHook>
+    private val quoteRefreshHooks: Set<@JvmSuppressWildcards QuoteRefreshHook>,
+    private val moveTransactions: MoveTransactionsUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(HomeUiState())
@@ -494,14 +499,25 @@ class StockViewModel @Inject constructor(
         }
     }
 
+    /** 確認移動的視窗要顯示的內容，還沒寫入 */
+    suspend fun previewMove(targetAccountId: Long): StockMovePreview? {
+        val symbols = selectedSymbols.toSet()
+        return moveTransactions.preview(settingsRepository.currentAccountIdFlow.first(), targetAccountId) { it.symbol in symbols }
+    }
+
+    /** 買賣紀錄、成本、日期跟著股票走，兩邊的現金維持不變（2026-12-30） */
     fun moveSelectedStocks(targetAccountId: Long) {
         viewModelScope.launch {
-            val symbols = selectedSymbols.toList()
-            val txsToMove = currentAccountTransactions().filter { symbols.contains(it.symbol) }
-            val updatedTxs = txsToMove.map { it.copy(accountId = targetAccountId) }
-            repository.upsertTransactions(updatedTxs)
+            val symbols = selectedSymbols.toSet()
+            val result = moveTransactions(settingsRepository.currentAccountIdFlow.first(), targetAccountId) { it.symbol in symbols }
             exitSelectionMode()
-            toastMessage.emit("已將 ${symbols.size} 支股票移動至目標帳戶")
+            toastMessage.emit(
+                when (result) {
+                    StockMoveResult.NOTHING -> "沒有可以移動的股票"
+                    StockMoveResult.MOVED -> "已將 ${symbols.size} 支股票移動至目標帳戶，兩邊現金不變"
+                    StockMoveResult.MOVED_WITHOUT_RECORD -> StockMoveTexts.RECORD_FAILED
+                }
+            )
         }
     }
 }

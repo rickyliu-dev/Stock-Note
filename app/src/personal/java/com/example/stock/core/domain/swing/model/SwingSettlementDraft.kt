@@ -10,6 +10,7 @@ import kotlinx.datetime.LocalDate
  * @param isBackfill 補登很久以前就開始的帳戶：提領早就發生了，預設不在核心再記一筆
  * @param endValuesDate 季末現金與市值取自哪一天的快照；找不到快照時為 null（F、G 帶 0，要手動填）
  * @param debtRepaid 這一季在結算以外償還的欠帳（已經從 E 扣掉，雜項 28）
+ * @param movedStocks C 裡有多少是換帳戶的股票市值（移入 +、移出 −，2026-12-30）
  */
 data class SwingSettlementDraft(
     val accountId: Long,
@@ -22,5 +23,6 @@ data class SwingSettlementDraft(
     val startBaseDate: LocalDate? = null,
     val isBackfill: Boolean = false,
     val endValuesDate: LocalDate?,
-    val debtRepaid: Long = 0L
+    val debtRepaid: Long = 0L,
+    val movedStocks: Long = 0L
 )

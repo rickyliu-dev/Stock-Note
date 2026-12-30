@@ -80,7 +80,8 @@ class PrepareSwingSettlementUseCase @Inject constructor(
             isBackfill = last == null &&
                 quarter !in SwingDueCalculator.dueQuarters(accountId, settlements, opening, clock.today()),
             endValuesDate = endValues?.date,
-            debtRepaid = debtRepaid
+            debtRepaid = debtRepaid,
+            movedStocks = SwingNewCapitalCalculator.movedStocks(flows, quarter)
         )
     }
 

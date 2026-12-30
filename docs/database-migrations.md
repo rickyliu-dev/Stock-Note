@@ -5,7 +5,7 @@
 | 資料庫 | 手機上的檔名 | 存在於 | 目前版本 |
 |---|---|---|---|
 | `StockDatabase`（核心） | `stock_database` | basic、personal | 29 |
-| `HedgeDatabase`（避險，`src/personal`） | `hedge_database` | 只有 personal | 42 |
+| `HedgeDatabase`（避險，`src/personal`） | `hedge_database` | 只有 personal | 43 |
 | `MarketCacheDatabase`（市場資料快取） | `market_cache` | basic、personal | 2 |
 
 下面的規範三個資料庫都適用。
@@ -90,12 +90,14 @@
 | 40 | 虧損準備歸零（手寫 `HedgeMigration39To40`，2026-12-24）：新增 option_reserve_clear（id 自動產生、date ISO、amount 元，歸零當時的餘額）。升級後是空表，不會自己歸零；其他表不動。`40.json` 第一次編譯時產生，要一起 commit |
 | 41 | 質押每日計息（手寫 `HedgeMigration40To41`，2026-12-24）：新增 pledge_principal_change（id 自動產生、debtId、date ISO、before 元＝這天之前的借款金額），還款或再借時才會多一筆。升級後是空表。loan_rate_change、loan_balance_correction 的欄位不變，質押也開始使用（balance 是未付利息）；其他表不動。`41.json` 第一次編譯時產生，要一起 commit |
 | 42 | 波段季結算每個帳戶各自一條（手寫 `HedgeMigration41To42`，2026-12-30）：swing_settlement 主鍵改成 (accountId, year, quarter)、swing_settlement_allocation 主鍵改成 (accountId, year, quarter, sortOrder)，兩張表重建一次、其他欄位照抄；swing_withdrawal_mark、swing_debt_repayment 加 accountId（預設 0）。遷移時不猜帳戶，舊紀錄一律是 0（還沒確認）；打開 App 後由 `AssignLegacySwingRecordsUseCase` 歸戶：當時記的分紅提領／償還出金在哪個帳戶，或季末現金和庫存跟哪個帳戶的快照完全一樣，剛好對到一個才自動歸，否則在波段頁請使用者選（-1 = 原本的帳戶已經刪掉）。確認前不能結算。還原 v41 以前的備份也走這條。`42.json` 第一次編譯時產生，要一起 commit |
+| 43 | 股票換帳戶（手寫 `HedgeMigration42To43`，2026-12-30）：新增 stock_move（id 自動產生、date ISO＝移動那天、symbol、name、sourceAccountId、targetAccountId、valueOut／valueIn 元＝當時市值、transactionIds＝移動的交易、cashEntryIds＝為了讓兩邊現金不變而補的入金／出金，後兩個都是逗號分隔的核心 transactions.id，沒有就是空字串）。升級後是空表，以前移過的不補；其他表不動。`43.json` 第一次編譯時產生，要一起 commit |
 
 - 表與表之間不建外鍵（用代碼對應）：刪除契約設定前由 `DeleteFuturesContractSpecUseCase` 檢查有沒有部位在用。
 - `futures_contract_spec` 的四筆預設契約不是在遷移時寫入，而是 `FuturesContractSpecRepositoryImpl` 開始觀察前「表是空的才寫入」，
   所以從 v1 升級與全新安裝走同一條路。
 - `hedge_rules` 沒有資料列時 Repository 回傳 `HedgeRules` 的預設值，第一次修改才寫入；「恢復預設」是刪掉那一列。
 - `swing_config` 同上：沒有資料列時用預設值。`swing_allocation_bucket` 的五個預設項目由 `SwingAllocationBucketDao.insertDefaultsIfEmpty` 在表是空的時候寫入（同 `futures_contract_spec`）。
+- `stock_move` 給波段季結算和整體資產用：補的入金／出金記在原本的交易日，不是真的有錢進出，算出入金時跳過 cashEntryIds，改成移動那天照市值算移出、移入。核心的交易被刪掉時找不到就忽略。
 - `swing_config.swingAccountId`、四張 swing_* 表的 `accountId`（v42）、`swing_withdrawal_mark.transactionId` 對應核心的帳戶與交易，無法建外鍵：刪除波段帳戶時由 `SwingAccountDeletionHook` 把 swingAccountId 設回 null（結算紀錄保留）；核心的出金被刪除時標記不會自動刪，查詢時忽略。
 
 ## MarketCacheDatabase（市場資料快取）

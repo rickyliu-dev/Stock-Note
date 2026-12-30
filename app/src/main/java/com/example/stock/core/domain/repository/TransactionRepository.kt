@@ -24,6 +24,13 @@ interface TransactionRepository {
     suspend fun deleteTransactionById(id: Long)
     suspend fun deleteTransactionsByIds(ids: List<Long>)
     suspend fun upsertTransactions(items: List<TransactionItem>)
+
+    /**
+     * 股票換帳戶（2026-12-30）：[updates] 是換好帳戶的交易和改過金額的現金紀錄，[inserts] 是新補的現金紀錄（id 必須是 0），
+     * 全部在同一個 transaction 寫入。
+     * @return [inserts] 的新 id，順序相同
+     */
+    suspend fun applyStockMove(updates: List<TransactionItem>, inserts: List<TransactionItem>, deleteIds: List<Long>): List<Long>
     suspend fun upsertAccount(account: Account)
     suspend fun deleteAccount(account: Account)
     fun getAccountFlowById(id: Long): Flow<Account?>

@@ -86,6 +86,7 @@ import com.example.stock.core.domain.model.TransactionItem
 import com.example.stock.core.ui.theme.themedColor
 import com.example.stock.feature.home.component.PortfolioSummary
 import com.example.stock.feature.home.component.StockDisplayItem
+import com.example.stock.feature.move.StockMoveConfirmDialog
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 
@@ -676,23 +677,15 @@ fun HomeScreen(
     }
 
     targetAccountForMove?.let { account ->
-        AlertDialog(
-            onDismissRequest = { targetAccountForMove = null },
-            title = { Text("確認移動股票") },
-            text = { Text("確定要將選中的 ${selectedSymbols.size} 支股票移動到「${account.name}」嗎？") },
-            confirmButton = {
-                Button(onClick = {
-                    viewModel.moveSelectedStocks(account.id)
-                    targetAccountForMove = null
-                }) {
-                    Text("確定移動")
-                }
+        StockMoveConfirmDialog(
+            title = "確認移動股票",
+            question = "確定要將選中的 ${selectedSymbols.size} 支股票移動到「${account.name}」嗎？",
+            loadPreview = { viewModel.previewMove(account.id) },
+            onConfirm = {
+                viewModel.moveSelectedStocks(account.id)
+                targetAccountForMove = null
             },
-            dismissButton = {
-                TextButton(onClick = { targetAccountForMove = null }) {
-                    Text("取消")
-                }
-            }
+            onDismiss = { targetAccountForMove = null }
         )
     }
 

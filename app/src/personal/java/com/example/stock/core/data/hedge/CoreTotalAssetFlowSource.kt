@@ -4,6 +4,9 @@ import com.example.stock.core.domain.GetStockInventoryUseCase
 import com.example.stock.core.domain.model.TransactionItem
 import com.example.stock.core.domain.model.TransactionType
 import com.example.stock.core.domain.repository.TransactionRepository
+import com.example.stock.core.domain.stockmove.StockMoveLog
+import com.example.stock.core.domain.stockmove.StockMoveLogRepository
+import com.example.stock.core.domain.stockmove.allCashEntryIds
 import com.example.stock.core.domain.totalasset.TotalAssetFlow
 import com.example.stock.core.domain.totalasset.TotalAssetFlowKind
 import com.example.stock.core.domain.totalasset.TotalAssetFlowSource
@@ -23,20 +26,24 @@ import kotlinx.coroutines.flow.flowOn
 @Singleton
 class CoreTotalAssetFlowSource @Inject constructor(
     private val transactionRepository: TransactionRepository,
-    private val getStockInventoryUseCase: GetStockInventoryUseCase
+    private val getStockInventoryUseCase: GetStockInventoryUseCase,
+    private val stockMoveLogRepository: StockMoveLogRepository
 ) : TotalAssetFlowSource {
 
     override fun observeAccountFlows(): Flow<List<TotalAssetFlow>> = combine(
         transactionRepository.transactionsDesc,
-        transactionRepository.allAccounts
-    ) { transactions, accounts ->
+        transactionRepository.allAccounts,
+        stockMoveLogRepository.observeAll()
+    ) { transactions, accounts, moves ->
         val byAccount = transactions.groupBy { it.accountId }
+        val withoutCash = accounts.filter { !it.isCashManagementEnabled }.map { it.id }.toSet()
         accounts.flatMap { account ->
             CoreTotalAssetFlowMapper.flows(
                 accountId = account.id,
                 cashManaged = account.isCashManagementEnabled,
                 initialBalance = account.initialBalance,
                 transactions = byAccount[account.id].orEmpty(),
+                moves = moves.filter { it.sourceAccountId !in withoutCash && it.targetAccountId !in withoutCash },
                 baseOf = { getStockInventoryUseCase.calculateBase(it) }
             )
         }.sortedBy { it.date }
@@ -50,6 +57,9 @@ class CoreTotalAssetFlowSource @Inject constructor(
  *   買賣股、股息只是帳戶裡現金和股票互換，不算。
  * - 沒開現金管理：整體資產只算到股票，買股的錢是從外面來的（+），賣出、股息、減資退款的錢拿出去了（−）。
  *   金額和核心算 XIRR 的現金流相同（含手續費、稅）。
+ * - 換帳戶的股票（2026-12-30）：每日紀錄是搬的那天才少掉或多出這檔，所以那天照市值算移出、移入，
+ *   補在原本交易日、讓現金維持原樣的入金／出金不列。只要有一邊沒開現金管理就不這樣算（呼叫端不傳進來）：
+ *   那一邊的買股本身就算出入金，和補的紀錄剛好抵掉。
  */
 object CoreTotalAssetFlowMapper {
 
@@ -61,6 +71,7 @@ object CoreTotalAssetFlowMapper {
         cashManaged: Boolean,
         initialBalance: Double,
         transactions: List<TransactionItem>,
+        moves: List<StockMoveLog> = emptyList(),
         baseOf: (List<TransactionItem>) -> GetStockInventoryUseCase.BaseCalculation
     ): List<TotalAssetFlow> {
         val sorted = transactions.sortedWith(compareBy<TransactionItem> { it.date }.thenBy { it.id })
@@ -69,7 +80,13 @@ object CoreTotalAssetFlowMapper {
                 TotalAssetFlow(it.date, (-it.amount).roundToLong(), TotalAssetFlowKind.NO_CASH_TRADE, accountId)
             }
         }
-        return sorted.mapIndexedNotNull { index, trade ->
+        val moveEntryIds = moves.allCashEntryIds()
+        val moved = moves.mapNotNull { move ->
+            move.flowOf(accountId).takeIf { it != 0L }
+                ?.let { TotalAssetFlow(move.date, it, TotalAssetFlowKind.STOCK_MOVE, accountId) }
+        }
+        return moved + sorted.mapIndexedNotNull { index, trade ->
+            if (trade.id in moveEntryIds) return@mapIndexedNotNull null
             when (trade.type) {
                 TransactionType.DEPOSIT ->
                     TotalAssetFlow(trade.date, trade.total.roundToLong(), TotalAssetFlowKind.CASH, accountId)

@@ -166,7 +166,13 @@ class ObserveSwingOverviewUseCase @Inject constructor(
             profitShareBp = settings.profitShareBp,
             cashCapBp = settings.cashCapBp
         )
-        return SwingQuarterPreview(quarter, input, SwingSettlementCalculator.calculate(input), values)
+        return SwingQuarterPreview(
+            quarter = quarter,
+            input = input,
+            result = SwingSettlementCalculator.calculate(input),
+            values = values,
+            movedStocks = SwingNewCapitalCalculator.movedStocks(live.flows, quarter)
+        )
     }
 
     private fun debtStatus(
@@ -183,7 +189,7 @@ class ObserveSwingOverviewUseCase @Inject constructor(
             pendingRepayments = pending,
             settledRepayments = settled.asReversed(),
             linkableWithdrawals = flows
-                .filter { it.type == SwingCashFlowType.WITHDRAW && it.date > lastEnd && it.transactionId !in excludedIds }
+                .filter { it.type == SwingCashFlowType.WITHDRAW && !it.isStockMove && it.date > lastEnd && it.transactionId !in excludedIds }
                 .sortedByDescending { it.date }
         )
     }
