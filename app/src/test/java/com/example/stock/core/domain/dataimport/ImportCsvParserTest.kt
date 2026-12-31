@@ -111,12 +111,12 @@ class ImportCsvParserTest {
     }
 
     @Test
-    fun `買入反推的手續費四捨五入到小數兩位 不留浮點誤差`() {
+    fun `台股買入反推的手續費到元 成交金額先去掉小數`() {
         val row = parse("type,symbol,name,price,shares,date,fee,tax,note,dividend,total\nBUY,00685L,群益臺灣加權正2,11.18,268,2026-10-30,,,,,2997")
             .single() as ImportedRow.Valid
 
-        // 2,997 − 11.18 × 268（2,996.24）
-        assertEquals(0.76, row.item.fee, 0.0)
+        // 11.18 × 268 = 2,996.24 → 2,996，付 2,997，手續費 1
+        assertEquals(1.0, row.item.fee, 0.0)
     }
 
     @Test
@@ -290,5 +290,17 @@ class ImportCsvParserTest {
         val row = rows.single()
         assertTrue(row is ImportedRow.Invalid)
         assertTrue((row as ImportedRow.Invalid).reason.contains("前導零"))
+    }
+
+    @Test
+    fun `台股沒填 total 時算到元 美股維持小數`() {
+        val rows = parse(
+            "type,symbol,name,price,shares,date,fee,tax\n" +
+                "BUY,00685L,群益臺灣加權正2,7.8,382,2026-12-31,1,\n" +
+                "SELL,00685L,群益臺灣加權正2,8.27,382,2026-12-31,1,3\n" +
+                "BUY,AAPL,Apple,123.45,3,2026-12-31,1.5,"
+        ).map { (it as ImportedRow.Valid).item.total }
+
+        assertEquals(listOf(2_980.0, 3_155.0, 371.85), rows.map { Math.round(it * 100) / 100.0 })
     }
 }

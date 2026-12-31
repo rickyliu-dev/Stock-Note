@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.stock.core.domain.RecordedAmount
 import com.example.stock.core.domain.lot.OpenLot
 import com.example.stock.core.domain.model.LotProfit
 import com.example.stock.core.domain.model.TransactionItem
@@ -53,7 +54,8 @@ fun TransactionItemCard(
     var col2Value = "${transaction.shares} 股"
 
     var totalTitle = if (transaction.type == TransactionType.BUY) "總支出" else "總收入"
-    var totalValue = "$ ${transaction.total.toCurrencyString(0)}"
+    // 和算現金用同一個數字（舊的匯入紀錄可能有小數，一律捨去，不四捨五入）
+    var totalValue = "$ ${RecordedAmount.normalize(transaction.symbol, transaction.total).toCurrencyString(0)}"
 
     when (transaction.type) {
         TransactionType.DIVIDEND -> {

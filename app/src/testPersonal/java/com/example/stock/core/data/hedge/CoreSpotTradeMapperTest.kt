@@ -10,7 +10,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** 卡 55：核心交易轉成期間買賣的金額（照核心算現金的公式，使用者 2026-12-11 確認） */
+/** 卡 55：核心交易轉成期間買賣的金額（和核心算現金用同一個金額；使用者 2026-12-31 改成直接用紀錄的總額） */
 class CoreSpotTradeMapperTest {
 
     private val calculator = TaiwanFinancialCalculator()
@@ -22,10 +22,17 @@ class CoreSpotTradeMapperTest {
         )
 
     @Test
-    fun `買進 成交金額加手續費 不讀 total`() {
-        val trade = CoreSpotTradeMapper.toSpotTrade(item(TransactionType.BUY, price = 100.0, shares = 1_000, fee = 142.0, total = 999.0), "TWD", calculator)!!
+    fun `買進直接用紀錄的總額`() {
+        val trade = CoreSpotTradeMapper.toSpotTrade(item(TransactionType.BUY, price = 7.8, shares = 382, fee = 1.0, total = 2_980.0), "TWD", calculator)!!
 
         assertEquals(SpotTradeType.BUY, trade.type)
+        assertEquals(0, BigDecimal(2_980).compareTo(trade.amount))
+    }
+
+    @Test
+    fun `買進沒有總額時用成交金額加手續費`() {
+        val trade = CoreSpotTradeMapper.toSpotTrade(item(TransactionType.BUY, price = 100.0, shares = 1_000, fee = 142.0), "TWD", calculator)!!
+
         assertEquals(0, BigDecimal(100_142).compareTo(trade.amount))
     }
 

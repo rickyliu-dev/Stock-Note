@@ -279,18 +279,19 @@ class GetStockInventoryUseCase @Inject constructor(
                 TransactionType.DEPOSIT, TransactionType.WITHDRAW, TransactionType.ADJUSTMENT -> {}
                 TransactionType.DIVIDEND -> {
                     // 使用 trade.total (淨額) 而非 trade.dividend (毛額)，以確保扣除匯費後與實際入帳金額一致
-                    val netDividend = trade.total
+                    val netDividend = RecordedAmount.receivedCash(trade)
                     state.dividendAmount += netDividend
                     totalCashDividend += netDividend
                     totalCashFlow += netDividend
                     investmentFlows += InvestmentFlow(trade.date, trade.symbol, netDividend)
                 }
                 TransactionType.BUY -> {
-                    val totalPay = (trade.price * trade.shares) + trade.fee
+                    val totalPay = RecordedAmount.paidForBuy(trade)
                     state.shares += trade.shares
                     state.totalCostPool += totalPay
                     state.totalBuyAmount += totalPay
                     state.buyShares += trade.shares
+                    // 平均買價是單價的加權平均，不是收付的金額，照成交價算、保留小數
                     state.pureBuyTotal += (trade.price * trade.shares)
                     totalCashFlow -= totalPay
                     investmentFlows += InvestmentFlow(trade.date, trade.symbol, -totalPay)
@@ -302,11 +303,7 @@ class GetStockInventoryUseCase @Inject constructor(
                     }
                 }
                 TransactionType.SELL -> {
-                    val isEtf = financialCalculator.isTaiwanEtf(trade.symbol)
-                    val subtotal = trade.price * trade.shares
-                    // 優先使用交易紀錄中儲存的稅金，若為 0 (舊資料) 則依目前公式補算
-                    val tax = if (trade.tax > 0) trade.tax else financialCalculator.calculateTax(subtotal, isEtf)
-                    val sellNetRevenue = subtotal - trade.fee - tax
+                    val sellNetRevenue = RecordedAmount.receivedFromSell(trade, financialCalculator)
                     val actualSoldShares = minOf(state.shares, trade.shares.toDouble())
                     
                     if (actualSoldShares > 0) {
@@ -364,7 +361,7 @@ class GetStockInventoryUseCase @Inject constructor(
                 TransactionType.CAPITAL_REDUCTION -> {
                     val oldShares = state.shares
                     state.shares += trade.shares // trade.shares 為負數，代表減少股數
-                    val cashReturned = trade.total // 退還的現金總額
+                    val cashReturned = RecordedAmount.receivedCash(trade) // 退還的現金總額
 
                     // 每筆買入按股數沖減成本；某筆每股退款超過它的每股成本時，那筆成本只扣到 0
                     val lotCostBefore = state.lots.sumOf { it.cost }

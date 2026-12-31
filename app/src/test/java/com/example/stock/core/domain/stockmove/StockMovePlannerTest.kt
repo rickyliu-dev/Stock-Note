@@ -59,6 +59,18 @@ class StockMovePlannerTest {
     }
 
     @Test
+    fun `成交金額有小數的買進 補的出金入金也是整數`() = runTest {
+        ledger.add(OLD, TransactionType.DEPOSIT, day(1, 5), total = 10_000.0)
+        ledger.add(OLD, TransactionType.BUY, day(2, 3), total = 2_980.0, symbol = "1111", price = 7.8, shares = 382, fee = 1.0)
+
+        ledger.move(OLD, NEW, today) { it.symbol == "1111" }
+
+        assertEquals(7_020.0, ledger.cash(OLD, today, CostBasisMethod.AVERAGE_COST), 0.0)
+        assertEquals(0.0, ledger.cash(NEW, today, CostBasisMethod.AVERAGE_COST), 0.0)
+        assertEquals(2_980.0, ledger.of(NEW).last().total, 0.0)
+    }
+
+    @Test
     fun `買進那天來源補出金 目標補入金 備註看得懂`() = runTest {
         setUpLedger()
         ledger.move(OLD, NEW, today) { it.symbol == "2222" }

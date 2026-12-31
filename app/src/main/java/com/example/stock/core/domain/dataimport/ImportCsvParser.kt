@@ -1,5 +1,6 @@
 package com.example.stock.core.domain.dataimport
 
+import com.example.stock.core.domain.RecordedAmount
 import com.example.stock.core.domain.model.TransactionItem
 import com.example.stock.core.domain.model.TransactionType
 import com.example.stock.core.domain.quote.TwSymbol
@@ -97,7 +98,8 @@ object ImportCsvParser {
         val sharesValue = wholeNumber(raw.shares, "股數") ?: 0
         val feeInput = number(raw.fee, "手續費")
         val taxInput = number(raw.tax, "證交稅")
-        val totalInput = number(raw.total, "總金額")
+        // 台股的總額存到元（2026-12-31），跟核心算現金用的數字一樣
+        val totalInput = number(raw.total, "總金額")?.let { RecordedAmount.normalize(symbol, it) }
         val dividendInput = number(raw.dividend, "股息") ?: 0.0
         val participatingInput = wholeNumber(raw.participatingShares, "參與股數") ?: 0
 
@@ -113,7 +115,8 @@ object ImportCsvParser {
         var taxEstimated = false
         var feeFromTotal = false
         var taxFromTotal = false
-        val subtotal = price * shares
+        // 台股的成交金額先去掉小數，和新增紀錄的算法相同
+        val subtotal = RecordedAmount.subtotal(symbol, price, shares)
 
         val total: Double = when (type) {
             TransactionType.BUY -> {
@@ -131,7 +134,7 @@ object ImportCsvParser {
                         feeEstimated = true
                     }
                 }
-                totalInput ?: (subtotal + fee)
+                totalInput ?: RecordedAmount.normalize(symbol, subtotal + fee)
             }
 
             TransactionType.SELL -> {
@@ -170,11 +173,11 @@ object ImportCsvParser {
                         taxEstimated = true
                     }
                 }
-                totalInput ?: (subtotal - fee - tax)
+                totalInput ?: RecordedAmount.normalize(symbol, subtotal - fee - tax)
             }
 
             TransactionType.DIVIDEND -> {
-                val amount = totalInput ?: (subtotal - fee)
+                val amount = totalInput ?: RecordedAmount.normalize(symbol, subtotal - fee)
                 if (amount <= 0) fail("現金股息要填 total（實收金額），或 price 與 shares")
                 amount
             }

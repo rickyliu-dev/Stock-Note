@@ -20,6 +20,7 @@ import com.example.stock.core.domain.repository.SettingsRepository
 import com.example.stock.core.domain.repository.TransactionRepository
 import com.example.stock.core.domain.repository.StockRepository
 import com.example.stock.core.domain.CalculateTransactionUseCase
+import com.example.stock.core.domain.RecordedAmount
 import com.example.stock.navigation.AllScreens
 import com.example.stock.core.domain.quote.TwSymbol
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -290,6 +291,8 @@ class AddTransactionViewModel @Inject constructor(
                     settingsRepository.setCurrentAccountId(currentAccId)
                 }
 
+                // 台股的金額存到元，畫面、紀錄和現金才會是同一個數字
+                val recordedTotal = RecordedAmount.normalize(s.symbol, inputTotal)
                 val newItem = TransactionItem(
                     id = if (transactionId == -1L) 0L else transactionId,
                     accountId = currentAccId,
@@ -306,11 +309,12 @@ class AddTransactionViewModel @Inject constructor(
                     date = validDate,
                     fee = fee,
                     tax = tax,
-                    dividend = if (s.type == TransactionType.DIVIDEND) inputTotal else 0.0,
+                    dividend = if (s.type == TransactionType.DIVIDEND) recordedTotal else 0.0,
                     total = when (s.type) {
-                        TransactionType.CAPITAL_REDUCTION -> (price * inputShares) - fee
+                        TransactionType.CAPITAL_REDUCTION -> RecordedAmount.subtotal(s.symbol, price, inputShares) - fee
                         TransactionType.STOCK_DIVIDEND, TransactionType.SPLIT -> 0.0
-                        else -> inputTotal
+                        TransactionType.DEPOSIT, TransactionType.WITHDRAW, TransactionType.ADJUSTMENT -> inputTotal
+                        else -> recordedTotal
                     },
                     note = s.note
                 )
