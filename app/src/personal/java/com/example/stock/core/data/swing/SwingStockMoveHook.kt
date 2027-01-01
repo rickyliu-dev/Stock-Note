@@ -40,7 +40,7 @@ class SwingStockMoveHook @Inject constructor(
             val value = plan.stocks.sumOf { if (isOut) it.valueOut else it.valueIn }.roundToLong()
             if (value > 0L) {
                 val money = String.format(Locale.US, "%,d", value)
-                add(StockMoveNotice("波段季結算會照現在的市值 $money 元，當成今天${if (isOut) "移出" else "移入"}的資金，不算賺賠。"))
+                add(StockMoveNotice("波段季結算會照現在的市值 $money 元，先扣賣出手續費和稅，當成今天${if (isOut) "移出" else "移入"}的資金，不算賺賠。"))
             }
         }
     }

@@ -8,6 +8,7 @@ import com.example.stock.core.domain.swing.calc.SwingSettlementCalculator
 import com.example.stock.core.domain.swing.model.SwingAccountOpening
 import com.example.stock.core.domain.swing.model.SwingInputException
 import com.example.stock.core.domain.swing.model.SwingQuarter
+import com.example.stock.core.domain.swing.model.SwingSellCost
 import com.example.stock.core.domain.swing.model.SwingSettlementDraft
 import com.example.stock.core.domain.swing.model.SwingSettlementInput
 import com.example.stock.core.domain.swing.model.ofAccount
@@ -22,7 +23,8 @@ import kotlinx.datetime.minus
 
 /**
  * 結算某一季前，App 自動帶入的預設值（卡 41）：
- * B、E 接這個帳戶的上一季（E 再扣掉本季償還的欠帳，雜項 28）；C 算當季出入金（排除分紅提領與償還欠帳）；F、G 讀季末（或之前最近）的資產快照；
+ * B、E 接這個帳戶的上一季（E 再扣掉本季償還的欠帳，雜項 28）；C 算當季出入金（排除分紅提領與償還欠帳）；F、G 讀季末（或之前最近）的資產快照，
+ * G 再扣掉照那天收盤價預估的賣出手續費與證交稅（2027-01-01）；
  * 0050 季初價＝上季最後收盤、季末價＝本季最後收盤；M 預設等於可提領 K。
  *
  * 每個帳戶各自一條（2026-12-30）：新帳戶的第一季不接舊帳戶，見 [firstStartBase]。
@@ -59,7 +61,7 @@ class PrepareSwingSettlementUseCase @Inject constructor(
             newCapital = SwingNewCapitalCalculator.newCapital(flows, marks, quarter),
             carriedDebt = (carry?.carriedDebt ?: 0L) - debtRepaid,
             endCash = endValues?.cash ?: 0L,
-            endHoldings = endValues?.holdings ?: 0L,
+            endHoldings = endValues?.netHoldings ?: 0L,
             withdrawn = 0L,
             profitShareBp = settings.profitShareBp,
             cashCapBp = settings.cashCapBp
@@ -77,9 +79,10 @@ class PrepareSwingSettlementUseCase @Inject constructor(
             benchmarkEndPriceTimes100 = accountSource.benchmarkCloseOnOrBefore(endDate),
             isFirst = last == null,
             startBaseDate = firstStart?.date,
+            startSellCost = firstStart?.sellCost ?: SwingSellCost.NONE,
             isBackfill = last == null &&
                 quarter !in SwingDueCalculator.dueQuarters(accountId, settlements, opening, clock.today()),
-            endValuesDate = endValues?.date,
+            endValues = endValues,
             debtRepaid = debtRepaid,
             movedStocks = SwingNewCapitalCalculator.movedStocks(flows, quarter)
         )
@@ -87,15 +90,15 @@ class PrepareSwingSettlementUseCase @Inject constructor(
 
     /**
      * 第一季的 B：帳戶就是這一季開始的，用開始時就有的錢（入金算在 C，不重複）；
-     * 更早就有的帳戶，用上季末（或之前最近）的資產快照。都沒有就回傳 null，由使用者填。
+     * 更早就有的帳戶，用上季末（或之前最近）的資產快照，一樣先扣賣出成本：和 G 同一種算法，這一季才不會把成本全部算成虧損。都沒有就回傳 null，由使用者填。
      */
     private suspend fun firstStartBase(accountId: Long, quarter: SwingQuarter, opening: SwingAccountOpening?): StartBase? {
         if (opening != null && SwingQuarterCalendar.contains(quarter, opening.date)) {
             return StartBase(opening.date, opening.capital)
         }
         val before = SwingQuarterCalendar.startDate(quarter).minus(1, DateTimeUnit.DAY)
-        return accountSource.valuesOnOrBefore(accountId, before)?.let { StartBase(it.date, it.cash + it.holdings) }
+        return accountSource.valuesOnOrBefore(accountId, before)?.let { StartBase(it.date, it.cash + it.netHoldings, it.sellCost) }
     }
 
-    private class StartBase(val date: LocalDate, val amount: Long)
+    private class StartBase(val date: LocalDate, val amount: Long, val sellCost: SwingSellCost = SwingSellCost.NONE)
 }

@@ -161,7 +161,7 @@ class ObserveSwingOverviewUseCase @Inject constructor(
             carriedDebt = if (last == null) 0L else
                 SwingDebtRepaymentCalculator.carriedDebt(carry.carriedDebt, repayments, quarter),
             endCash = values.cash,
-            endHoldings = values.holdings,
+            endHoldings = values.netHoldings,
             withdrawn = 0L,
             profitShareBp = settings.profitShareBp,
             cashCapBp = settings.cashCapBp

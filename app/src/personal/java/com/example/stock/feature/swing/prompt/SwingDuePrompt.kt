@@ -62,6 +62,13 @@ class SwingDuePrompt @Inject constructor() : AccountPrompt {
                     }
                     SwingLabelValue("應分配分紅 J", SwingFormat.money(result.entitledDividend))
                     SwingLabelValue("可提領 K", SwingFormat.money(result.withdrawable), emphasized = true)
+                    draft.endValues?.let { values ->
+                        SwingHint("庫存價值已預扣：${SwingFormat.sellCost(values)}")
+                        SwingFormat.estimatedSellCost(values.sellCost, values.date)?.let { SwingHint(it, isError = true) }
+                    }
+                    draft.startBaseDate?.let { date ->
+                        SwingFormat.estimatedSellCost(draft.startSellCost, date)?.let { SwingHint(it, isError = true) }
+                    }
                     if (missingValues) {
                         SwingHint("找不到季末的資產快照，請按「查看／修改數值」手動填寫。", isError = true)
                     } else {

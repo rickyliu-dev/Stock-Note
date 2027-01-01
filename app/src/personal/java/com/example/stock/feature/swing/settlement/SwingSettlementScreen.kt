@@ -96,13 +96,19 @@ private fun SettlementContent(state: SwingSettlementUiState, viewModel: SwingSet
                     else -> "第一季：季初實質起點與前季欠帳要手動輸入，之後的季會自動接上一季。"
                 }
             )
+            state.startBaseDate?.let { date ->
+                if (state.startSellCost.amount != 0L) {
+                    SwingHint("起點的庫存也先扣了賣出手續費和證交稅 ${SwingFormat.money(state.startSellCost.amount)}，和季末的算法一樣。")
+                }
+                SwingFormat.estimatedSellCost(state.startSellCost, date)?.let { SwingHint(it, isError = true) }
+            }
         }
         SwingNumberField(form.startBase, { v -> viewModel.updateForm { it.copy(startBase = v) } }, "季初實質起點 B",
             enabled = state.isFirst, supportingText = if (state.isFirst) null else "上一季的季末留存")
         SwingNumberField(form.newCapital, { v -> viewModel.updateForm { it.copy(newCapital = v) } }, "當季新投入資金 C",
             signed = true, supportingText = when (state.movedStocks) {
                 0L -> "入金 − 出金，不含分紅提領；可為負數"
-                else -> "入金 − 出金，不含分紅提領；含換帳戶的股票市值 ${SwingFormat.signedMoney(state.movedStocks)}"
+                else -> "入金 − 出金，不含分紅提領；含換帳戶的股票（市值已預扣賣出手續費和稅） ${SwingFormat.signedMoney(state.movedStocks)}"
             })
         SwingNumberField(form.carriedDebt, { v -> viewModel.updateForm { it.copy(carriedDebt = v) } }, "前季累積欠帳分紅 E",
             enabled = state.isFirst, signed = true, supportingText = when {
@@ -111,11 +117,18 @@ private fun SettlementContent(state: SwingSettlementUiState, viewModel: SwingSet
                 else -> "上一季的剩餘欠帳"
             })
         when {
-            state.endValuesMissing -> SwingHint("找不到季末的資產快照，請手動填季末現金與庫存價值。", isError = true)
-            state.endValuesDate != null -> SwingHint("季末現金與庫存價值取自 ${state.endValuesDate} 的資產快照")
+            state.endValuesMissing -> SwingHint("找不到季末的資產快照，請手動填季末現金與庫存價值（市值先扣掉賣出手續費和證交稅）。", isError = true)
+            state.endValues != null -> SwingHint("季末現金與市值取自 ${state.endValues.date} 的資產快照，賣出手續費和稅照那天的收盤價算")
         }
         SwingNumberField(form.endCash, { v -> viewModel.updateForm { it.copy(endCash = v) } }, "季末帳戶現金 F", signed = true)
-        SwingNumberField(form.endHoldings, { v -> viewModel.updateForm { it.copy(endHoldings = v) } }, "季末庫存價值 G")
+        // 修改已結算的季時不標「已預扣」：更新前結算的存的是還沒扣的市值
+        val isEdit = state.mode == SwingSettlementMode.EDIT
+        SwingNumberField(form.endHoldings, { v -> viewModel.updateForm { it.copy(endHoldings = v) } },
+            if (isEdit) "季末庫存價值 G" else "季末庫存價值 G（已預扣）",
+            supportingText = if (isEdit) "結算時存的數字，不會再扣一次" else state.endValues?.let { SwingFormat.sellCost(it) })
+        state.endValues?.let { values ->
+            SwingFormat.estimatedSellCost(values.sellCost, values.date)?.let { SwingHint(it, isError = true) }
+        }
         SwingNumberField(form.benchmarkStart, { v -> viewModel.updateForm { it.copy(benchmarkStart = v) } },
             "0050 季初收盤價", decimal = true, supportingText = "上一季最後一個交易日；可留空")
         SwingNumberField(form.benchmarkEnd, { v -> viewModel.updateForm { it.copy(benchmarkEnd = v) } },

@@ -272,16 +272,17 @@ private fun PreviewSection(preview: SwingQuarterPreview) {
     SwingSectionCard(title = "${preview.quarter} 即時試算（${preview.values.date}）") {
         SwingLabelValue("季初實質起點 B", SwingFormat.money(input.startBase))
         SwingLabelValue("當季新投入資金 C", SwingFormat.signedMoney(input.newCapital))
-        if (preview.movedStocks != 0L) SwingHint("C 含換帳戶的股票，照移動當天市值 ${SwingFormat.signedMoney(preview.movedStocks)}")
+        if (preview.movedStocks != 0L) SwingHint("C 含換帳戶的股票，照移動當天市值預扣賣出手續費和稅 ${SwingFormat.signedMoney(preview.movedStocks)}")
         SwingLabelValue("成本防線 D", SwingFormat.money(result.costLine))
         SwingLabelValue("目前現金 F", SwingFormat.money(input.endCash))
-        SwingLabelValue("目前庫存價值 G", SwingFormat.money(input.endHoldings))
+        SwingLabelValue("目前庫存價值 G（已預扣）", SwingFormat.money(input.endHoldings))
+        SwingHint(SwingFormat.sellCost(preview.values))
         SwingLabelValue("結算基底 H", SwingFormat.money(result.settlementBase))
         SwingLabelValue("溢出淨利潤 I", SwingFormat.money(result.excessProfit))
         SwingLabelValue("前季欠帳 E", SwingFormat.money(input.carriedDebt))
         SwingLabelValue("應分配分紅 J", SwingFormat.money(result.entitledDividend))
         SwingLabelValue("目前可提領 K", SwingFormat.money(result.withdrawable), emphasized = true)
-        SwingHint("用目前的現金與市值試算，季末結算時改用季末那天的快照。")
+        SwingHint("用目前的現金與市值試算，季末結算時改用季末那天的快照和收盤價。")
     }
 }
 

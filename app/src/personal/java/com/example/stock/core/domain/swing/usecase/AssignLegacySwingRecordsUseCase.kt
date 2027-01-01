@@ -60,7 +60,8 @@ class AssignLegacySwingRecordsUseCase @Inject constructor(
             val input = settlement.input
             // 0 對 0 不算證據
             if (input.endCash == 0L && input.endHoldings == 0L) return@any false
-            val values = accountSource.valuesOnOrBefore(account.id, SwingQuarterCalendar.endDate(settlement.quarter))
+            // 舊紀錄存的是還沒扣賣出成本的市值，所以比原本的快照
+            val values = accountSource.snapshotOnOrBefore(account.id, SwingQuarterCalendar.endDate(settlement.quarter))
             values != null && values.cash == input.endCash && values.holdings == input.endHoldings
         }
 }

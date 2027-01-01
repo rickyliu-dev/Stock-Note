@@ -98,7 +98,7 @@
   所以從 v1 升級與全新安裝走同一條路。
 - `hedge_rules` 沒有資料列時 Repository 回傳 `HedgeRules` 的預設值，第一次修改才寫入；「恢復預設」是刪掉那一列。
 - `swing_config` 同上：沒有資料列時用預設值。`swing_allocation_bucket` 的五個預設項目由 `SwingAllocationBucketDao.insertDefaultsIfEmpty` 在表是空的時候寫入（同 `futures_contract_spec`）。
-- `stock_move` 給波段季結算和整體資產用：補的入金／出金記在原本的交易日，不是真的有錢進出，算出入金時跳過 cashEntryIds，改成移動那天照市值算移出、移入。核心的交易被刪掉時找不到就忽略。
+- `stock_move` 給波段季結算和整體資產用：補的入金／出金記在原本的交易日，不是真的有錢進出，算出入金時跳過 cashEntryIds，改成移動那天照市值算移出、移入（波段季結算的部分從 2027-01-01 起先扣預估賣出手續費與證交稅，表裡存的仍是市值）。核心的交易被刪掉時找不到就忽略。
 - `swing_config.swingAccountId`、四張 swing_* 表的 `accountId`（v42）、`swing_withdrawal_mark.transactionId` 對應核心的帳戶與交易，無法建外鍵：刪除波段帳戶時由 `SwingAccountDeletionHook` 把 swingAccountId 設回 null（結算紀錄保留）；核心的出金被刪除時標記不會自動刪，查詢時忽略。
 
 ## MarketCacheDatabase（市場資料快取）

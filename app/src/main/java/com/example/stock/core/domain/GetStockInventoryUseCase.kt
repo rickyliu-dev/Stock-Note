@@ -147,8 +147,8 @@ class GetStockInventoryUseCase @Inject constructor(
         )
     }
 
-    /** 市值扣掉預估賣出手續費與證交稅後的淨額 */
-    private fun netSellValue(symbol: String, grossValue: Double, settings: SettingsRepository.TwSettings): Double {
+    /** 市值扣掉預估賣出手續費與證交稅後的淨額；要預扣賣出成本的地方都用這一個，算法才會一致 */
+    fun netSellValue(symbol: String, grossValue: Double, settings: SettingsRepository.TwSettings): Double {
         val estFee = financialCalculator.calculateFee(
             subtotal = grossValue,
             feeRate = settings.feeRate.toDoubleOrNull() ?: MarketConstants.Taiwan.DEFAULT_FEE_RATE.toDouble(),

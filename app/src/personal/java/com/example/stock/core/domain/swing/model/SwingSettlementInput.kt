@@ -13,7 +13,7 @@ data class SwingSettlementInput(
     val carriedDebt: Long,
     /** F 季末帳戶現金 */
     val endCash: Long,
-    /** G 季末庫存價值 */
+    /** G 季末庫存價值：市值 − 預估賣出手續費與證交稅（2027-01-01 起；更早結算的季存的是還沒扣的市值，不回頭改） */
     val endHoldings: Long,
     /** M 本季實際提領 */
     val withdrawn: Long,

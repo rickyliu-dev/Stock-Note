@@ -14,11 +14,17 @@ import kotlin.math.abs
  * 從核心的交易整理出季結算看的資金進出（卡 41）：入金、出金，加上換帳戶的股票（2026-12-30）。
  *
  * 換帳戶時核心在原本的交易日補了入金／出金，那只是讓現金維持原樣，不是真的有錢進出，要跳過；
- * 改成在移動那天照市值算移入或移出。這樣已經結算的季不會變，移走的股票也不會被看成虧損、移進來的不會被看成獲利。
+ * 改成在移動那天照市值（先扣預估賣出成本，和庫存價值 G 一致）算移入或移出。這樣已經結算的季不會變，移走的股票也不會被看成虧損、移進來的不會被看成獲利。
  */
 object CoreSwingCashFlows {
 
-    fun of(accountId: Long, transactions: List<TransactionItem>, moves: List<StockMoveLog>): List<SwingCashFlow> {
+    /** @param netSellValue (代號, 市值) → 扣掉預估賣出手續費與證交稅後的淨額，核心首頁預扣的同一套算法 */
+    fun of(
+        accountId: Long,
+        transactions: List<TransactionItem>,
+        moves: List<StockMoveLog>,
+        netSellValue: (String, Double) -> Double
+    ): List<SwingCashFlow> {
         val skippedIds = moves.allCashEntryIds()
         val cash = transactions.filter { it.id !in skippedIds }.mapNotNull { item ->
             val type = when (item.type) {
@@ -35,7 +41,7 @@ object CoreSwingCashFlows {
                 transactionId = NO_TRANSACTION,
                 date = move.date,
                 type = if (flow > 0L) SwingCashFlowType.DEPOSIT else SwingCashFlowType.WITHDRAW,
-                amount = abs(flow),
+                amount = BigDecimal.valueOf(netSellValue(move.symbol, abs(flow).toDouble())).setScale(0, RoundingMode.HALF_UP).toLong(),
                 isStockMove = true
             )
         }

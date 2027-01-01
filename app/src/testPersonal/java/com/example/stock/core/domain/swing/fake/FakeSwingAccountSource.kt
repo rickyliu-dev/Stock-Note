@@ -5,6 +5,7 @@ import com.example.stock.core.domain.swing.model.SwingAccountOpening
 import com.example.stock.core.domain.swing.model.SwingAccountValues
 import com.example.stock.core.domain.swing.model.SwingCashFlow
 import com.example.stock.core.domain.swing.model.SwingCashFlowType
+import com.example.stock.core.domain.swing.model.SwingSellCost
 import com.example.stock.core.domain.swing.repository.SwingAccountSource
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,6 +35,9 @@ class FakeSwingAccountSource : SwingAccountSource {
     override fun observeCurrentValues(accountId: Long): Flow<SwingAccountValues?> = currentValues.map { it[accountId] }
 
     override fun observeOpening(accountId: Long): Flow<SwingAccountOpening?> = openings.map { it[accountId] }
+
+    override suspend fun snapshotOnOrBefore(accountId: Long, date: LocalDate): SwingAccountValues? =
+        valuesOnOrBefore(accountId, date)?.copy(sellCost = SwingSellCost.NONE)
 
     override suspend fun valuesOnOrBefore(accountId: Long, date: LocalDate): SwingAccountValues? =
         snapshots[accountId].orEmpty().filter { it.date <= date }.maxByOrNull { it.date }

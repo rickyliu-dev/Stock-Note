@@ -79,11 +79,12 @@ class SwingSettlementViewModel @Inject constructor(
                             ),
                             isFirst = draft.isFirst,
                             startBaseDate = draft.startBaseDate,
+                            startSellCost = draft.startSellCost,
                             isBackfill = draft.isBackfill,
                             profitShareBp = draft.input.profitShareBp,
                             cashCapBp = draft.input.cashCapBp,
-                            endValuesDate = draft.endValuesDate,
-                            endValuesMissing = draft.endValuesDate == null,
+                            endValues = draft.endValues,
+                            endValuesMissing = draft.endValues == null,
                             debtRepaid = draft.debtRepaid,
                             movedStocks = draft.movedStocks
                         )
