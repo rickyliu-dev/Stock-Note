@@ -10,6 +10,7 @@ import com.example.stock.core.util.AssetBackfillState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -18,6 +19,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.datetime.Clock
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -67,10 +69,14 @@ class AssetRecomputeReminderViewModel @Inject constructor(
         viewModelScope.launch {
             val accountId = settingsRepository.currentAccountIdFlow.first()
             val from = staleRepository.staleFrom(accountId).first() ?: return@launch
-            assetHistoryRepository.clearRange(accountId, from, before = today())
-            staleRepository.clearStale(accountId)
-            recomputingAccountId.value = accountId
-            backfillScheduler.startFullBackfill(accountId)
+            val today = today()
+            // 清點、取消提醒、排補回要一起做完：中途離開畫面只做一半的話，提醒會再跑出來
+            withContext(NonCancellable) {
+                assetHistoryRepository.clearRange(accountId, from, before = today)
+                staleRepository.onRecompute(accountId, clearedFrom = from, today = today)
+                recomputingAccountId.value = accountId
+                backfillScheduler.startFullBackfill(accountId)
+            }
         }
     }
 

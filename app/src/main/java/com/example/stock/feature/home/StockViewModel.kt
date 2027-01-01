@@ -22,6 +22,8 @@ import com.example.stock.core.domain.QuoteRefreshHook
 import com.example.stock.core.domain.TwMarketHours
 import com.example.stock.core.domain.asset.AssetChartMode
 import com.example.stock.core.domain.asset.AssetHistoryPoint
+import com.example.stock.core.domain.asset.AssetSnapshotValues
+import com.example.stock.core.domain.asset.RecordTodayAssetSnapshotUseCase
 import com.example.stock.core.domain.quote.QuoteOriginStore
 import com.example.stock.core.domain.quote.QuotePolling
 import com.example.stock.core.domain.quote.RefreshQuotesUseCase
@@ -60,6 +62,7 @@ class StockViewModel @Inject constructor(
     private val clock: Clock,
     private val getStockInventoryUseCase: GetStockInventoryUseCase,
     private val assetHistoryRepository: AssetHistoryRepository,
+    private val recordTodayAssetSnapshot: RecordTodayAssetSnapshotUseCase,
     private val quoteRefreshHooks: Set<@JvmSuppressWildcards QuoteRefreshHook>,
     private val moveTransactions: MoveTransactionsUseCase
 ) : ViewModel() {
@@ -186,24 +189,30 @@ class StockViewModel @Inject constructor(
     /**
      * 記錄今天的總資產：總覽變動後等 3 秒沒有再變才寫入，避免更新股價時逐檔寫入
      * 同一天會覆蓋為最後一次的數值。
+     * 交易有改動時，就算總覽數字剛好一樣也重寫一次，走勢的重算提醒才知道當天的改動已經寫進去（2027-01-01）。
      * 有過股票交易的帳戶即使賣光（總資產 0）也記錄，走勢圖畫 0（2026-12-04 使用者決定）；完全沒交易的空帳戶不記錄
      */
     @OptIn(FlowPreview::class)
     private fun startAssetSnapshotRecorder() {
         _uiState
             .filter { !it.isLoading }
-            .map { Triple(it.currentAccountId, it.summary, it.activeTotalCount + it.closedTotalCount > 0) }
-            .distinctUntilChanged()
+            .distinctUntilChanged { old, new ->
+                old.currentAccountId == new.currentAccountId && old.summary == new.summary &&
+                    old.hasStockHistory == new.hasStockHistory && old.transactions == new.transactions
+            }
             .debounce(3000)
-            .onEach { (accId, summary, hasStockHistory) ->
-                if (hasStockHistory || summary.totalAssets != 0.0) {
-                    assetHistoryRepository.record(
-                        accountId = accId,
-                        date = today(),
-                        totalAssets = summary.totalAssets,
-                        cashBalance = summary.cashBalance,
-                        // 投入本金＝總資產 − 累積損益（雜項 12），含不含股息跟著首頁「含息」開關
-                        investedCapital = summary.totalAssets - summary.cumulativeProfit
+            .onEach { state ->
+                val summary = state.summary
+                if (state.hasStockHistory || summary.totalAssets != 0.0) {
+                    recordTodayAssetSnapshot(
+                        accountId = state.currentAccountId,
+                        values = AssetSnapshotValues(
+                            totalAssets = summary.totalAssets,
+                            cashBalance = summary.cashBalance,
+                            // 投入本金＝總資產 − 累積損益（雜項 12），含不含股息跟著首頁「含息」開關
+                            investedCapital = summary.totalAssets - summary.cumulativeProfit
+                        ),
+                        transactions = state.transactions
                     )
                 }
             }
@@ -220,9 +229,13 @@ class StockViewModel @Inject constructor(
                     repository.transactionsByAccount(accId),
                     settingsRepository.costBasisMethodFlow
                 ) { accountTx, method ->
-                    accId to getStockInventoryUseCase.calculateBase(
-                        allTransactions = accountTx,
-                        method = method
+                    Triple(
+                        accId,
+                        accountTx,
+                        getStockInventoryUseCase.calculateBase(
+                            allTransactions = accountTx,
+                            method = method
+                        )
                     )
                 }
             }
@@ -232,8 +245,8 @@ class StockViewModel @Inject constructor(
             baseInventoryFlow,
             _stockQuotes,
             settingsRepository.twSettingsFlow
-        ) { (accId, base), quotes, settings ->
-            accId to getStockInventoryUseCase.evaluate(base, quotes, settings)
+        ) { (accId, accountTx, base), quotes, settings ->
+            Triple(accId, accountTx, getStockInventoryUseCase.evaluate(base, quotes, settings))
         }
 
         // 搜尋與排序合併成一個來源 (combine 最多只能直接帶 5 個 Flow)
@@ -246,7 +259,7 @@ class StockViewModel @Inject constructor(
             repository.allAccounts,
             queryAndSortFlow,
             settingsRepository.accountProfitModesFlow
-        ) { (accId, calcResult), includeDiv, accounts, (rawQuery, sort), profitModes ->
+        ) { (accId, accountTx, calcResult), includeDiv, accounts, (rawQuery, sort), profitModes ->
             val isCum = profitModes.isCumulative(accId)
             val query = rawQuery.trim()
             val currentAccount = accounts.find { it.id == accId }
@@ -335,7 +348,8 @@ class StockViewModel @Inject constructor(
                 heldSymbols = calcResult.positions.values.filter { it.shares > 0 }.map { it.symbol },
                 isLoading = false,
                 currentAccountId = accId,
-                isCumulative = isCum
+                isCumulative = isCum,
+                transactions = accountTx
             )
         }.flowOn(Dispatchers.Default)
         .onEach { newState ->
